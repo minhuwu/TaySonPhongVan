@@ -44,13 +44,14 @@ final class World3DController {
         let vx: Float
         let vy: Float
         let vz: Float
+        let spinY: Float
         let scaleEnd: Float
         let totalLife: Float
         var life: Float
 
-        init(node: SCNNode, vx: Float, vy: Float, vz: Float, scaleEnd: Float, life: Float) {
+        init(node: SCNNode, vx: Float, vy: Float, vz: Float, scaleEnd: Float, life: Float, spinY: Float = 0) {
             self.node = node; self.vx = vx; self.vy = vy; self.vz = vz
-            self.scaleEnd = scaleEnd; self.totalLife = life; self.life = life
+            self.spinY = spinY; self.scaleEnd = scaleEnd; self.totalLife = life; self.life = life
         }
     }
 
@@ -231,6 +232,7 @@ final class World3DController {
     var comboWindow: Float = 0
     var dashTimer: Float = 0
     var dashCooldown: Float = 0
+    var dashGhostTimer: Float = 0
     var dashDirX: Float = 0
     var dashDirZ: Float = 1
     var activeSkillCooldown: Float = 0
@@ -704,6 +706,11 @@ final class World3DController {
             let dashSpd: Float = prog.hasPassive(.thanPhap) ? 18.0 : 15.5
             moveHero(dx: dashDirX * dashSpd * dt, dz: dashDirZ * dashSpd * dt)
             speedRatio = 1.0
+            dashGhostTimer -= dt
+            if dashGhostTimer <= 0 {
+                dashGhostTimer = 0.045
+                spawnDashAfterimage()
+            }
         } else if mag > 0.05 {
             moveHero(dx: dx * speed * dt, dz: dz * speed * dt)
             let targetAngle = atan2(dx, dz)
@@ -715,7 +722,8 @@ final class World3DController {
         heroRig.bodyPivot.opacity = (invulnTimer > 0 && Int(invulnTimer * 18) % 2 == 0) ? 0.55 : 1.0
 
         let swingProgress: Float = swingTimer > 0 ? (1.0 - swingTimer / max(0.01, swingDuration)) : 0
-        heroRig.updateAnimation(dt: dt, speedRatio: speedRatio, swingProgress: swingProgress, isDead: heroHP <= 0)
+        heroRig.updateAnimation(dt: dt, speedRatio: speedRatio, swingProgress: swingProgress, isDead: heroHP <= 0,
+                                comboStep: comboStep, isDashing: dashTimer > 0, isWindup: false)
     }
 
     func moveHero(dx: Float, dz: Float) {
@@ -1184,6 +1192,7 @@ final class World3DController {
         }
 
         dashTimer = prog.hasPassive(.thanPhap) ? 0.18 : 0.16
+        dashGhostTimer = 0
         var cd: Float = 0.62 * prog.equippedArmor.dashCooldownScale
         if prog.hasPassive(.thanPhap) { cd *= 0.75 }
         dashCooldown = cd
@@ -1494,6 +1503,7 @@ final class World3DController {
 
         for enemy in enemies {
             if enemy.isDead {
+                enemy.rig.updateAnimation(dt: dt, speedRatio: 0, swingProgress: 0, isDead: true)
                 if enemy.deathTimer > 0 {
                     enemy.deathTimer -= dt
                     if enemy.deathTimer <= 0.35 {
@@ -1545,7 +1555,8 @@ final class World3DController {
 
             if enemy.attackWindup > 0 {
                 enemy.attackWindup -= dt
-                enemy.rig.updateAnimation(dt: dt, speedRatio: 0, swingProgress: 0.3, isDead: false)
+                enemy.rig.updateAnimation(dt: dt, speedRatio: 0, swingProgress: 0, isDead: false,
+                                          comboStep: 2, isDashing: false, isWindup: true)
                 if enemy.attackWindup <= 0 {
                     executeEnemyAttack(enemy, dx: dx, dz: dz, dist: dist)
                 }
@@ -2017,6 +2028,7 @@ final class World3DController {
         invulnTimer = 0.72
         battleCombo = 0
         shakeIntensity = 0.35
+        heroRig.flashTint(.red)
         AudioManager.shared.play(.playerHurt, volume: 0.82)
         showFloating3D("-\(finalDmg)", at: SCNVector3(heroX, 1.8, heroZ), color: UIColor(red: 1.0, green: 0.28, blue: 0.24, alpha: 1), big: true)
         hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: 0)
@@ -2153,6 +2165,7 @@ final class World3DController {
                 fx.node.position.x += fx.vx * dt
                 fx.node.position.y += fx.vy * dt
                 fx.node.position.z += fx.vz * dt
+                if fx.spinY != 0 { fx.node.eulerAngles.y += fx.spinY * dt }
                 let t = 1.0 - (fx.life / max(0.01, fx.totalLife))
                 let s = 1.0 + (fx.scaleEnd - 1.0) * t
                 fx.node.scale = SCNVector3(s, s, s)
@@ -2208,19 +2221,50 @@ final class World3DController {
         }
     }
 
+    func spawnDashAfterimage() {
+        let ghostGeo = SCNCapsule(capRadius: 0.28, height: 1.25)
+        ghostGeo.firstMaterial = cachedEmissiveMaterial(
+            key: "dash_ghost",
+            color: UIColor(red: 0.56, green: 0.92, blue: 1.0, alpha: 0.55),
+            emission: UIColor(red: 0.26, green: 0.78, blue: 1.0, alpha: 0.85)
+        )
+        let node = SCNNode(geometry: ghostGeo)
+        node.position = SCNVector3(heroX, 0.82, heroZ)
+        node.eulerAngles = SCNVector3(0.35, heroFacing, 0)
+        worldRoot.addChildNode(node)
+        transientVFX.append(TransientVFX3D(node: node, vx: 0, vy: 0.3, vz: 0, scaleEnd: 0.75, life: 0.22))
+    }
+
     func spawn3DSlashArc(step: Int, isSkill: Bool) {
-        let r: CGFloat = isSkill ? 2.1 : (step == 2 ? 1.8 : 1.45)
-        let ring = SCNTorus(ringRadius: r, pipeRadius: isSkill ? 0.14 : (step == 2 ? 0.10 : 0.06))
-        let matKey = isSkill ? "slash_skill" : (step == 2 ? "slash_heavy" : "slash_light")
-        let color = isSkill ? UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 0.92)
-                            : (step == 2 ? StardewHUDScene.goldAccent : UIColor(red: 1.0, green: 0.97, blue: 0.86, alpha: 0.88))
-        let em = isSkill ? UIColor(red: 1.0, green: 0.36, blue: 0.08, alpha: 1) : UIColor(red: 0.85, green: 0.65, blue: 0.20, alpha: 0.7)
+        let r: CGFloat = isSkill ? 2.2 : (step == 2 ? 1.95 : 1.55)
+        let ring = SCNTorus(ringRadius: r, pipeRadius: isSkill ? 0.16 : (step == 2 ? 0.12 : 0.075))
+        let matKey = isSkill ? "slash_skill" : (step == 2 ? "slash_heavy" : (step == 1 ? "slash_mid" : "slash_light"))
+        let color: UIColor
+        let em: UIColor
+        if isSkill {
+            color = UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 0.95)
+            em = UIColor(red: 1.0, green: 0.34, blue: 0.06, alpha: 1)
+        } else if step == 2 {
+            color = StardewHUDScene.goldAccent
+            em = UIColor(red: 1.0, green: 0.68, blue: 0.12, alpha: 1)
+        } else if step == 1 {
+            color = UIColor(red: 0.72, green: 0.96, blue: 1.0, alpha: 0.90)
+            em = UIColor(red: 0.34, green: 0.82, blue: 1.0, alpha: 0.85)
+        } else {
+            color = UIColor(red: 1.0, green: 0.95, blue: 0.80, alpha: 0.90)
+            em = UIColor(red: 0.92, green: 0.56, blue: 0.18, alpha: 0.80)
+        }
         ring.firstMaterial = cachedEmissiveMaterial(key: matKey, color: color, emission: em)
 
         let node = SCNNode(geometry: ring)
-        node.position = SCNVector3(heroX + sin(heroFacing) * 0.55, 0.72, heroZ + cos(heroFacing) * 0.55)
+        let fx = sin(heroFacing), fz = cos(heroFacing)
+        node.position = SCNVector3(heroX + fx * 0.65, step == 2 ? 1.05 : 0.80, heroZ + fz * 0.65)
+        // Góc chém riêng biệt cho từng đòn Combo (ngang -> chéo ngược -> bổ dọc chấn địa!)
+        let tiltZ: Float = isSkill ? 0.15 : (step == 2 ? Float.pi * 0.48 : (step == 1 ? -0.45 : 0.24))
+        node.eulerAngles = SCNVector3(0, heroFacing, tiltZ)
         worldRoot.addChildNode(node)
-        transientVFX.append(TransientVFX3D(node: node, vx: 0, vy: 0, vz: 0, scaleEnd: 1.35, life: 0.15))
+        let whipSpin: Float = (step == 1 ? -10.5 : 10.5)
+        transientVFX.append(TransientVFX3D(node: node, vx: fx * 1.2, vy: 0, vz: fz * 1.2, scaleEnd: 1.42, life: 0.18, spinY: whipSpin))
     }
 
     func spawn3DSparks(at pos: SCNVector3, color: UIColor, count: Int) {

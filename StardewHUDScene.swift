@@ -188,9 +188,25 @@ final class StardewHUDScene: SKScene {
         titleLayer.removeAllChildren()
         let cx = size.width / 2
 
+        // Huy hiệu chân dung vẽ tay Nguyễn Huệ nổi phía trên bảng gỗ tiêu đề!
+        let crestFrame = SKShapeNode(circleOfRadius: 42)
+        crestFrame.fillColor = StardewHUDScene.oakDark
+        crestFrame.strokeColor = StardewHUDScene.goldAccent
+        crestFrame.lineWidth = 3.2
+        crestFrame.position = CGPoint(x: cx - 196, y: size.height * 0.77)
+        crestFrame.zPosition = 5
+        titleLayer.addChild(crestFrame)
+        let crestCrop = SKCropNode()
+        let crestMask = SKShapeNode(circleOfRadius: 37)
+        crestMask.fillColor = .white
+        crestCrop.maskNode = crestMask
+        let crestSprite = SKSpriteNode(texture: ProceduralTextures3D.makePortraitTexture(for: .hero), size: CGSize(width: 76, height: 76))
+        crestCrop.addChild(crestSprite)
+        crestFrame.addChild(crestCrop)
+
         // Bảng hiệu gỗ lớn "TÂY SƠN PHONG VÂN"
         let sign = StardewHUDScene.makeStardewPanel(size: CGSize(width: 470, height: 96), fill: UIColor(red: 0.97, green: 0.89, blue: 0.70, alpha: 0.96), cornerRadius: 14)
-        sign.position = CGPoint(x: cx, y: size.height * 0.77)
+        sign.position = CGPoint(x: cx + 22, y: size.height * 0.77)
         titleLayer.addChild(sign)
 
         let titleShadow = SKLabelNode(fontNamed: "AvenirNext-Heavy")
@@ -490,14 +506,23 @@ final class StardewHUDScene: SKScene {
             gameplayLayer.addChild(box)
 
             let icon = makeHotbarIcon(for: slot)
-            icon.position = CGPoint(x: 0, y: 5)
+            icon.position = CGPoint(x: 0, y: 2)
             box.addChild(icon)
+
+            let capBg = SKShapeNode(rectOf: CGSize(width: slotSize - 6, height: 13), cornerRadius: 3)
+            capBg.fillColor = UIColor(red: 0.14, green: 0.08, blue: 0.04, alpha: 0.78)
+            capBg.strokeColor = .clear
+            capBg.position = CGPoint(x: 0, y: -16)
+            capBg.zPosition = 2
+            box.addChild(capBg)
 
             let caption = SKLabelNode(fontNamed: "AvenirNext-Bold")
             caption.text = slot.title
-            caption.fontSize = 9.5
-            caption.fontColor = StardewHUDScene.walnutText
-            caption.position = CGPoint(x: 0, y: -18)
+            caption.fontSize = 9.0
+            caption.fontColor = StardewHUDScene.goldAccent
+            caption.verticalAlignmentMode = .center
+            caption.position = CGPoint(x: 0, y: -16)
+            caption.zPosition = 3
             box.addChild(caption)
 
             var countLbl: SKLabelNode? = nil
@@ -543,107 +568,88 @@ final class StardewHUDScene: SKScene {
 
         let primarySpec = addActionButton(
             name: "act_primary", title: "Chém", radius: 42, hitRadius: 62,
-            fill: UIColor(red: 0.74, green: 0.16, blue: 0.14, alpha: 0.84),
+            fill: UIColor(red: 0.74, green: 0.16, blue: 0.14, alpha: 0.88),
             stroke: StardewHUDScene.goldAccent,
-            position: CGPoint(x: rightX, y: baseY)
+            position: CGPoint(x: rightX, y: baseY),
+            iconAsset: "icon_act_attack"
         )
         self.primarySpec = primarySpec
 
         let dashSpec = addActionButton(
             name: "act_dash", title: "Lướt", radius: 30, hitRadius: 46,
-            fill: UIColor(red: 0.16, green: 0.44, blue: 0.62, alpha: 0.78),
+            fill: UIColor(red: 0.16, green: 0.44, blue: 0.62, alpha: 0.86),
             stroke: UIColor(red: 0.64, green: 0.92, blue: 1.0, alpha: 0.95),
-            position: CGPoint(x: rightX - 96, y: baseY - 2)
+            position: CGPoint(x: rightX - 96, y: baseY - 2),
+            iconAsset: "icon_act_dash"
         )
         self.dashSpec = dashSpec
 
         let activeSkillSpec = addActionButton(
             name: "act_active", title: "Trảm", radius: 29, hitRadius: 45,
-            fill: UIColor(red: 0.22, green: 0.56, blue: 0.34, alpha: 0.82),
+            fill: UIColor(red: 0.22, green: 0.56, blue: 0.34, alpha: 0.88),
             stroke: UIColor(red: 0.76, green: 0.98, blue: 0.62, alpha: 0.95),
-            position: CGPoint(x: rightX - 90, y: baseY + 76)
+            position: CGPoint(x: rightX - 90, y: baseY + 76),
+            iconAsset: "icon_act_active"
         )
         self.activeSkillSpec = activeSkillSpec
 
         let skillSpec = addActionButton(
             name: "act_skill", title: "Tuyệt", radius: 31, hitRadius: 48,
-            fill: UIColor(red: 0.90, green: 0.38, blue: 0.08, alpha: 0.82),
+            fill: UIColor(red: 0.90, green: 0.38, blue: 0.08, alpha: 0.90),
             stroke: StardewHUDScene.goldAccent,
-            position: CGPoint(x: rightX - 10, y: baseY + 88)
+            position: CGPoint(x: rightX - 10, y: baseY + 88),
+            iconAsset: "icon_act_ultimate"
         )
         self.skillSpec = skillSpec
     }
 
     private func makeHotbarIcon(for slot: ToolSlot) -> SKNode {
-        let holder = SKNode()
-        switch slot {
-        case .sword:
-            let blade = SKSpriteNode(color: UIColor(red: 0.75, green: 0.82, blue: 0.92, alpha: 1), size: CGSize(width: 5, height: 18))
-            blade.zRotation = -0.6
-            blade.position = CGPoint(x: 3, y: 3)
-            let hilt = SKSpriteNode(color: StardewHUDScene.goldAccent, size: CGSize(width: 11, height: 3))
-            hilt.zRotation = -0.6
-            hilt.position = CGPoint(x: -3, y: -3)
-            holder.addChild(blade)
-            holder.addChild(hilt)
-        case .hoe:
-            let handle = SKSpriteNode(color: StardewHUDScene.cedarMid, size: CGSize(width: 3.5, height: 18))
-            handle.zRotation = -0.55
-            let head = SKSpriteNode(color: UIColor(white: 0.42, alpha: 1), size: CGSize(width: 11, height: 4.5))
-            head.position = CGPoint(x: 4, y: 6)
-            holder.addChild(handle)
-            holder.addChild(head)
-        case .wateringCan:
-            let pot = SKShapeNode(rectOf: CGSize(width: 14, height: 12), cornerRadius: 3)
-            pot.fillColor = UIColor(red: 0.22, green: 0.58, blue: 0.86, alpha: 1)
-            pot.strokeColor = StardewHUDScene.oakDark
-            pot.lineWidth = 1.2
-            let spout = SKSpriteNode(color: UIColor(red: 0.22, green: 0.58, blue: 0.86, alpha: 1), size: CGSize(width: 8, height: 3))
-            spout.position = CGPoint(x: 8, y: 2)
-            spout.zRotation = 0.4
-            holder.addChild(pot)
-            holder.addChild(spout)
-        case .sickle:
-            let path = CGMutablePath()
-            path.addArc(center: CGPoint(x: 2, y: 2), radius: 8, startAngle: -0.4, endAngle: 2.3, clockwise: false)
-            let arc = SKShapeNode(path: path)
-            arc.strokeColor = UIColor(white: 0.35, alpha: 1)
-            arc.lineWidth = 3
-            let handle = SKSpriteNode(color: StardewHUDScene.cedarMid, size: CGSize(width: 3.5, height: 10))
-            handle.position = CGPoint(x: -4, y: -5)
-            handle.zRotation = 0.5
-            holder.addChild(arc)
-            holder.addChild(handle)
-        case .banhTet:
-            let cake = SKShapeNode(rectOf: CGSize(width: 18, height: 11), cornerRadius: 4)
-            cake.fillColor = UIColor(red: 0.22, green: 0.64, blue: 0.28, alpha: 1)
-            cake.strokeColor = StardewHUDScene.goldAccent
-            cake.lineWidth = 1.6
-            holder.addChild(cake)
-        }
-        return holder
+        let tex = ProceduralTextures3D.makeToolIconTexture(for: slot)
+        let sprite = SKSpriteNode(texture: tex, size: CGSize(width: 42, height: 42))
+        sprite.zPosition = 1
+        return sprite
     }
 
-    private func addActionButton(name: String, title: String, radius: CGFloat, hitRadius: CGFloat, fill: UIColor, stroke: UIColor, position: CGPoint) -> ActionButtonSpec {
+    private func addActionButton(name: String, title: String, radius: CGFloat, hitRadius: CGFloat,
+                                 fill: UIColor, stroke: UIColor, position: CGPoint, iconAsset: String? = nil) -> ActionButtonSpec {
         let node = SKShapeNode(circleOfRadius: radius)
         node.name = name
         node.fillColor = fill
         node.strokeColor = stroke
-        node.lineWidth = 2.6
+        node.lineWidth = 3.0
         node.position = position
         node.zPosition = 20
 
-        let inner = SKShapeNode(circleOfRadius: radius - 5)
+        if let asset = iconAsset, let tex = ProceduralTextures3D.makeActionIconTexture(named: asset) {
+            let icon = SKSpriteNode(texture: tex, size: CGSize(width: radius * 1.92, height: radius * 1.92))
+            icon.zPosition = 1
+            node.addChild(icon)
+        }
+
+        let inner = SKShapeNode(circleOfRadius: radius - 3)
         inner.fillColor = .clear
-        inner.strokeColor = UIColor(white: 1, alpha: 0.26)
-        inner.lineWidth = 1.2
+        inner.strokeColor = UIColor(white: 1, alpha: 0.35)
+        inner.lineWidth = 1.4
+        inner.zPosition = 2
         node.addChild(inner)
+
+        // Nhãn gọn dưới đáy nút để hình vẽ tay luôn nổi bật rõ nét!
+        let pillW = radius * 1.55
+        let pill = SKShapeNode(rectOf: CGSize(width: pillW, height: 15), cornerRadius: 5)
+        pill.fillColor = UIColor(red: 0.14, green: 0.07, blue: 0.03, alpha: 0.84)
+        pill.strokeColor = stroke.withAlphaComponent(0.75)
+        pill.lineWidth = 1.0
+        pill.position = CGPoint(x: 0, y: -radius * 0.62)
+        pill.zPosition = 3
+        node.addChild(pill)
 
         let lbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
         lbl.text = title
-        lbl.fontSize = radius * 0.42
+        lbl.fontSize = radius >= 38 ? 11.5 : 9.8
         lbl.fontColor = .white
         lbl.verticalAlignmentMode = .center
+        lbl.position = CGPoint(x: 0, y: -radius * 0.62)
+        lbl.zPosition = 4
         node.addChild(lbl)
         gameplayLayer.addChild(node)
 

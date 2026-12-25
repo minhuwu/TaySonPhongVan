@@ -113,7 +113,6 @@ enum VFX3DFactory {
         let path = UIBezierPath()
         let steps = 18
         let startA = -sweep * 0.5
-        let endA = sweep * 0.5
 
         // Cung ngoài sắc nét
         for i in 0...steps {

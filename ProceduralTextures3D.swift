@@ -798,7 +798,7 @@ enum ProceduralTextures3D {
                 // Khói nóng
                 UIColor.white.withAlphaComponent(0.8).setStroke(); g.setLineWidth(3.5)
                 for x in [46, 64, 82] as [CGFloat] {
-                    g.move(to: CGPoint(x: x, y: 38)); g.addQuadCurve(to: CGPoint(x: x + 4, y: 18), controlPoint: CGPoint(x: x - 6, y: 28)); g.strokePath()
+                    g.move(to: CGPoint(x: x, y: 38)); g.addQuadCurve(to: CGPoint(x: x + 4, y: 18), control: CGPoint(x: x - 6, y: 28)); g.strokePath()
                 }
 
             case .potion, .expElixir:

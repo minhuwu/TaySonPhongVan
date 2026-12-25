@@ -145,16 +145,18 @@ final class World3DController {
         let explodes: Bool
         let burns: Bool
         let radius: Float
+        let undulates: Bool
+        var age: Float = 0
         var life: Float
         var hitIDs = Set<ObjectIdentifier>()
 
         init(node: SCNNode, isPlayer: Bool, vx: Float, vz: Float, damage: Int,
              breaksShield: Bool, pierces: Bool, explodes: Bool = false, burns: Bool = false,
-             radius: Float, life: Float) {
+             radius: Float, life: Float, undulates: Bool = false) {
             self.node = node; self.isPlayer = isPlayer; self.vx = vx; self.vz = vz
             self.damage = damage; self.breaksShield = breaksShield; self.pierces = pierces
             self.explodes = explodes; self.burns = burns
-            self.radius = radius; self.life = life
+            self.radius = radius; self.life = life; self.undulates = undulates
         }
     }
 
@@ -190,6 +192,7 @@ final class World3DController {
     let worldRoot = SCNNode()
     let cameraNode = SCNNode()
     let sunLightNode = SCNNode()
+    let rimLightNode = SCNNode()
     let ambientLightNode = SCNNode()
 
     // MARK: Trạng thái thế giới
@@ -229,6 +232,7 @@ final class World3DController {
     var swingTimer: Float = 0
     var swingDuration: Float = 0.24
     var comboStep: Int = 0
+    var activeComboAnimStyle: Int = 0
     var comboWindow: Float = 0
     var dashTimer: Float = 0
     var dashCooldown: Float = 0
@@ -338,10 +342,22 @@ final class World3DController {
 
         let ambient = SCNLight()
         ambient.type = .ambient
-        ambient.intensity = 520
+        ambient.intensity = 540
         ambient.color = UIColor(red: 1.0, green: 0.94, blue: 0.84, alpha: 1)
         ambientLightNode.light = ambient
         scene.rootNode.addChildNode(ambientLightNode)
+
+        // Đèn viền (Rim Light) + Môi trường phản xạ PBR giúp giáp vàng kim và lưỡi đao cong ánh thép cực sắc nét!
+        let rim = SCNLight()
+        rim.type = .directional
+        rim.intensity = 480
+        rim.color = UIColor(red: 1.0, green: 0.88, blue: 0.68, alpha: 1)
+        rimLightNode.light = rim
+        rimLightNode.eulerAngles = SCNVector3(-Float.pi * 0.22, -Float.pi * 0.78, 0)
+        scene.rootNode.addChildNode(rimLightNode)
+
+        scene.lightingEnvironment.contents = UIColor(red: 0.86, green: 0.90, blue: 0.96, alpha: 1)
+        scene.lightingEnvironment.intensity = 1.15
     }
 
     private func bindHUDCallbacks(_ hud: StardewHUDScene) {
@@ -434,6 +450,8 @@ final class World3DController {
         fireSwordTimer = 0
         emperorModeTimer = 0
         activeSkillCooldown = 0
+        activeComboAnimStyle = 0
+        heroRig?.setParryShieldActive(false)
         usedUndyingThisBattle = false
         scene.fogStartDistance = 0
         scene.fogEndDistance = 0
@@ -628,9 +646,12 @@ final class World3DController {
         activeSkillCooldown = max(0, activeSkillCooldown - dt)
         invulnTimer = max(0, invulnTimer - dt)
         comboWindow = max(0, comboWindow - dt)
-        parryTimer = max(0, parryTimer - dt)
         speedBuffTimer = max(0, speedBuffTimer - dt)
 
+        if parryTimer > 0 {
+            parryTimer = max(0, parryTimer - dt)
+            if parryTimer <= 0 { heroRig?.setParryShieldActive(false) }
+        }
         if fireSwordTimer > 0 {
             fireSwordTimer = max(0, fireSwordTimer - dt)
             if fireSwordTimer <= 0 { heroRig?.setFireSwordActive(false) }
@@ -723,7 +744,7 @@ final class World3DController {
 
         let swingProgress: Float = swingTimer > 0 ? (1.0 - swingTimer / max(0.01, swingDuration)) : 0
         heroRig.updateAnimation(dt: dt, speedRatio: speedRatio, swingProgress: swingProgress, isDead: heroHP <= 0,
-                                comboStep: comboStep, isDashing: dashTimer > 0, isWindup: false)
+                                comboStep: activeComboAnimStyle, isDashing: dashTimer > 0, isWindup: false)
     }
 
     func moveHero(dx: Float, dz: Float) {
@@ -1141,6 +1162,7 @@ final class World3DController {
         } else {
             comboStep = 0
         }
+        activeComboAnimStyle = comboStep
         comboWindow = 0.65
         swingDuration = comboStep == 2 ? 0.30 : 0.21
         swingTimer = swingDuration
@@ -1202,14 +1224,14 @@ final class World3DController {
         return true
     }
 
-    // MARK: - 7 Võ Kỹ Chủ Động
+    // MARK: - 7 Võ Kỹ Chủ Động (Hiệu ứng 3D Điêu Khắc Chuyên Biệt)
 
     func performActiveSkill() -> Bool {
         guard !isDialogueBlocking && heroHP > 0 && activeSkillCooldown <= 0 else { return false }
         let prog = GameProgress.shared
         let skill = prog.equippedActiveSkill
         activeSkillCooldown = skill.cooldown
-        swingDuration = 0.28
+        swingDuration = 0.30
         swingTimer = swingDuration
 
         let fx = sin(heroFacing)
@@ -1218,37 +1240,65 @@ final class World3DController {
 
         switch skill {
         case .tramPhong:
+            activeComboAnimStyle = 0
             AudioManager.shared.play(.slash3, volume: 0.90)
             showFloating3D("TRẢM PHONG!", at: SCNVector3(heroX, 2.0, heroZ), color: UIColor(red: 0.56, green: 0.96, blue: 1.0, alpha: 1), big: true)
-            let waveGeo = SCNBox(width: 1.65, height: 0.16, length: 0.42, chamferRadius: 0.06)
-            waveGeo.firstMaterial = cachedEmissiveMaterial(key: "tram_phong",
-                                                           color: UIColor(red: 0.48, green: 0.94, blue: 1.0, alpha: 0.92),
-                                                           emission: UIColor(red: 0.20, green: 0.78, blue: 0.98, alpha: 1))
-            let waveNode = SCNNode(geometry: waveGeo)
-            waveNode.position = SCNVector3(heroX + fx * 1.0, 0.82, heroZ + fz * 1.0)
+            // Đôi dải kiếm khí hình lưỡi liềm đan chéo lao vút về trước!
+            let waveNode = SCNNode()
+            let arc1 = VFX3DFactory.makeCrescentSlashNode(
+                outerRadius: 1.55, thickness: 0.44, sweepRadians: .pi * 0.92,
+                coreColor: .white,
+                glowColor: UIColor(red: 0.36, green: 0.94, blue: 1.0, alpha: 1)
+            )
+            arc1.eulerAngles.z = 0.22
+            let arc2 = VFX3DFactory.makeCrescentSlashNode(
+                outerRadius: 1.35, thickness: 0.36, sweepRadians: .pi * 0.85,
+                coreColor: UIColor(red: 0.86, green: 1.0, blue: 0.96, alpha: 1),
+                glowColor: UIColor(red: 0.20, green: 0.78, blue: 0.98, alpha: 1)
+            )
+            arc2.eulerAngles.z = -0.26
+            arc2.position = SCNVector3(0, 0.08, -0.18)
+            waveNode.addChildNode(arc1)
+            waveNode.addChildNode(arc2)
+            waveNode.position = SCNVector3(heroX + fx * 0.9, 0.88, heroZ + fz * 0.9)
             waveNode.eulerAngles.y = heroFacing
             worldRoot.addChildNode(waveNode)
             let dmg = scaledHeroDamage(28 + bonus, isFire: fireSwordTimer > 0)
-            projectiles.append(Projectile3D(node: waveNode, isPlayer: true, vx: fx * 16.0, vz: fz * 16.0,
+            projectiles.append(Projectile3D(node: waveNode, isPlayer: true, vx: fx * 17.0, vz: fz * 17.0,
                                             damage: dmg, breaksShield: false, pierces: true, burns: fireSwordTimer > 0,
-                                            radius: 1.2, life: 0.80))
+                                            radius: 1.35, life: 0.82))
 
         case .sonHaTrongKich:
-            AudioManager.shared.play(.bossSlam, volume: 0.86)
-            shakeIntensity = 0.42
+            activeComboAnimStyle = 2
+            swingDuration = 0.34
+            swingTimer = swingDuration
+            AudioManager.shared.play(.bossSlam, volume: 0.88)
+            shakeIntensity = 0.46
             showFloating3D("SƠN HÀ TRỌNG KÍCH!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
-            spawnPlayerShockwave(x: heroX + fx * 1.1, z: heroZ + fz * 1.1,
-                                 color: StardewHUDScene.goldAccent, maxRadius: 4.2, speed: 9.0,
+            let ix = heroX + fx * 1.4
+            let iz = heroZ + fz * 1.4
+            let spikes = VFX3DFactory.makeEarthSpikesBurst(radius: 2.6, count: 7)
+            spikes.position = SCNVector3(ix, 0.05, iz)
+            worldRoot.addChildNode(spikes)
+            transientVFX.append(TransientVFX3D(node: spikes, vx: 0, vy: 0.35, vz: 0, scaleEnd: 1.18, life: 0.48))
+            spawnPlayerShockwave(x: ix, z: iz,
+                                 color: StardewHUDScene.goldAccent, maxRadius: 4.4, speed: 9.5,
                                  damage: scaledHeroDamage(34 + bonus, isHeavy: true), breaksShield: true, slow: false, stun: true)
 
         case .cuongPhongKiem:
-            AudioManager.shared.play(.slash3, volume: 0.92)
-            invulnTimer = max(invulnTimer, 0.32)
+            activeComboAnimStyle = 3
+            swingDuration = 0.36
+            swingTimer = swingDuration
+            AudioManager.shared.play(.slash3, volume: 0.94)
+            invulnTimer = max(invulnTimer, 0.36)
             showFloating3D("CUỒNG PHONG KIẾM!", at: SCNVector3(heroX, 2.1, heroZ), color: UIColor(red: 0.72, green: 1.0, blue: 0.76, alpha: 1), big: true)
-            spawn3DSlashArc(step: 2, isSkill: true)
+            let cyclone = VFX3DFactory.makeWhirlwindCyclone()
+            cyclone.position = SCNVector3(heroX, 0.1, heroZ)
+            worldRoot.addChildNode(cyclone)
+            transientVFX.append(TransientVFX3D(node: cyclone, vx: 0, vy: 0.35, vz: 0, scaleEnd: 1.38, life: 0.38, spinY: 16.0))
             for enemy in enemies where !enemy.isDead {
                 let d = hypot(enemy.rig.root.position.x - heroX, enemy.rig.root.position.z - heroZ)
-                if d <= 3.6 {
+                if d <= 3.7 {
                     let isBossLike = (enemy.kind == .boss || enemy.kind == .elephant)
                     let dmg = scaledHeroDamage(36 + bonus, isFire: fireSwordTimer > 0, isHeavy: true, targetIsBoss: isBossLike)
                     damageEnemy(enemy, amount: dmg, breaksShield: true, heavy: true, sourceX: heroX, sourceZ: heroZ, appliesBurn: fireSwordTimer > 0)
@@ -1256,31 +1306,51 @@ final class World3DController {
             }
 
         case .phanKiem:
+            activeComboAnimStyle = 0
             parryTimer = 1.45
-            AudioManager.shared.play(.shieldBlock, volume: 0.85)
+            heroRig?.setParryShieldActive(true)
+            AudioManager.shared.play(.shieldBlock, volume: 0.88)
             showFloating3D("PHẢN KIẾM! (Thủ)", at: SCNVector3(heroX, 2.1, heroZ), color: UIColor(red: 0.66, green: 0.94, blue: 1.0, alpha: 1), big: true)
             spawn3DSparks(at: SCNVector3(heroX, 1.0, heroZ), color: UIColor(red: 0.66, green: 0.94, blue: 1.0, alpha: 1), count: 10)
 
         case .hoaKiem:
+            activeComboAnimStyle = 4
             fireSwordTimer = 8.5
             heroRig?.setFireSwordActive(true)
-            AudioManager.shared.play(.skillCast, volume: 0.78)
+            AudioManager.shared.play(.skillCast, volume: 0.82)
             showFloating3D("HỎA KIẾM! (8.5s)", at: SCNVector3(heroX, 2.1, heroZ), color: UIColor(red: 1.0, green: 0.50, blue: 0.14, alpha: 1), big: true)
+            let swirl = VFX3DFactory.makeCrescentSlashNode(
+                outerRadius: 1.5, thickness: 0.42, sweepRadians: .pi * 1.5,
+                coreColor: UIColor(red: 1.0, green: 0.95, blue: 0.60, alpha: 1),
+                glowColor: UIColor(red: 1.0, green: 0.36, blue: 0.04, alpha: 1)
+            )
+            swirl.position = SCNVector3(heroX, 0.85, heroZ)
+            worldRoot.addChildNode(swirl)
+            transientVFX.append(TransientVFX3D(node: swirl, vx: 0, vy: 2.0, vz: 0, scaleEnd: 1.45, life: 0.32, spinY: 14.0))
             spawn3DSparks(at: SCNVector3(heroX, 1.0, heroZ), color: UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 1), count: 12)
 
         case .longAnhXuyenKich:
-            AudioManager.shared.play(.dash, volume: 0.92)
-            invulnTimer = max(invulnTimer, 0.38)
+            activeComboAnimStyle = 0
+            AudioManager.shared.play(.dash, volume: 0.94)
+            invulnTimer = max(invulnTimer, 0.40)
             showFloating3D("LONG ẢNH XUYÊN KÍCH!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
             let startX = heroX, startZ = heroZ
-            moveHero(dx: fx * 4.4, dz: fz * 4.4)
+            spawnDashAfterimage()
+            moveHero(dx: fx * 2.2, dz: fz * 2.2)
+            spawnDashAfterimage()
+            moveHero(dx: fx * 2.2, dz: fz * 2.2)
+            let lance = VFX3DFactory.makeDragonLanceCone()
+            lance.position = SCNVector3(startX + fx * 1.6, 0.08, startZ + fz * 1.6)
+            lance.eulerAngles.y = heroFacing
+            worldRoot.addChildNode(lance)
+            transientVFX.append(TransientVFX3D(node: lance, vx: fx * 9.5, vy: 0, vz: fz * 9.5, scaleEnd: 1.25, life: 0.28))
             spawn3DSparks(at: SCNVector3(heroX, 0.8, heroZ), color: StardewHUDScene.goldAccent, count: 12)
             for enemy in enemies where !enemy.isDead {
                 let ex = enemy.rig.root.position.x
                 let ez = enemy.rig.root.position.z
                 let midX = (startX + heroX) * 0.5
                 let midZ = (startZ + heroZ) * 0.5
-                if hypot(ex - heroX, ez - heroZ) <= 2.4 || hypot(ex - midX, ez - midZ) <= 2.1 {
+                if hypot(ex - heroX, ez - heroZ) <= 2.5 || hypot(ex - midX, ez - midZ) <= 2.2 {
                     let isBossLike = (enemy.kind == .boss || enemy.kind == .elephant)
                     let dmg = scaledHeroDamage(38 + bonus, isFire: fireSwordTimer > 0, isHeavy: true, targetIsBoss: isBossLike)
                     damageEnemy(enemy, amount: dmg, breaksShield: true, heavy: true, sourceX: startX, sourceZ: startZ, appliesBurn: fireSwordTimer > 0)
@@ -1288,11 +1358,18 @@ final class World3DController {
             }
 
         case .uyChanSonHa:
-            AudioManager.shared.play(.bossRoar, volume: 0.86)
-            shakeIntensity = 0.52
+            activeComboAnimStyle = 4
+            swingDuration = 0.36
+            swingTimer = swingDuration
+            AudioManager.shared.play(.bossRoar, volume: 0.88)
+            shakeIntensity = 0.54
             showFloating3D("UY CHẤN SƠN HÀ!", at: SCNVector3(heroX, 2.2, heroZ), color: UIColor(red: 1.0, green: 0.78, blue: 0.24, alpha: 1), big: true)
+            let spikes = VFX3DFactory.makeEarthSpikesBurst(radius: 3.8, count: 9)
+            spikes.position = SCNVector3(heroX, 0.05, heroZ)
+            worldRoot.addChildNode(spikes)
+            transientVFX.append(TransientVFX3D(node: spikes, vx: 0, vy: 0.4, vz: 0, scaleEnd: 1.22, life: 0.52))
             spawnPlayerShockwave(x: heroX, z: heroZ,
-                                 color: UIColor(red: 1.0, green: 0.62, blue: 0.18, alpha: 1), maxRadius: 6.0, speed: 9.5,
+                                 color: UIColor(red: 1.0, green: 0.62, blue: 0.18, alpha: 1), maxRadius: 6.2, speed: 9.8,
                                  damage: scaledHeroDamage(30 + bonus, isHeavy: true), breaksShield: true, slow: true, stun: true)
         }
 
@@ -1300,7 +1377,7 @@ final class World3DController {
         return true
     }
 
-    // MARK: - 4 Tuyệt Kỹ Thanh Nộ + Hợp Kích Đồng Đội
+    // MARK: - 4 Tuyệt Kỹ Thanh Nộ + Hợp Kích Đồng Đội (Hiệu ứng 3D Hoành Tráng!)
 
     func performSkill() -> Bool {
         guard !isDialogueBlocking && heroHP > 0 else { return false }
@@ -1311,12 +1388,12 @@ final class World3DController {
         let prog = GameProgress.shared
         let supercharged = heroFury >= 100
         heroFury = supercharged ? 0 : max(0, heroFury - 40)
-        invulnTimer = max(invulnTimer, 0.48)
-        swingDuration = 0.34
+        invulnTimer = max(invulnTimer, 0.52)
+        swingDuration = 0.38
         swingTimer = swingDuration
 
-        AudioManager.shared.play(.skillCast, volume: 0.92)
-        shakeIntensity = supercharged ? 0.58 : 0.38
+        AudioManager.shared.play(.skillCast, volume: 0.94)
+        shakeIntensity = supercharged ? 0.60 : 0.40
         hitstopTimer = 0.045
 
         let fx = sin(heroFacing)
@@ -1325,64 +1402,73 @@ final class World3DController {
 
         switch prog.equippedUltimate {
         case .hoaLongTram:
+            activeComboAnimStyle = 2
             showFloating3D(supercharged ? "HỎA LONG PHÁ TRẬN!" : "HỎA LONG TRẢM!",
                            at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
             spawn3DSlashArc(step: 2, isSkill: true)
             spawn3DSparks(at: SCNVector3(heroX, 0.8, heroZ), color: UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 1), count: 14)
 
-            let waveGeo = SCNTorus(ringRadius: supercharged ? 1.25 : 0.90, pipeRadius: 0.17)
-            waveGeo.firstMaterial = cachedEmissiveMaterial(key: "ult_fire_wave",
-                                                           color: UIColor(red: 1.0, green: 0.56, blue: 0.12, alpha: 0.95),
-                                                           emission: UIColor(red: 1.0, green: 0.36, blue: 0.06, alpha: 1))
-            let waveNode = SCNNode(geometry: waveGeo)
-            waveNode.position = SCNVector3(heroX + fx * 1.0, 0.72, heroZ + fz * 1.0)
-            waveNode.eulerAngles.y = heroFacing
-            worldRoot.addChildNode(waveNode)
+            // Rồng Lửa 3D thật sự có sừng vàng + 6 đốt thân uốn lượn + cánh kiếm khí!
+            let dragonNode = VFX3DFactory.makeFireDragonProjectile(supercharged: supercharged)
+            dragonNode.position = SCNVector3(heroX + fx * 1.1, 0.85, heroZ + fz * 1.1)
+            dragonNode.eulerAngles.y = heroFacing
+            worldRoot.addChildNode(dragonNode)
 
             let dmg = scaledHeroDamage((supercharged ? 66 : 44) + bonus * 2, isFire: true, isHeavy: true)
-            projectiles.append(Projectile3D(node: waveNode, isPlayer: true, vx: fx * 14.5, vz: fz * 14.5,
+            projectiles.append(Projectile3D(node: dragonNode, isPlayer: true, vx: fx * 15.2, vz: fz * 15.2,
                                             damage: dmg, breaksShield: true, pierces: true, burns: true,
-                                            radius: supercharged ? 1.85 : 1.35, life: 1.0))
+                                            radius: supercharged ? 1.95 : 1.45, life: 1.05, undulates: true))
 
         case .phuongVuThienKhong:
+            activeComboAnimStyle = 4
             showFloating3D("PHƯỢNG VŨ THIÊN KHÔNG!", at: SCNVector3(heroX, 2.3, heroZ), color: UIColor(red: 1.0, green: 0.44, blue: 0.24, alpha: 1), big: true)
+            // Đôi cánh Phượng Hoàng Lửa 3D xòe rộng sau lưng + cột lửa bùng lên trời!
+            let phoenix = VFX3DFactory.makePhoenixWingsBurst()
+            phoenix.position = SCNVector3(heroX, 0.05, heroZ)
+            phoenix.eulerAngles.y = heroFacing
+            worldRoot.addChildNode(phoenix)
+            transientVFX.append(TransientVFX3D(node: phoenix, vx: 0, vy: 0.85, vz: 0, scaleEnd: supercharged ? 1.48 : 1.25, life: 0.56))
             spawn3DSparks(at: SCNVector3(heroX, 1.2, heroZ), color: UIColor(red: 1.0, green: 0.40, blue: 0.12, alpha: 1), count: 16)
             let dmg = scaledHeroDamage((supercharged ? 72 : 48) + bonus * 2, isFire: true, isHeavy: true)
             spawnPlayerShockwave(x: heroX, z: heroZ,
                                  color: UIColor(red: 1.0, green: 0.36, blue: 0.14, alpha: 1),
-                                 maxRadius: supercharged ? 7.2 : 5.4, speed: 10.5,
+                                 maxRadius: supercharged ? 7.4 : 5.6, speed: 10.8,
                                  damage: dmg, breaksShield: true, slow: false, stun: true)
 
         case .quangTrungUyChan:
+            activeComboAnimStyle = 4
             emperorModeTimer = supercharged ? 11.5 : 7.5
             heroRig?.setEmperorAura(true)
             let heal = Int(Double(prog.maxPlayerHealth) * (supercharged ? 0.25 : 0.15))
             heroHP = min(prog.maxPlayerHealth, heroHP + heal)
             showFloating3D("QUANG TRUNG UY CHẤN! +\(heal)HP", at: SCNVector3(heroX, 2.3, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            // Cột ánh sáng Hoàng Đế + vòng kiếm khí vàng kim bùng nổ!
+            let beam = SCNNode(geometry: SCNCylinder(radius: 1.05, height: 6.5))
+            beam.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(StardewHUDScene.goldAccent, intensity: 0.92)
+            beam.position = SCNVector3(heroX, 3.2, heroZ)
+            worldRoot.addChildNode(beam)
+            transientVFX.append(TransientVFX3D(node: beam, vx: 0, vy: 0.5, vz: 0, scaleEnd: 1.55, life: 0.48, spinY: 6.0))
             spawnPlayerShockwave(x: heroX, z: heroZ, color: StardewHUDScene.goldAccent,
-                                 maxRadius: 4.5, speed: 9.0,
+                                 maxRadius: 4.8, speed: 9.5,
                                  damage: scaledHeroDamage(28 + bonus, isHeavy: true), breaksShield: true, slow: false, stun: true)
 
         case .thienQuanXuatTran:
+            activeComboAnimStyle = 2
             showFloating3D("THIÊN QUÂN XUẤT TRẬN!", at: SCNVector3(heroX, 2.3, heroZ), color: StardewHUDScene.goldAccent, big: true)
             let volleyCount = supercharged ? 7 : 5
             let dmg = scaledHeroDamage((supercharged ? 48 : 34) + bonus, isFire: true, isHeavy: true)
             for i in 0..<volleyCount {
                 let spread = (Float(i) - Float(volleyCount - 1) * 0.5) * 0.18
                 let ang = heroFacing + spread
-                let vx = sin(ang) * 15.5
-                let vz = cos(ang) * 15.5
-                let arrowGeo = SCNCylinder(radius: 0.09, height: 1.25)
-                arrowGeo.firstMaterial = cachedEmissiveMaterial(key: "ult_arrow",
-                                                                color: StardewHUDScene.goldAccent,
-                                                                emission: UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 1))
-                let node = SCNNode(geometry: arrowGeo)
-                node.position = SCNVector3(heroX + sin(ang) * 0.9, 0.9, heroZ + cos(ang) * 0.9)
-                node.eulerAngles = SCNVector3(Float.pi / 2, ang, 0)
+                let vx = sin(ang) * 16.5
+                let vz = cos(ang) * 16.5
+                let node = VFX3DFactory.makeBlazingSpearProjectile()
+                node.position = SCNVector3(heroX + sin(ang) * 0.9, 0.92, heroZ + cos(ang) * 0.9)
+                node.eulerAngles.y = ang
                 worldRoot.addChildNode(node)
                 projectiles.append(Projectile3D(node: node, isPlayer: true, vx: vx, vz: vz,
                                                 damage: dmg, breaksShield: true, pierces: true, burns: true,
-                                                radius: 0.95, life: 1.0))
+                                                radius: 1.0, life: 1.0))
             }
         }
 
@@ -1421,13 +1507,19 @@ final class World3DController {
 
     func spawnPlayerShockwave(x: Float, z: Float, color: UIColor, maxRadius: Float, speed: Float,
                               damage: Int, breaksShield: Bool, slow: Bool, stun: Bool) {
-        let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.14)
-        ringGeo.firstMaterial = ProceduralTextures3D.solidMaterial(color, emission: color)
-        let ringNode = SCNNode(geometry: ringGeo)
-        ringNode.position = SCNVector3(x, 0.20, z)
-        ringNode.scale = SCNVector3(0.7, 1.0, 0.7)
-        worldRoot.addChildNode(ringNode)
-        shockwaves.append(ShockwaveRing3D(node: ringNode, isPlayer: true, x: x, z: z,
+        let holder = SCNNode()
+        let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.13)
+        ringGeo.firstMaterial = VFX3DFactory.additiveMaterial(color, intensity: 0.92)
+        holder.addChildNode(SCNNode(geometry: ringGeo))
+
+        let coreGeo = SCNTorus(ringRadius: 0.96, pipeRadius: 0.05)
+        coreGeo.firstMaterial = VFX3DFactory.additiveMaterial(.white, intensity: 1.0)
+        holder.addChildNode(SCNNode(geometry: coreGeo))
+
+        holder.position = SCNVector3(x, 0.22, z)
+        holder.scale = SCNVector3(0.7, 1.0, 0.7)
+        worldRoot.addChildNode(holder)
+        shockwaves.append(ShockwaveRing3D(node: holder, isPlayer: true, x: x, z: z,
                                           maxRadius: maxRadius, speed: speed, damage: damage,
                                           breaksShield: breaksShield, appliesSlow: slow, appliesStun: stun))
     }
@@ -1998,14 +2090,22 @@ final class World3DController {
     private func damageHero(_ amount: Int, attacker: Enemy3D? = nil, isFire: Bool = false) {
         guard invulnTimer <= 0 && heroHP > 0 && !battleFinished else { return }
 
-        // Phản Kiếm đang kích hoạt -> Đỡ hoàn toàn & phản công!
+        // Phản Kiếm đang kích hoạt -> Đỡ hoàn toàn & phản công kiếm khí cực mạnh!
         if parryTimer > 0 {
             parryTimer = 0
+            heroRig?.setParryShieldActive(false)
             invulnTimer = 0.55
             heroFury = min(100, heroFury + 30)
             AudioManager.shared.play(.guardBreak, volume: 0.92)
             shakeIntensity = 0.38
             showFloating3D("PHẢN KIẾM! +30 NỘ", at: SCNVector3(heroX, 2.1, heroZ), color: UIColor(red: 0.56, green: 0.96, blue: 1.0, alpha: 1), big: true)
+            let counterArc = VFX3DFactory.makeCrescentSlashNode(
+                outerRadius: 2.2, thickness: 0.56, sweepRadians: .pi * 1.55,
+                coreColor: .white, glowColor: UIColor(red: 0.44, green: 0.94, blue: 1.0, alpha: 1)
+            )
+            counterArc.position = SCNVector3(heroX, 0.95, heroZ)
+            worldRoot.addChildNode(counterArc)
+            transientVFX.append(TransientVFX3D(node: counterArc, vx: 0, vy: 0.1, vz: 0, scaleEnd: 1.45, life: 0.24, spinY: 16.0))
             spawn3DSparks(at: SCNVector3(heroX, 1.0, heroZ), color: StardewHUDScene.goldAccent, count: 14)
             if let enemy = attacker, !enemy.isDead {
                 enemy.stunTimer = 1.6
@@ -2064,8 +2164,13 @@ final class World3DController {
         var alive: [Projectile3D] = []
         for p in projectiles {
             p.life -= dt
+            p.age += dt
             p.node.position.x += p.vx * dt
             p.node.position.z += p.vz * dt
+            if p.undulates {
+                p.node.eulerAngles.z = sin(p.age * 16.0) * 0.26
+                p.node.position.y = 0.88 + sin(p.age * 11.0) * 0.16
+            }
 
             var consumed = p.life <= 0
             if !consumed {
@@ -2222,49 +2327,56 @@ final class World3DController {
     }
 
     func spawnDashAfterimage() {
-        let ghostGeo = SCNCapsule(capRadius: 0.28, height: 1.25)
-        ghostGeo.firstMaterial = cachedEmissiveMaterial(
-            key: "dash_ghost",
-            color: UIColor(red: 0.56, green: 0.92, blue: 1.0, alpha: 0.55),
-            emission: UIColor(red: 0.26, green: 0.78, blue: 1.0, alpha: 0.85)
-        )
+        let ghostGeo = SCNCapsule(capRadius: 0.26, height: 1.24)
+        ghostGeo.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 0.42, green: 0.88, blue: 1.0, alpha: 1), intensity: 0.52)
         let node = SCNNode(geometry: ghostGeo)
         node.position = SCNVector3(heroX, 0.82, heroZ)
-        node.eulerAngles = SCNVector3(0.35, heroFacing, 0)
+        node.eulerAngles = SCNVector3(0.42, heroFacing, 0)
         worldRoot.addChildNode(node)
-        transientVFX.append(TransientVFX3D(node: node, vx: 0, vy: 0.3, vz: 0, scaleEnd: 0.75, life: 0.22))
+        transientVFX.append(TransientVFX3D(node: node, vx: 0, vy: 0.25, vz: 0, scaleEnd: 0.72, life: 0.24))
     }
 
     func spawn3DSlashArc(step: Int, isSkill: Bool) {
-        let r: CGFloat = isSkill ? 2.2 : (step == 2 ? 1.95 : 1.55)
-        let ring = SCNTorus(ringRadius: r, pipeRadius: isSkill ? 0.16 : (step == 2 ? 0.12 : 0.075))
-        let matKey = isSkill ? "slash_skill" : (step == 2 ? "slash_heavy" : (step == 1 ? "slash_mid" : "slash_light"))
-        let color: UIColor
-        let em: UIColor
-        if isSkill {
-            color = UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 0.95)
-            em = UIColor(red: 1.0, green: 0.34, blue: 0.06, alpha: 1)
-        } else if step == 2 {
-            color = StardewHUDScene.goldAccent
-            em = UIColor(red: 1.0, green: 0.68, blue: 0.12, alpha: 1)
-        } else if step == 1 {
-            color = UIColor(red: 0.72, green: 0.96, blue: 1.0, alpha: 0.90)
-            em = UIColor(red: 0.34, green: 0.82, blue: 1.0, alpha: 0.85)
-        } else {
-            color = UIColor(red: 1.0, green: 0.95, blue: 0.80, alpha: 0.90)
-            em = UIColor(red: 0.92, green: 0.56, blue: 0.18, alpha: 0.80)
-        }
-        ring.firstMaterial = cachedEmissiveMaterial(key: matKey, color: color, emission: em)
+        let outerR: CGFloat = isSkill ? 2.45 : (step == 2 ? 2.20 : (step == 1 ? 1.85 : 1.72))
+        let thick: CGFloat = isSkill ? 0.62 : (step == 2 ? 0.56 : 0.42)
+        let sweep: CGFloat = isSkill ? .pi * 1.28 : (step == 2 ? .pi * 1.18 : .pi * 1.05)
 
-        let node = SCNNode(geometry: ring)
+        let coreColor: UIColor
+        let glowColor: UIColor
+        if isSkill {
+            coreColor = UIColor(red: 1.0, green: 0.96, blue: 0.68, alpha: 1)
+            glowColor = UIColor(red: 1.0, green: 0.34, blue: 0.05, alpha: 1)
+        } else if step == 2 {
+            coreColor = .white
+            glowColor = StardewHUDScene.goldAccent
+        } else if step == 1 {
+            coreColor = .white
+            glowColor = UIColor(red: 0.34, green: 0.92, blue: 1.0, alpha: 1)
+        } else {
+            coreColor = UIColor(red: 1.0, green: 0.98, blue: 0.88, alpha: 1)
+            glowColor = UIColor(red: 1.0, green: 0.54, blue: 0.14, alpha: 1)
+        }
+
+        let node = VFX3DFactory.makeCrescentSlashNode(
+            outerRadius: outerR, thickness: thick, sweepRadians: sweep,
+            coreColor: coreColor, glowColor: glowColor
+        )
         let fx = sin(heroFacing), fz = cos(heroFacing)
-        node.position = SCNVector3(heroX + fx * 0.65, step == 2 ? 1.05 : 0.80, heroZ + fz * 0.65)
-        // Góc chém riêng biệt cho từng đòn Combo (ngang -> chéo ngược -> bổ dọc chấn địa!)
-        let tiltZ: Float = isSkill ? 0.15 : (step == 2 ? Float.pi * 0.48 : (step == 1 ? -0.45 : 0.24))
+        node.position = SCNVector3(heroX + fx * 0.55, step == 2 ? 1.08 : 0.84, heroZ + fz * 0.55)
+        // Góc vệt kiếm lưỡi liềm riêng cho 3 đòn Combo: ngang -> chéo ngược -> bổ dọc chấn địa!
+        let tiltZ: Float = isSkill ? 0.16 : (step == 2 ? Float.pi * 0.48 : (step == 1 ? -0.48 : 0.22))
         node.eulerAngles = SCNVector3(0, heroFacing, tiltZ)
         worldRoot.addChildNode(node)
-        let whipSpin: Float = (step == 1 ? -10.5 : 10.5)
-        transientVFX.append(TransientVFX3D(node: node, vx: fx * 1.2, vy: 0, vz: fz * 1.2, scaleEnd: 1.42, life: 0.18, spinY: whipSpin))
+        let whipSpin: Float = (step == 1 ? -13.5 : (step == 2 ? 8.5 : 12.5))
+        transientVFX.append(TransientVFX3D(node: node, vx: fx * 1.5, vy: 0, vz: fz * 1.5, scaleEnd: 1.38, life: 0.20, spinY: whipSpin))
+
+        // Đòn kết thúc Combo 3 sinh thêm gai kiếm khí đất chấn địa cực lực!
+        if step == 2 && !isSkill {
+            let spikes = VFX3DFactory.makeEarthSpikesBurst(radius: 1.55, count: 4)
+            spikes.position = SCNVector3(heroX + fx * 1.6, 0.05, heroZ + fz * 1.6)
+            worldRoot.addChildNode(spikes)
+            transientVFX.append(TransientVFX3D(node: spikes, vx: 0, vy: 0.2, vz: 0, scaleEnd: 1.15, life: 0.28))
+        }
     }
 
     func spawn3DSparks(at pos: SCNVector3, color: UIColor, count: Int) {

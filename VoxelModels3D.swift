@@ -12,8 +12,12 @@ final class CharacterRig3D {
     let headNode = SCNNode()
     let leftArm = SCNNode()
     let rightArm = SCNNode()
+    let leftForearm = SCNNode()
+    let rightForearm = SCNNode()
     let leftLeg = SCNNode()
     let rightLeg = SCNNode()
+    let leftShin = SCNNode()
+    let rightShin = SCNNode()
     let heldItemAnchor = SCNNode()
     let shadowNode: SCNNode
 
@@ -21,10 +25,15 @@ final class CharacterRig3D {
     private var beltNode: SCNNode?
     private var sleeveNodes: [SCNNode] = []
     private var pauldronNodes: [SCNNode] = []
+    private var tassetNodes: [SCNNode] = []
     private var capeNode: SCNNode?
+    private var capeLowerNode: SCNNode?
     private var ribbonNode: SCNNode?
+    private var hairTailNode: SCNNode?
     private var windupRingNode: SCNNode?
     private var auraRingNode: SCNNode?
+    private var auraSubRings: [SCNNode] = []
+    private var parryShieldNode: SCNNode?
     private var fireBladeOverlay: SCNNode?
     private var mountLegPivots: [SCNNode] = []
     private var mountHeadPivot: SCNNode?
@@ -222,13 +231,14 @@ final class CharacterRig3D {
             faceStyle = .boss; headgear = .bossCrown
         }
 
-        let tunicMat = ProceduralTextures3D.solidMaterial(tunicColor)
-        let pantsMat = ProceduralTextures3D.solidMaterial(pantsColor)
-        let bootMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.32, green: 0.20, blue: 0.12, alpha: 1))
-        let skinMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.97, green: 0.83, blue: 0.68, alpha: 1))
-        let beltMat  = ProceduralTextures3D.solidMaterial(beltColor)
+        let tunicMat = VFX3DFactory.pbrMaterial(color: tunicColor, metalness: 0.10, roughness: 0.56)
+        let pantsMat = VFX3DFactory.pbrMaterial(color: pantsColor, metalness: 0.06, roughness: 0.68)
+        let bootMat  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.28, green: 0.17, blue: 0.10, alpha: 1), metalness: 0.24, roughness: 0.42)
+        let skinMat  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.97, green: 0.83, blue: 0.68, alpha: 1), metalness: 0.0, roughness: 0.65)
+        let beltMat  = VFX3DFactory.pbrMaterial(color: beltColor, metalness: 0.68, roughness: 0.26)
+        let goldTrimMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1), metalness: 0.86, roughness: 0.20)
 
-        // Thú cưỡi Voxel cho Kỵ Binh & Tượng Binh Xiêm!
+        // Thú cưỡi 3D cho Kỵ Binh & Tượng Binh Xiêm!
         let riderOffsetY: Float
         if role == .enemyCavalry {
             addVoxelHorse(to: mountPivot)
@@ -242,133 +252,226 @@ final class CharacterRig3D {
             riderOffsetY = 0.0
         }
 
-        // Hai chân
-        for (legPivot, xOff) in [(leftLeg, Float(-0.13)), (rightLeg, Float(0.13))] {
-            legPivot.position = SCNVector3(xOff, 0.38 + riderOffsetY, 0)
-            let thigh = SCNNode(geometry: SCNBox(width: 0.17, height: 0.26, length: 0.18, chamferRadius: 0.03))
+        let isArmored = (role == .hero || role == .npcTranQuangDieu || role == .npcVoVanDung ||
+                         role == .npcBuiThiXuan || role == .enemyElite || role == .enemyBoss ||
+                         role == .enemyCavalry || role == .enemyElephant)
+
+        // 1. Hai chân 2 khớp (Đùi + Khớp Gối + Ống Quyển bọc giáp + Hài chiến cổ trang)
+        for (legPivot, shinPivot, xOff) in [(leftLeg, leftShin, Float(-0.13)), (rightLeg, rightShin, Float(0.13))] {
+            legPivot.position = SCNVector3(xOff, 0.44 + riderOffsetY, 0)
+            let thigh = SCNNode(geometry: SCNCapsule(capRadius: 0.084, height: 0.25))
             thigh.geometry?.firstMaterial = pantsMat
-            thigh.position = SCNVector3(0, -0.13, 0)
+            thigh.position = SCNVector3(0, -0.11, 0)
             legPivot.addChildNode(thigh)
 
-            let boot = SCNNode(geometry: SCNBox(width: 0.18, height: 0.12, length: 0.22, chamferRadius: 0.03))
+            shinPivot.position = SCNVector3(0, -0.22, 0)
+            let greave = SCNNode(geometry: SCNCapsule(capRadius: 0.075, height: 0.23))
+            greave.geometry?.firstMaterial = isArmored ? bootMat : pantsMat
+            greave.position = SCNVector3(0, -0.10, 0)
+            shinPivot.addChildNode(greave)
+
+            if isArmored {
+                let kneeCap = SCNNode(geometry: SCNSphere(radius: 0.076))
+                kneeCap.scale = SCNVector3(1.0, 0.9, 0.72)
+                kneeCap.geometry?.firstMaterial = goldTrimMat
+                kneeCap.position = SCNVector3(0, 0.01, 0.055)
+                shinPivot.addChildNode(kneeCap)
+            }
+
+            let boot = SCNNode(geometry: SCNBox(width: 0.15, height: 0.09, length: 0.23, chamferRadius: 0.04))
             boot.geometry?.firstMaterial = bootMat
-            boot.position = SCNVector3(0, -0.32, 0.02)
-            legPivot.addChildNode(boot)
+            boot.position = SCNVector3(0, -0.20, 0.035)
+            shinPivot.addChildNode(boot)
+
+            legPivot.addChildNode(shinPivot)
             riderPivot.addChildNode(legPivot)
         }
 
-        // Thân áo + Giáp ngực & vạt áo phân lớp tạo dáng Võ Tướng oai phong
-        let torso = SCNNode(geometry: SCNBox(width: 0.50, height: 0.50, length: 0.32, chamferRadius: 0.08))
+        // 2. Thân áo điêu khắc mềm mại (SCNCapsule thuôn eo) + Giáp Ngực PBR + Vạt Giáp Hông động
+        let torso = SCNNode(geometry: SCNCapsule(capRadius: 0.22, height: 0.56))
+        torso.scale = SCNVector3(1.12, 1.0, 0.78)
         torso.geometry?.firstMaterial = tunicMat.copy() as? SCNMaterial
-        torso.position = SCNVector3(0, 0.63 + riderOffsetY, 0)
+        torso.position = SCNVector3(0, 0.69 + riderOffsetY, 0)
         torso.castsShadow = true
         riderPivot.addChildNode(torso)
         torsoNode = torso
 
-        // Chi tiết giáp ngực & dải chéo vàng kim cho Nguyễn Huệ, Tướng Tây Sơn & Địch tinh nhuệ/Boss
-        let isArmored = (role == .hero || role == .npcTranQuangDieu || role == .npcVoVanDung ||
-                         role == .npcBuiThiXuan || role == .enemyElite || role == .enemyBoss ||
-                         role == .enemyCavalry || role == .enemyElephant)
+        // Cổ áo đứng tinh tế
+        let collar = SCNNode(geometry: SCNTorus(ringRadius: 0.175, pipeRadius: 0.042))
+        collar.geometry?.firstMaterial = isArmored ? goldTrimMat : beltMat
+        collar.position = SCNVector3(0, 0.94 + riderOffsetY, 0)
+        riderPivot.addChildNode(collar)
+
         if isArmored {
-            let goldTrimMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 1), shininess: 0.65)
-            let chest = SCNNode(geometry: SCNBox(width: 0.44, height: 0.30, length: 0.35, chamferRadius: 0.05))
+            let chest = SCNNode(geometry: SCNBox(width: 0.44, height: 0.29, length: 0.34, chamferRadius: 0.10))
             chest.geometry?.firstMaterial = goldTrimMat
-            chest.position = SCNVector3(0, 0.68 + riderOffsetY, 0.01)
+            chest.position = SCNVector3(0, 0.73 + riderOffsetY, 0.015)
             riderPivot.addChildNode(chest)
 
-            // Vạt giáp che hông phía trước & sau
-            let flapMat = ProceduralTextures3D.solidMaterial(tunicColor.withAlphaComponent(0.95))
-            let frontFlap = SCNNode(geometry: SCNBox(width: 0.34, height: 0.24, length: 0.06, chamferRadius: 0.02))
-            frontFlap.geometry?.firstMaterial = flapMat
-            frontFlap.position = SCNVector3(0, 0.32 + riderOffsetY, 0.16)
-            riderPivot.addChildNode(frontFlap)
+            // Huy hiệu Hộ Tâm Kính giữa ngực phát sáng kim loại
+            let mirror = SCNNode(geometry: SCNCylinder(radius: 0.085, height: 0.04))
+            mirror.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(
+                color: role == .hero ? UIColor(red: 1.0, green: 0.90, blue: 0.36, alpha: 1) : UIColor(red: 0.90, green: 0.94, blue: 1.0, alpha: 1),
+                metalness: 0.94, roughness: 0.12,
+                emission: role == .hero ? UIColor(red: 0.28, green: 0.14, blue: 0.02, alpha: 1) : nil
+            )
+            mirror.eulerAngles.x = .pi / 2
+            mirror.position = SCNVector3(0, 0.74 + riderOffsetY, 0.185)
+            riderPivot.addChildNode(mirror)
+
+            // 3 Vạt giáp hông động (trước + 2 bên) tự bay phồng khi lao lướt & chém!
+            let flapMat = VFX3DFactory.pbrMaterial(color: tunicColor, metalness: 0.18, roughness: 0.48)
+            let flapConfigs: [(SCNVector3, Float, Float)] = [
+                (SCNVector3(0, 0.46 + riderOffsetY, 0.16), 0.30, 0),
+                (SCNVector3(-0.22, 0.46 + riderOffsetY, 0), 0.22, -.pi / 2),
+                (SCNVector3(0.22, 0.46 + riderOffsetY, 0), 0.22, .pi / 2)
+            ]
+            for (pos, w, yaw) in flapConfigs {
+                let pivot = SCNNode()
+                pivot.position = pos
+                pivot.eulerAngles.y = yaw
+                let plate = SCNNode(geometry: SCNBox(width: CGFloat(w), height: 0.26, length: 0.045, chamferRadius: 0.02))
+                plate.geometry?.firstMaterial = flapMat
+                plate.position = SCNVector3(0, -0.12, 0)
+                let trim = SCNNode(geometry: SCNBox(width: CGFloat(w) + 0.02, height: 0.035, length: 0.055, chamferRadius: 0.01))
+                trim.geometry?.firstMaterial = goldTrimMat
+                trim.position = SCNVector3(0, -0.23, 0)
+                pivot.addChildNode(plate)
+                pivot.addChildNode(trim)
+                riderPivot.addChildNode(pivot)
+                tassetNodes.append(pivot)
+            }
         }
 
-        // Thắt lưng + khóa vàng
-        let belt = SCNNode(geometry: SCNBox(width: 0.53, height: 0.10, length: 0.35, chamferRadius: 0.03))
+        // Thắt lưng gấm + khóa đồng vàng
+        let belt = SCNNode(geometry: SCNBox(width: 0.52, height: 0.095, length: 0.35, chamferRadius: 0.045))
         belt.geometry?.firstMaterial = beltMat
-        belt.position = SCNVector3(0, 0.45 + riderOffsetY, 0)
+        belt.position = SCNVector3(0, 0.49 + riderOffsetY, 0)
         riderPivot.addChildNode(belt)
         beltNode = belt
 
-        // Áo choàng động bay phấp phới cho Nguyễn Huệ, Boss & Tướng Tây Sơn
+        let buckle = SCNNode(geometry: SCNBox(width: 0.12, height: 0.11, length: 0.06, chamferRadius: 0.025))
+        buckle.geometry?.firstMaterial = goldTrimMat
+        buckle.position = SCNVector3(0, 0.49 + riderOffsetY, 0.175)
+        riderPivot.addChildNode(buckle)
+
+        // 3. Áo choàng lụa 2 tầng bay lượn sóng mềm mại cho Nguyễn Huệ, Boss & Tướng Tây Sơn
         if role == .hero || role == .enemyBoss || role == .npcTranQuangDieu || role == .npcVoVanDung || role == .npcNguyenLu || role == .npcBuiThiXuan {
             let capeColor: UIColor
             switch role {
-            case .hero:             capeColor = UIColor(red: 0.84, green: 0.14, blue: 0.12, alpha: 1)
-            case .npcBuiThiXuan:    capeColor = UIColor(red: 0.76, green: 0.14, blue: 0.26, alpha: 1)
+            case .hero:             capeColor = UIColor(red: 0.86, green: 0.12, blue: 0.12, alpha: 1)
+            case .npcBuiThiXuan:    capeColor = UIColor(red: 0.78, green: 0.14, blue: 0.28, alpha: 1)
             case .npcTranQuangDieu: capeColor = UIColor(red: 0.78, green: 0.14, blue: 0.14, alpha: 1)
             case .npcVoVanDung:     capeColor = UIColor(red: 0.92, green: 0.32, blue: 0.10, alpha: 1)
             case .npcNguyenLu:      capeColor = UIColor(red: 0.16, green: 0.32, blue: 0.64, alpha: 1)
-            default:                capeColor = UIColor(red: 0.68, green: 0.08, blue: 0.12, alpha: 1)
+            default:                capeColor = UIColor(red: 0.64, green: 0.08, blue: 0.14, alpha: 1)
             }
+            let capeMat = VFX3DFactory.pbrMaterial(color: capeColor, metalness: 0.06, roughness: 0.62)
             let capePivot = SCNNode()
-            capePivot.position = SCNVector3(0, 0.82 + riderOffsetY, -0.17)
-            let cape = SCNNode(geometry: SCNBox(width: 0.54, height: 0.68, length: 0.05, chamferRadius: 0.02))
-            cape.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(capeColor)
-            cape.position = SCNVector3(0, -0.32, -0.04)
-            capePivot.addChildNode(cape)
-            capePivot.eulerAngles.x = 0.20
+            capePivot.position = SCNVector3(0, 0.88 + riderOffsetY, -0.17)
+
+            let upperCape = SCNNode(geometry: SCNBox(width: 0.50, height: 0.38, length: 0.04, chamferRadius: 0.018))
+            upperCape.geometry?.firstMaterial = capeMat
+            upperCape.position = SCNVector3(0, -0.18, -0.02)
+            capePivot.addChildNode(upperCape)
+
+            let lowerPivot = SCNNode()
+            lowerPivot.position = SCNVector3(0, -0.35, -0.02)
+            let lowerCape = SCNNode(geometry: SCNBox(width: 0.58, height: 0.38, length: 0.036, chamferRadius: 0.016))
+            lowerCape.geometry?.firstMaterial = capeMat
+            lowerCape.position = SCNVector3(0, -0.18, 0)
+            let goldHem = SCNNode(geometry: SCNBox(width: 0.59, height: 0.045, length: 0.042, chamferRadius: 0.01))
+            goldHem.geometry?.firstMaterial = goldTrimMat
+            goldHem.position = SCNVector3(0, -0.35, 0)
+            lowerPivot.addChildNode(lowerCape)
+            lowerPivot.addChildNode(goldHem)
+
+            capePivot.addChildNode(lowerPivot)
+            capePivot.eulerAngles.x = 0.22
             riderPivot.addChildNode(capePivot)
             capeNode = capePivot
+            capeLowerNode = lowerPivot
         }
 
-        // Vòng báo hiệu đỏ dưới chân địch khi đang gồng chuẩn bị ra đòn (Telegraph!)
+        // Vòng báo hiệu đỏ phát sáng cộng (Additive) dưới chân địch khi chuẩn bị ra đòn!
         if role == .enemySoldier || role == .enemySpearman || role == .enemyArcher ||
            role == .enemyShield || role == .enemyElite || role == .enemyCavalry ||
            role == .enemyCannoneer || role == .enemyElephant || role == .enemyBoss {
-            let ring = SCNTorus(ringRadius: role == .enemyBoss || role == .enemyElephant ? 1.15 : 0.72, pipeRadius: 0.055)
-            ring.firstMaterial = ProceduralTextures3D.solidMaterial(
-                UIColor(red: 1.0, green: 0.22, blue: 0.12, alpha: 0.90),
-                emission: UIColor(red: 1.0, green: 0.16, blue: 0.08, alpha: 1)
-            )
+            let ring = SCNTorus(ringRadius: role == .enemyBoss || role == .enemyElephant ? 1.20 : 0.76, pipeRadius: 0.065)
+            ring.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.18, blue: 0.10, alpha: 1), intensity: 0.95)
             let wNode = SCNNode(geometry: ring)
-            wNode.position = SCNVector3(0, 0.05, 0)
+            wNode.position = SCNVector3(0, 0.06, 0)
             wNode.isHidden = true
             root.addChildNode(wNode)
             windupRingNode = wNode
         }
 
-        // Đầu Chibi mượt với khuôn mặt 128x128 chống răng cưa
-        headNode.position = SCNVector3(0, 1.14 + riderOffsetY, 0)
-        let headGeo = SCNBox(width: 0.54, height: 0.50, length: 0.48, chamferRadius: 0.11)
-        let faceMat = ProceduralTextures3D.material(image: ProceduralTextures3D.characterFace(faceStyle), roughness: 0.88)
-        let hairMat = (role == .npcMonk) ? skinMat : ProceduralTextures3D.solidMaterial(UIColor(red: 0.14, green: 0.12, blue: 0.14, alpha: 1))
+        // 4. Đầu Chibi Điêu Khắc Bo Tròn Mượt + Khuôn mặt vẽ nét 128x128 + Mái tóc bồng & Đuôi Tóc bay
+        headNode.position = SCNVector3(0, 1.19 + riderOffsetY, 0)
+        let headGeo = SCNBox(width: 0.52, height: 0.48, length: 0.46, chamferRadius: 0.135)
+        let faceMat = ProceduralTextures3D.material(image: ProceduralTextures3D.characterFace(faceStyle), roughness: 0.86)
+        let hairColor = UIColor(red: 0.12, green: 0.10, blue: 0.14, alpha: 1)
+        let hairMat = (role == .npcMonk) ? skinMat : VFX3DFactory.pbrMaterial(color: hairColor, metalness: 0.12, roughness: 0.45)
         headGeo.materials = [faceMat, skinMat, hairMat, skinMat, hairMat, skinMat]
         let headMesh = SCNNode(geometry: headGeo)
         headMesh.castsShadow = true
         headNode.addChildNode(headMesh)
+
+        if role != .npcMonk {
+            // Chỏm tóc tròn mượt ôm đỉnh đầu để xóa hẳn cảm giác hình hộp!
+            let hairCrown = SCNNode(geometry: SCNSphere(radius: 0.255))
+            hairCrown.scale = SCNVector3(1.06, 0.72, 1.02)
+            hairCrown.geometry?.firstMaterial = hairMat
+            hairCrown.position = SCNVector3(0, 0.12, -0.025)
+            headNode.addChildNode(hairCrown)
+        }
         riderPivot.addChildNode(headNode)
 
         addHeadgear(headgear, to: headNode)
 
-        // Hai tay + Giáp cầu vai oai vệ
-        for (armPivot, xOff) in [(leftArm, Float(-0.35)), (rightArm, Float(0.35))] {
-            armPivot.position = SCNVector3(xOff, 0.85 + riderOffsetY, 0)
+        // 5. Hai tay 2 khớp (Vai + Giáp Cầu Vai 2 Tầng + Khớp Khuỷu Tay + Cẳng Tay bọc giáp + Bàn Tay)
+        for (armPivot, forearmPivot, xOff) in [(leftArm, leftForearm, Float(-0.34)), (rightArm, rightForearm, Float(0.34))] {
+            armPivot.position = SCNVector3(xOff, 0.89 + riderOffsetY, 0)
             if isArmored {
-                let pauldron = SCNNode(geometry: SCNSphere(radius: 0.14))
-                pauldron.scale = SCNVector3(1.15, 0.72, 1.15)
-                pauldron.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(beltColor, shininess: 0.6)
-                pauldron.position = SCNVector3(xOff > 0 ? 0.03 : -0.03, 0.03, 0)
+                let pauldron = SCNNode(geometry: SCNSphere(radius: 0.145))
+                pauldron.scale = SCNVector3(1.22, 0.68, 1.18)
+                pauldron.geometry?.firstMaterial = goldTrimMat
+                pauldron.position = SCNVector3(xOff > 0 ? 0.035 : -0.035, 0.03, 0)
                 armPivot.addChildNode(pauldron)
                 pauldronNodes.append(pauldron)
+
+                let lowerPlate = SCNNode(geometry: SCNSphere(radius: 0.12))
+                lowerPlate.scale = SCNVector3(1.18, 0.55, 1.10)
+                lowerPlate.geometry?.firstMaterial = beltMat
+                lowerPlate.position = SCNVector3(xOff > 0 ? 0.05 : -0.05, -0.04, 0)
+                armPivot.addChildNode(lowerPlate)
+                pauldronNodes.append(lowerPlate)
             }
 
-            let sleeve = SCNNode(geometry: SCNBox(width: 0.16, height: 0.34, length: 0.17, chamferRadius: 0.05))
-            sleeve.geometry?.firstMaterial = tunicMat
-            sleeve.position = SCNVector3(0, -0.15, 0)
-            armPivot.addChildNode(sleeve)
-            sleeveNodes.append(sleeve)
+            let upperSleeve = SCNNode(geometry: SCNCapsule(capRadius: 0.076, height: 0.23))
+            upperSleeve.geometry?.firstMaterial = tunicMat
+            upperSleeve.position = SCNVector3(0, -0.095, 0)
+            armPivot.addChildNode(upperSleeve)
+            sleeveNodes.append(upperSleeve)
 
-            let hand = SCNNode(geometry: SCNSphere(radius: 0.08))
+            forearmPivot.position = SCNVector3(0, -0.18, 0)
+            let bracer = SCNNode(geometry: SCNCapsule(capRadius: 0.068, height: 0.21))
+            bracer.geometry?.firstMaterial = isArmored ? beltMat : tunicMat
+            bracer.position = SCNVector3(0, -0.09, 0)
+            forearmPivot.addChildNode(bracer)
+            if !isArmored { sleeveNodes.append(bracer) }
+
+            let hand = SCNNode(geometry: SCNSphere(radius: 0.072))
             hand.geometry?.firstMaterial = skinMat
-            hand.position = SCNVector3(0, -0.34, 0)
-            armPivot.addChildNode(hand)
+            hand.position = SCNVector3(0, -0.19, 0)
+            forearmPivot.addChildNode(hand)
+
+            armPivot.addChildNode(forearmPivot)
             riderPivot.addChildNode(armPivot)
         }
 
-        heldItemAnchor.position = SCNVector3(0, -0.34, 0.14)
-        rightArm.addChildNode(heldItemAnchor)
+        heldItemAnchor.position = SCNVector3(0, -0.19, 0.09)
+        rightForearm.addChildNode(heldItemAnchor)
 
         // Trang bị mặc định theo vai trò
         switch role {
@@ -600,8 +703,8 @@ final class CharacterRig3D {
     }
 
     func applyArmor(_ armor: ArmorSet) {
-        let tunicMat = ProceduralTextures3D.solidMaterial(armor.tunicColor)
-        let beltMat  = ProceduralTextures3D.solidMaterial(armor.beltColor, shininess: 0.6)
+        let tunicMat = VFX3DFactory.pbrMaterial(color: armor.tunicColor, metalness: 0.12, roughness: 0.54)
+        let beltMat  = VFX3DFactory.pbrMaterial(color: armor.beltColor, metalness: 0.72, roughness: 0.24)
         torsoNode?.geometry?.firstMaterial = tunicMat.copy() as? SCNMaterial
         beltNode?.geometry?.firstMaterial = beltMat
         for s in sleeveNodes { s.geometry?.firstMaterial = tunicMat }
@@ -611,15 +714,27 @@ final class CharacterRig3D {
     func setEmperorAura(_ active: Bool) {
         if active {
             if auraRingNode == nil {
-                let torus = SCNTorus(ringRadius: 0.72, pipeRadius: 0.07)
-                torus.firstMaterial = ProceduralTextures3D.solidMaterial(
-                    UIColor(red: 1.0, green: 0.84, blue: 0.24, alpha: 0.9),
-                    emission: UIColor(red: 1.0, green: 0.68, blue: 0.10, alpha: 1)
-                )
-                let ring = SCNNode(geometry: torus)
-                ring.position = SCNVector3(0, 0.12, 0)
-                root.addChildNode(ring)
-                auraRingNode = ring
+                let holder = SCNNode()
+                holder.position = SCNVector3(0, 0.14, 0)
+                let groundRing = SCNNode(geometry: SCNTorus(ringRadius: 0.85, pipeRadius: 0.055))
+                groundRing.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.84, blue: 0.24, alpha: 1), intensity: 0.95)
+                holder.addChildNode(groundRing)
+
+                auraSubRings.removeAll()
+                for (tiltX, tiltZ, col) in [
+                    (Float(0.65), Float(0.35), UIColor(red: 1.0, green: 0.72, blue: 0.16, alpha: 1)),
+                    (Float(-0.65), Float(0.45), UIColor(red: 1.0, green: 0.94, blue: 0.56, alpha: 1))
+                ] {
+                    let orbit = SCNNode(geometry: SCNTorus(ringRadius: 1.02, pipeRadius: 0.032))
+                    orbit.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(col, intensity: 0.85)
+                    orbit.position = SCNVector3(0, 0.72, 0)
+                    orbit.eulerAngles = SCNVector3(tiltX, 0, tiltZ)
+                    holder.addChildNode(orbit)
+                    auraSubRings.append(orbit)
+                }
+
+                root.addChildNode(holder)
+                auraRingNode = holder
             }
             auraRingNode?.isHidden = false
         } else {
@@ -627,17 +742,37 @@ final class CharacterRig3D {
         }
     }
 
+    func setParryShieldActive(_ active: Bool) {
+        if active {
+            if parryShieldNode == nil {
+                let dome = VFX3DFactory.makeParryAegisDome()
+                riderPivot.addChildNode(dome)
+                parryShieldNode = dome
+            }
+            parryShieldNode?.isHidden = false
+        } else {
+            parryShieldNode?.isHidden = true
+        }
+    }
+
     func setFireSwordActive(_ active: Bool) {
         if active {
             if fireBladeOverlay == nil {
-                let flame = SCNNode(geometry: SCNBox(width: 0.14, height: 0.10, length: 0.96, chamferRadius: 0.03))
-                flame.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-                    UIColor(red: 1.0, green: 0.45, blue: 0.08, alpha: 0.72),
-                    emission: UIColor(red: 1.0, green: 0.34, blue: 0.05, alpha: 1)
-                )
-                flame.position = SCNVector3(0, 0, 0.58)
-                heldItemAnchor.addChildNode(flame)
-                fireBladeOverlay = flame
+                let holder = SCNNode()
+                let outerFlame = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.11, height: 1.18))
+                outerFlame.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.36, blue: 0.04, alpha: 1), intensity: 0.90)
+                outerFlame.eulerAngles.x = .pi / 2
+                outerFlame.position = SCNVector3(0, 0.04, 0.72)
+                holder.addChildNode(outerFlame)
+
+                let innerCore = SCNNode(geometry: SCNCone(topRadius: 0.005, bottomRadius: 0.055, height: 1.08))
+                innerCore.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.94, blue: 0.56, alpha: 1), intensity: 1.0)
+                innerCore.eulerAngles.x = .pi / 2
+                innerCore.position = SCNVector3(0, 0.04, 0.68)
+                holder.addChildNode(innerCore)
+
+                heldItemAnchor.addChildNode(holder)
+                fireBladeOverlay = holder
             }
             fireBladeOverlay?.isHidden = false
         } else {
@@ -646,22 +781,52 @@ final class CharacterRig3D {
     }
 
     private func addHeadgear(_ style: Any, to head: SCNNode) {
-        let goldMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.96, green: 0.78, blue: 0.22, alpha: 1), shininess: 0.5)
-        let redMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.86, green: 0.14, blue: 0.14, alpha: 1))
-        let ironMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.52, green: 0.56, blue: 0.62, alpha: 1), shininess: 0.4)
-        let darkMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.14, green: 0.16, blue: 0.24, alpha: 1))
+        let goldMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1), metalness: 0.86, roughness: 0.20)
+        let redMat  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.88, green: 0.12, blue: 0.12, alpha: 1), metalness: 0.08, roughness: 0.58)
+        let ironMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.56, green: 0.60, blue: 0.66, alpha: 1), metalness: 0.82, roughness: 0.28)
+        let darkMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.14, green: 0.16, blue: 0.24, alpha: 1), metalness: 0.14, roughness: 0.54)
+        let hairMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.11, green: 0.09, blue: 0.13, alpha: 1), metalness: 0.12, roughness: 0.44)
 
         switch "\(style)" {
         case "heroBand":
+            // Khăn đỏ buộc trán võ tướng + 2 dải lụa bay + búi tóc đuôi ngựa động!
+            let band = SCNNode(geometry: SCNTorus(ringRadius: 0.25, pipeRadius: 0.036))
+            band.scale = SCNVector3(1.06, 1.0, 0.95)
+            band.geometry?.firstMaterial = redMat
+            band.position = SCNVector3(0, 0.11, 0)
+            head.addChildNode(band)
+
+            let browGem = SCNNode(geometry: SCNSphere(radius: 0.045))
+            browGem.geometry?.firstMaterial = goldMat
+            browGem.position = SCNVector3(0, 0.11, 0.24)
+            head.addChildNode(browGem)
+
             let ribPivot = SCNNode()
-            ribPivot.position = SCNVector3(-0.18, 0.12, -0.24)
-            let ribbon = SCNNode(geometry: SCNBox(width: 0.14, height: 0.06, length: 0.42, chamferRadius: 0.02))
-            ribbon.geometry?.firstMaterial = redMat
-            ribbon.position = SCNVector3(0, 0, -0.18)
-            ribPivot.addChildNode(ribbon)
-            ribPivot.eulerAngles = SCNVector3(-0.30, -0.15, 0)
+            ribPivot.position = SCNVector3(-0.14, 0.11, -0.24)
+            for (dx, len) in [(Float(-0.04), CGFloat(0.46)), (Float(0.05), CGFloat(0.36))] {
+                let ribbon = SCNNode(geometry: SCNBox(width: 0.08, height: 0.028, length: len, chamferRadius: 0.012))
+                ribbon.geometry?.firstMaterial = redMat
+                ribbon.position = SCNVector3(dx, 0, -Float(len) * 0.46)
+                ribPivot.addChildNode(ribbon)
+            }
+            ribPivot.eulerAngles = SCNVector3(-0.28, -0.14, 0)
             head.addChildNode(ribPivot)
             ribbonNode = ribPivot
+
+            // Đuôi tóc võ hiệp động phía sau gáy!
+            let tailPivot = SCNNode()
+            tailPivot.position = SCNVector3(0, 0.16, -0.22)
+            let tie = SCNNode(geometry: SCNTorus(ringRadius: 0.068, pipeRadius: 0.022))
+            tie.geometry?.firstMaterial = goldMat
+            tie.eulerAngles.x = .pi / 2
+            tailPivot.addChildNode(tie)
+            let pony = SCNNode(geometry: SCNCone(topRadius: 0.085, bottomRadius: 0.02, height: 0.44))
+            pony.geometry?.firstMaterial = hairMat
+            pony.position = SCNVector3(0, -0.18, -0.14)
+            pony.eulerAngles.x = 0.55
+            tailPivot.addChildNode(pony)
+            head.addChildNode(tailPivot)
+            hairTailNode = tailPivot
         case "goldTurban":
             let cap = SCNNode(geometry: SCNCylinder(radius: 0.30, height: 0.16))
             cap.geometry?.firstMaterial = goldMat
@@ -778,51 +943,7 @@ final class CharacterRig3D {
     }
 
     private func setHeldSword(level: Int) {
-        let goldMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1), shininess: 0.75)
-        let grip = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 0.22))
-        grip.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.36, green: 0.14, blue: 0.10, alpha: 1))
-        grip.eulerAngles.x = .pi / 2
-        grip.position = SCNVector3(0, 0, -0.02)
-
-        // Tua đỏ cán kiếm Tây Sơn
-        let tassel = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.055, height: 0.20))
-        tassel.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.88, green: 0.14, blue: 0.14, alpha: 1))
-        tassel.eulerAngles.x = -.pi / 2
-        tassel.position = SCNVector3(0, -0.02, -0.20)
-
-        let hilt = SCNNode(geometry: SCNBox(width: 0.28, height: 0.08, length: 0.08, chamferRadius: 0.02))
-        hilt.geometry?.firstMaterial = goldMat
-        hilt.position = SCNVector3(0, 0, 0.10)
-
-        let bladeColor: UIColor
-        let emission: UIColor?
-        let length: CGFloat
-        switch level {
-        case 1:
-            bladeColor = UIColor(red: 0.92, green: 0.95, blue: 0.99, alpha: 1)
-            emission = UIColor(red: 0.12, green: 0.14, blue: 0.18, alpha: 1); length = 0.86
-        case 2:
-            bladeColor = UIColor(red: 0.56, green: 0.92, blue: 1.0, alpha: 1)
-            emission = UIColor(red: 0.16, green: 0.56, blue: 0.82, alpha: 1); length = 0.96
-        default:
-            bladeColor = UIColor(red: 1.0, green: 0.88, blue: 0.36, alpha: 1)
-            emission = UIColor(red: 0.92, green: 0.48, blue: 0.08, alpha: 1); length = 1.08
-        }
-        let bladeMat = ProceduralTextures3D.solidMaterial(bladeColor, emission: emission, shininess: 0.85)
-        let blade = SCNNode(geometry: SCNBox(width: 0.09, height: 0.045, length: length, chamferRadius: 0.015))
-        blade.geometry?.firstMaterial = bladeMat
-        blade.position = SCNVector3(0, 0, Float(length / 2) + 0.12)
-
-        let tip = SCNNode(geometry: SCNPyramid(width: 0.09, height: 0.22, length: 0.045))
-        tip.geometry?.firstMaterial = bladeMat
-        tip.eulerAngles.x = .pi / 2
-        tip.position = SCNVector3(0, 0, Float(length) + 0.12)
-
-        heldItemAnchor.addChildNode(grip)
-        heldItemAnchor.addChildNode(tassel)
-        heldItemAnchor.addChildNode(hilt)
-        heldItemAnchor.addChildNode(blade)
-        heldItemAnchor.addChildNode(tip)
+        heldItemAnchor.addChildNode(VFX3DFactory.makeSculptedSword(level: level))
     }
 
     private func setHeldHammer() {
@@ -875,31 +996,30 @@ final class CharacterRig3D {
     }
 
     private func addLeftShield() {
-        let shield = SCNNode(geometry: SCNBox(width: 0.54, height: 0.64, length: 0.09, chamferRadius: 0.04))
-        shield.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.78, green: 0.58, blue: 0.22, alpha: 1))
-        shield.position = SCNVector3(-0.08, -0.22, 0.28)
-        let inner = SCNNode(geometry: SCNBox(width: 0.40, height: 0.50, length: 0.11, chamferRadius: 0.02))
-        inner.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.44, green: 0.26, blue: 0.12, alpha: 1))
+        let shield = SCNNode(geometry: SCNCylinder(radius: 0.32, height: 0.07))
+        shield.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 1), metalness: 0.82, roughness: 0.24)
+        shield.eulerAngles.x = .pi / 2
+        shield.position = SCNVector3(-0.08, -0.08, 0.18)
+        let inner = SCNNode(geometry: SCNCylinder(radius: 0.24, height: 0.085))
+        inner.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.56, green: 0.16, blue: 0.12, alpha: 1), metalness: 0.25, roughness: 0.55)
         shield.addChildNode(inner)
-        leftArm.addChildNode(shield)
+        let boss = SCNNode(geometry: SCNSphere(radius: 0.09))
+        boss.geometry?.firstMaterial = shield.geometry?.firstMaterial
+        boss.position = SCNVector3(0, 0.04, 0)
+        shield.addChildNode(boss)
+        leftForearm.addChildNode(shield)
     }
 
     private func setHeldBossHalberd() {
-        let shaft = SCNNode(geometry: SCNCylinder(radius: 0.045, height: 1.65))
-        shaft.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.42, green: 0.22, blue: 0.10, alpha: 1))
-        shaft.eulerAngles.x = .pi / 2
-        shaft.position = SCNVector3(0, 0, 0.48)
-        let blade = SCNNode(geometry: SCNBox(width: 0.06, height: 0.28, length: 0.48, chamferRadius: 0.02))
-        blade.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 0.96, green: 0.96, blue: 1.0, alpha: 1),
-            emission: UIColor(red: 0.45, green: 0.10, blue: 0.06, alpha: 1)
-        )
-        blade.position = SCNVector3(0, 0.08, 1.30)
-        heldItemAnchor.addChildNode(shaft)
-        heldItemAnchor.addChildNode(blade)
+        heldItemAnchor.addChildNode(VFX3DFactory.makeSculptedHalberd())
     }
 
-    // MARK: - Hoạt ảnh 60fps: 3 Đòn Combo Riêng, Phi Thân Trọng Kích, Lướt Dư Ảnh, Phi Nước Đại 4 Chân & Phản Ứng Trúng Đòn!
+    // MARK: - Hoạt ảnh Võ Thuật 60fps: Khớp 2 Đoạn (Khuỷu Tay + Đầu Gối), 5 Kiểu Đòn (3 Combo + Xoáy 360° + Phượng Vũ), Áo Choàng 2 Tầng & Đuôi Tóc Động!
+
+    private func easeOutCubic(_ t: Float) -> Float {
+        let inv = 1.0 - max(0, min(1, t))
+        return 1.0 - inv * inv * inv
+    }
 
     func updateAnimation(dt: Float, speedRatio: Float, swingProgress: Float, isDead: Bool,
                          comboStep: Int = 0, isDashing: Bool = false, isWindup: Bool = false) {
@@ -913,11 +1033,12 @@ final class CharacterRig3D {
         }
         recoilTilt *= 0.80
 
-        // Hiệu ứng gục ngã mượt mà có trọng lực thay vì gập ngang trong 1 khung hình
+        // Hiệu ứng gục ngã mượt mà có trọng lực
         if isDead {
             windupRingNode?.isHidden = true
+            parryShieldNode?.isHidden = true
             deathFallProgress = min(1.0, deathFallProgress + dt * 3.8)
-            let ease = 1.0 - pow(1.0 - deathFallProgress, 3)
+            let ease = easeOutCubic(deathFallProgress)
             bodyPivot.eulerAngles.x = -Float.pi * 0.5 * ease
             bodyPivot.position.y = 0.20 * ease
             return
@@ -925,57 +1046,79 @@ final class CharacterRig3D {
         deathFallProgress = 0
 
         if let aura = auraRingNode, !aura.isHidden {
-            aura.eulerAngles.y += dt * 4.2
+            aura.eulerAngles.y += dt * 3.8
+            for (i, sub) in auraSubRings.enumerated() {
+                sub.eulerAngles.y += dt * (i == 0 ? 5.6 : -6.2)
+            }
+        }
+
+        if let shield = parryShieldNode, !shield.isHidden {
+            let pulse = 1.0 + sin(walkPhase * 4.5) * 0.05
+            shield.scale = SCNVector3(pulse, pulse, pulse)
         }
 
         // Vòng đỏ báo đòn kẻ địch (Telegraph) nhấp nháy rõ rệt!
         if let wr = windupRingNode {
             wr.isHidden = !isWindup
             if isWindup {
-                let pulse = 1.0 + sin(walkPhase * 4.0) * 0.14
+                let pulse = 1.0 + sin(walkPhase * 4.5) * 0.16
                 wr.scale = SCNVector3(pulse, 1.0, pulse)
             }
         }
 
-        // 1. Nhịp di chuyển, phi nước đại 4 chân & phấp phới áo choàng/khăn trán
+        // 1. Nhịp di chuyển khớp gối/khuỷu tay tự nhiên & thú cưỡi phi 4 nhịp
         if speedRatio > 0.05 || isDashing {
-            let effSpd: Float = isDashing ? 1.5 : speedRatio
-            walkPhase += dt * (hasActiveMount ? (14.5 + effSpd * 4.5) : (10.5 + effSpd * 4.5))
+            let effSpd: Float = isDashing ? 1.55 : speedRatio
+            walkPhase += dt * (hasActiveMount ? (14.5 + effSpd * 4.5) : (11.2 + effSpd * 4.8))
 
             if hasActiveMount {
-                // Hoạt ảnh 4 chân Thú Cưỡi phi nước đại thật sự (trước-sau lệch pha tự nhiên!)
                 if mountLegPivots.count == 4 {
-                    mountLegPivots[0].eulerAngles.x = sin(walkPhase) * 0.72 * effSpd
-                    mountLegPivots[1].eulerAngles.x = sin(walkPhase + 0.55) * 0.72 * effSpd
-                    mountLegPivots[2].eulerAngles.x = sin(walkPhase + Float.pi) * 0.68 * effSpd
-                    mountLegPivots[3].eulerAngles.x = sin(walkPhase + Float.pi + 0.55) * 0.68 * effSpd
+                    mountLegPivots[0].eulerAngles.x = sin(walkPhase) * 0.76 * effSpd
+                    mountLegPivots[1].eulerAngles.x = sin(walkPhase + 0.55) * 0.76 * effSpd
+                    mountLegPivots[2].eulerAngles.x = sin(walkPhase + Float.pi) * 0.72 * effSpd
+                    mountLegPivots[3].eulerAngles.x = sin(walkPhase + Float.pi + 0.55) * 0.72 * effSpd
                 }
-                mountHeadPivot?.eulerAngles.x = sin(walkPhase) * 0.16 * effSpd
-                mountTailPivot?.eulerAngles.x = 0.25 + sin(walkPhase * 1.4) * 0.28 * effSpd
+                mountHeadPivot?.eulerAngles.x = sin(walkPhase) * 0.18 * effSpd
+                mountTailPivot?.eulerAngles.x = 0.25 + sin(walkPhase * 1.4) * 0.30 * effSpd
                 mountPivot.eulerAngles.x = sin(walkPhase) * 0.09 * effSpd
 
-                leftLeg.eulerAngles.x = 0.35
-                rightLeg.eulerAngles.x = 0.35
-                leftArm.eulerAngles.x = -0.35
-                if swingProgress <= 0 && !isWindup { rightArm.eulerAngles.x = -0.25 }
-                bodyPivot.position.y = abs(cos(walkPhase)) * 0.13 * effSpd
+                leftLeg.eulerAngles.x = 0.42
+                rightLeg.eulerAngles.x = 0.42
+                leftShin.eulerAngles.x = 0.55
+                rightShin.eulerAngles.x = 0.55
+                leftArm.eulerAngles.x = -0.32
+                leftForearm.eulerAngles.x = -0.65
+                if swingProgress <= 0 && !isWindup {
+                    rightArm.eulerAngles.x = -0.22
+                    rightForearm.eulerAngles.x = -0.55
+                }
+                bodyPivot.position.y = abs(cos(walkPhase)) * 0.14 * effSpd
             } else {
-                let swing = sin(walkPhase) * 0.78 * effSpd
+                let swing = sin(walkPhase) * 0.82 * effSpd
                 leftLeg.eulerAngles.x = swing
                 rightLeg.eulerAngles.x = -swing
-                leftArm.eulerAngles.x = -swing * 0.85
+                // Gập gối tự nhiên khi chân nhấc ra sau!
+                leftShin.eulerAngles.x = max(0.08, -swing * 1.15)
+                rightShin.eulerAngles.x = max(0.08, swing * 1.15)
+                leftArm.eulerAngles.x = -swing * 0.80
+                leftForearm.eulerAngles.x = -0.62 - max(0, swing * 0.35)
                 if swingProgress <= 0 && !isWindup {
-                    rightArm.eulerAngles.x = swing * 0.85
+                    rightArm.eulerAngles.x = swing * 0.80
+                    rightForearm.eulerAngles.x = -0.58 - max(0, -swing * 0.35)
                 }
-                bodyPivot.position.y = abs(cos(walkPhase)) * 0.09 * effSpd
+                bodyPivot.position.y = abs(cos(walkPhase)) * 0.10 * effSpd
             }
         } else {
-            walkPhase += dt * 2.8
-            leftLeg.eulerAngles.x *= 0.78
-            rightLeg.eulerAngles.x *= 0.78
-            leftArm.eulerAngles.x *= 0.78
+            walkPhase += dt * 3.0
+            leftLeg.eulerAngles.x *= 0.76
+            rightLeg.eulerAngles.x *= 0.76
+            leftShin.eulerAngles.x *= 0.76
+            rightShin.eulerAngles.x *= 0.76
+            leftArm.eulerAngles.x *= 0.76
+            leftForearm.eulerAngles.x = leftForearm.eulerAngles.x * 0.76 - 0.18 * 0.24
             if swingProgress <= 0 && !isWindup {
-                rightArm.eulerAngles.x *= 0.78
+                rightArm.eulerAngles.x *= 0.76
+                rightForearm.eulerAngles.x = rightForearm.eulerAngles.x * 0.76 - 0.22 * 0.24
             }
             for lp in mountLegPivots { lp.eulerAngles.x *= 0.80 }
             mountHeadPivot?.eulerAngles.x = sin(walkPhase * 0.8) * 0.05
@@ -984,63 +1127,128 @@ final class CharacterRig3D {
             bodyPivot.position.y = sin(walkPhase) * 0.025
         }
 
-        // Áo choàng & dải khăn trán phấp phới mềm mại theo tốc độ
-        let flutter = 0.24 + (isDashing ? 0.85 : speedRatio * 0.55) + sin(walkPhase * 1.6) * 0.14
-        capeNode?.eulerAngles.x = flutter
-        ribbonNode?.eulerAngles.x = -0.20 + sin(walkPhase * 2.0) * 0.18 + (isDashing ? 0.55 : speedRatio * 0.25)
+        // Áo choàng 2 tầng uốn sóng trễ pha + vạt giáp hông + đuôi tóc & dải khăn bay phấp phới!
+        let baseFlutter = 0.22 + (isDashing ? 0.92 : speedRatio * 0.56)
+        let wave1 = sin(walkPhase * 1.7) * 0.15
+        let wave2 = sin(walkPhase * 1.7 - 0.9) * 0.24
+        capeNode?.eulerAngles.x = baseFlutter + wave1 + (comboStep == 3 && swingProgress > 0 ? 0.65 : 0)
+        capeLowerNode?.eulerAngles.x = 0.12 + wave2 + (isDashing ? 0.35 : speedRatio * 0.20)
+        ribbonNode?.eulerAngles.x = -0.18 + sin(walkPhase * 2.1) * 0.20 + (isDashing ? 0.62 : speedRatio * 0.28)
+        hairTailNode?.eulerAngles.x = 0.12 + (isDashing ? 0.68 : speedRatio * 0.32) + sin(walkPhase * 2.0 - 0.5) * 0.16
+        let tassetFlare = (isDashing ? 0.42 : speedRatio * 0.22) + (swingProgress > 0 ? 0.28 : 0)
+        for (idx, tasset) in tassetNodes.enumerated() {
+            let phase = sin(walkPhase * 1.4 + Float(idx)) * 0.08
+            tasset.eulerAngles.x = -(tassetFlare + phase)
+        }
 
-        // 2. Tư thế Thân Người (Lướt Ảnh Bộ / Gồng đòn / 3 Đòn Combo Kiếm Thuật!)
-        var targetTorsoPitch: Float = isDashing ? 0.44 : (speedRatio * 0.14) - recoilTilt
+        // 2. Tư thế Võ Thuật: Lướt Kiếm Khách / Gồng Đòn / 5 Kiểu Đòn Đánh & Kỹ Năng Có Gia Tốc Thực!
+        var targetTorsoPitch: Float = isDashing ? 0.50 : (speedRatio * 0.15) - recoilTilt
         var targetTorsoYaw: Float = speedRatio > 0.05 ? sin(walkPhase) * 0.10 * speedRatio : 0
         var jumpHopY: Float = 0
 
         if isDashing {
-            rightArm.eulerAngles.x = 0.85
+            // Tư thế lao kiếm khách cúi rạp, kiếm vút ngang ra sau đầy khí thế!
+            rightArm.eulerAngles.x = 1.05
             rightArm.eulerAngles.y = -0.35
-            rightArm.eulerAngles.z = -0.25
-            leftArm.eulerAngles.x = 0.70
+            rightArm.eulerAngles.z = -0.32
+            rightForearm.eulerAngles.x = -0.25
+            leftArm.eulerAngles.x = -0.55
+            leftForearm.eulerAngles.x = -0.85
+            leftShin.eulerAngles.x = 0.65
+            rightShin.eulerAngles.x = 0.45
         } else if isWindup {
-            // Tư thế gồng sức kéo vũ khí về sau cực rõ
-            targetTorsoPitch = -0.22
-            targetTorsoYaw = -0.45
-            rightArm.eulerAngles.x = -2.25
-            rightArm.eulerAngles.y = -0.45
-            rightArm.eulerAngles.z = 0.20
+            // Tư thế nén lực co khuỷu tay kéo vũ khí về sau cực rõ
+            targetTorsoPitch = -0.26
+            targetTorsoYaw = -0.52
+            rightArm.eulerAngles.x = -2.35
+            rightArm.eulerAngles.y = -0.55
+            rightArm.eulerAngles.z = 0.22
+            rightForearm.eulerAngles.x = -0.95
         } else if swingProgress > 0 {
             let p = swingProgress
             switch comboStep {
             case 0:
-                // Đòn 1: Chém ngang dứt khoát từ phải sang trái kèm xoay eo mạnh
-                let sweep = sin(p * .pi)
-                targetTorsoPitch = 0.22 * sweep
-                targetTorsoYaw = -0.55 + p * 1.25
-                rightArm.eulerAngles.x = -1.35 * sweep
-                rightArm.eulerAngles.y = -1.30 + p * 2.45
-                rightArm.eulerAngles.z = 0.25 * sweep
-                leftArm.eulerAngles.x = 0.55 * sweep
-            case 1:
-                // Đòn 2: Phản thủ chém chéo hất ngược từ trái sang phải!
-                let sweep = sin(p * .pi)
-                targetTorsoPitch = 0.18 * sweep
-                targetTorsoYaw = 0.65 - p * 1.30
-                rightArm.eulerAngles.x = -1.45 * sweep
-                rightArm.eulerAngles.y = 1.15 - p * 2.35
-                rightArm.eulerAngles.z = -0.55 * sweep
-                leftArm.eulerAngles.x = -0.50 * sweep
-            default:
-                // Đòn 3 (Trọng Kích / Kỹ Năng): Phi thân nhảy lên bổ kiếm chấn địa!
+                // Đòn 1 (Hoành Tảo): Nén nhanh (0..0.22) -> Vung roi cực nhanh (0.22..0.72) -> Hãm kiếm!
+                let snap: Float = p < 0.22 ? (-0.25 * (p / 0.22)) : (-0.25 + 1.25 * easeOutCubic((p - 0.22) / 0.78))
                 let arc = sin(p * .pi)
-                jumpHopY = arc * (hasActiveMount ? 0.35 : 0.72)
-                targetTorsoPitch = p < 0.45 ? (-0.30 * (p / 0.45)) : (0.42 * ((p - 0.45) / 0.55))
+                targetTorsoPitch = 0.26 * arc
+                targetTorsoYaw = -0.68 + snap * 1.52
+                rightArm.eulerAngles.x = -1.42 * arc
+                rightArm.eulerAngles.y = -1.48 + snap * 2.85
+                rightArm.eulerAngles.z = 0.28 * arc
+                rightForearm.eulerAngles.x = -0.78 + snap * 0.68
+                leftArm.eulerAngles.x = 0.62 * arc
+                leftForearm.eulerAngles.x = -0.85 * arc
+            case 1:
+                // Đòn 2 (Nghịch Trảm): Xoay hông ngược chém chéo hất kiếm bén ngọt từ trái lên phải!
+                let snap: Float = p < 0.18 ? (p / 0.18) * 0.10 : (0.10 + 0.90 * easeOutCubic((p - 0.18) / 0.82))
+                let arc = sin(p * .pi)
+                targetTorsoPitch = 0.22 * arc
+                targetTorsoYaw = 0.78 - snap * 1.58
+                rightArm.eulerAngles.x = -1.55 * arc
+                rightArm.eulerAngles.y = 1.32 - snap * 2.68
+                rightArm.eulerAngles.z = -0.64 * arc
+                rightForearm.eulerAngles.x = -0.72 + snap * 0.62
+                leftArm.eulerAngles.x = -0.56 * arc
+                leftForearm.eulerAngles.x = -0.70 * arc
+            case 3:
+                // Đòn Xoáy 360° (Cuồng Phong Kiếm): Xoay tròn toàn thân + dang thẳng kiếm tạo lốc xoáy!
+                let spin = easeOutCubic(p) * Float.pi * 2.0
+                targetTorsoPitch = 0.22
+                targetTorsoYaw = spin
+                jumpHopY = sin(p * .pi) * (hasActiveMount ? 0.20 : 0.42)
+                rightArm.eulerAngles.x = -1.52
+                rightArm.eulerAngles.y = 0.15
+                rightArm.eulerAngles.z = -1.35
+                rightForearm.eulerAngles.x = -0.10
+                leftArm.eulerAngles.x = -0.65
+                leftArm.eulerAngles.z = 0.95
+                leftForearm.eulerAngles.x = -0.45
+            case 4:
+                // Đòn Thăng Thiên (Phượng Vũ / Uy Chấn): Bay bật lên giang rộng 2 tay phát hào quang!
+                let arc = sin(p * .pi)
+                jumpHopY = arc * (hasActiveMount ? 0.36 : 0.98)
+                targetTorsoPitch = -0.28 * arc
                 targetTorsoYaw = 0
-                rightArm.eulerAngles.x = p < 0.42 ? (-2.55 * (p / 0.42)) : (-2.55 + ((p - 0.42) / 0.58) * 3.15)
+                rightArm.eulerAngles.x = -2.15 * arc
+                rightArm.eulerAngles.z = -0.85 * arc
+                rightForearm.eulerAngles.x = -0.20
+                leftArm.eulerAngles.x = -2.05 * arc
+                leftArm.eulerAngles.z = 0.85 * arc
+                leftForearm.eulerAngles.x = -0.20
+                if !hasActiveMount {
+                    leftShin.eulerAngles.x = 0.85 * arc
+                    rightShin.eulerAngles.x = 0.85 * arc
+                }
+            default:
+                // Đòn 3 (Phá Quân Trọng Kích): Phi thân tung người co gối -> Bổ kiếm sấm sét từ trên cao!
+                let arc = sin(p * .pi)
+                jumpHopY = arc * (hasActiveMount ? 0.38 : 0.92)
+                if p < 0.40 {
+                    let up = easeOutCubic(p / 0.40)
+                    targetTorsoPitch = -0.38 * up
+                    rightArm.eulerAngles.x = -2.75 * up
+                    rightForearm.eulerAngles.x = -0.65 * up
+                } else {
+                    let down = easeOutCubic((p - 0.40) / 0.60)
+                    targetTorsoPitch = -0.38 + down * 0.88
+                    rightArm.eulerAngles.x = -2.75 + down * 3.45
+                    rightForearm.eulerAngles.x = -0.65 + down * 0.58
+                }
+                targetTorsoYaw = 0
                 rightArm.eulerAngles.y = 0
                 rightArm.eulerAngles.z = 0
-                leftArm.eulerAngles.x = -1.1 * arc
+                leftArm.eulerAngles.x = -1.25 * arc
+                leftForearm.eulerAngles.x = -0.60 * arc
+                if !hasActiveMount {
+                    leftShin.eulerAngles.x = 0.92 * arc
+                    rightShin.eulerAngles.x = 0.72 * arc
+                }
             }
         } else {
             rightArm.eulerAngles.y *= 0.72
             rightArm.eulerAngles.z *= 0.72
+            leftArm.eulerAngles.z *= 0.72
         }
 
         riderPivot.eulerAngles.x = targetTorsoPitch

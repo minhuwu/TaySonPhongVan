@@ -1,3 +1,4 @@
+import Foundation
 import SpriteKit
 import UIKit
 
@@ -145,12 +146,13 @@ final class VirtualJoystick: SKNode {
 
         let norm = min(1, dist / maxTravel)
         let vec: CGVector
-        if norm < deadzone || dist < 0.001 {
+        if norm <= deadzone || dist < 0.001 {
             vec = .zero
             dirIndicator.alpha = 0
         } else {
-            let t = min(1, (norm - deadzone) / (fullSpeedThreshold - deadzone))
-            let mag = 0.40 + 0.60 * t
+            // Chuẩn hóa lại mượt từ 0 tại rìa deadzone (theo chuẩn input-systems) để đi bộ chậm hay chạy nhanh đều cực chuẩn!
+            let rescaled = min(1, (norm - deadzone) / max(0.01, fullSpeedThreshold - deadzone))
+            let mag = min(1, pow(rescaled, 1.15))
             vec = CGVector(dx: (dx / dist) * mag, dy: (dy / dist) * mag)
             dirIndicator.zRotation = atan2(dy, dx)
             dirIndicator.alpha = min(1, norm * 1.4)

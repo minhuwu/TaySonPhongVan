@@ -112,6 +112,21 @@ final class StardewHUDScene: SKScene {
     private var isDialogueOpen: Bool { !dialogueLayer.isHidden }
     private var isQuestMapOpen: Bool { !questMapOverlay.isHidden }
 
+    // Bộ nhớ đệm trạng thái HUD (Event-driven / Dirty check — chỉ vẽ lại chữ khi giá trị thật sự đổi!)
+    private var lastHUDHP: Int = -1
+    private var lastHUDMaxHP: Int = -1
+    private var lastHUDFury: Int = -1
+    private var lastHUDLevel: Int = -1
+    private var lastHUDEXP: Int = -1
+    private var lastHUDMounted: Bool? = nil
+    private var lastHUDDashReady: Bool? = nil
+    private var lastHUDActiveCDInt: Int = -99
+    private var lastHUDUltRaw: String = ""
+    private var lastHUDActiveRaw: String = ""
+    private var lastCalLine1: String = ""
+    private var lastResLine: String = ""
+    private var lastBanhTetCount: Int = -1
+
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
     private let heavyHaptic = UIImpactFeedbackGenerator(style: .heavy)
@@ -147,15 +162,18 @@ final class StardewHUDScene: SKScene {
         questMapOverlay.isHidden = true
 
         questMapOverlay.onClose = { [weak self] in
-            self?.setBottomControlsHidden(false)
+            if self?.currentMode != .menu { self?.setBottomControlsHidden(false) }
+            AudioManager.shared.setMusicDucked(false)
             self?.onCloseQuestMap?()
         }
         questMapOverlay.onFastTravel = { [weak self] x, z, name in
-            self?.setBottomControlsHidden(false)
+            if self?.currentMode != .menu { self?.setBottomControlsHidden(false) }
+            AudioManager.shared.setMusicDucked(false)
             self?.onMapFastTravel?(x, z, name)
         }
         questMapOverlay.onLaunchBattle = { [weak self] idx in
-            self?.setBottomControlsHidden(false)
+            if self?.currentMode != .menu { self?.setBottomControlsHidden(false) }
+            AudioManager.shared.setMusicDucked(false)
             self?.onMapLaunchBattle?(idx)
         }
         questMapOverlay.onClaimSideQuest = { [weak self] in
@@ -757,8 +775,15 @@ final class StardewHUDScene: SKScene {
         zoneShadowLabel.text = text
     }
 
+    private func resetHUDDirtyCache() {
+        lastHUDHP = -1; lastHUDMaxHP = -1; lastHUDFury = -1; lastHUDLevel = -1; lastHUDEXP = -1
+        lastHUDMounted = nil; lastHUDDashReady = nil; lastHUDActiveCDInt = -99
+        lastHUDUltRaw = ""; lastHUDActiveRaw = ""; lastCalLine1 = ""; lastResLine = ""; lastBanhTetCount = -1
+    }
+
     func setMode(_ mode: GameWorldMode) {
         currentMode = mode
+        resetHUDDirtyCache()
         joystick?.reset()
         actionTouchMap.removeAll()
         hideDialogue()
@@ -831,60 +856,96 @@ final class StardewHUDScene: SKScene {
     }
 
     func updateHeroStats(hp: Int, maxHP: Int, fury: Int, maxFury: Int, dashReady: Bool, activeCooldown: Float = 0) {
-        let hpRatio = max(0, CGFloat(hp) / CGFloat(max(1, maxHP)))
-        hpFill.xScale = hpRatio
-        hpText.text = "\(hp)/\(maxHP)"
-
-        let furyRatio = max(0, CGFloat(fury) / CGFloat(max(1, maxFury)))
-        furyFill.xScale = furyRatio
-        let canSkill = fury >= 40
-        furyFill.color = fury >= maxFury
-            ? UIColor(red: 1.0, green: 0.28, blue: 0.12, alpha: 1)
-            : (canSkill ? StardewHUDScene.goldAccent : UIColor(red: 0.85, green: 0.48, blue: 0.16, alpha: 1))
-        furyText.text = fury >= maxFury ? "MAX" : (canSkill ? "★" : "\(fury)")
-
-        let prog = GameProgress.shared
-        heroLevelLabel.text = "Lv.\(prog.heroLevel)"
-        let expRatio = max(0, min(1, CGFloat(prog.heroEXP) / CGFloat(max(1, prog.expToNextLevel))))
-        expFill.xScale = expRatio
-        mountBtnLabel.text = prog.isMounted ? "🐎" : "🐴"
-
-        dashSpec?.node.alpha = dashReady ? 0.90 : 0.40
-        skillSpec?.node.alpha = canSkill ? 0.96 : 0.42
-        skillSpec?.label.text = prog.equippedUltimate.shortName
-        if let sl = skillSpec?.label, sl.frame.width > 48 {
-            sl.fontSize = 8.6
-        } else {
-            skillSpec?.label.fontSize = 9.8
+        if hp != lastHUDHP || maxHP != lastHUDMaxHP {
+            lastHUDHP = hp
+            lastHUDMaxHP = maxHP
+            hpFill.xScale = max(0, CGFloat(hp) / CGFloat(max(1, maxHP)))
+            hpText.text = "\(hp)/\(maxHP)"
         }
 
-        let activeReady = activeCooldown <= 0.05
-        activeSkillSpec?.node.alpha = activeReady ? 0.92 : 0.42
-        activeSkillSpec?.label.text = activeReady ? prog.equippedActiveSkill.shortName : "\(Int(ceil(activeCooldown)))s"
+        let prog = GameProgress.shared
+        let ultRaw = prog.equippedUltimate.rawValue
+        if fury != lastHUDFury || ultRaw != lastHUDUltRaw {
+            lastHUDFury = fury
+            lastHUDUltRaw = ultRaw
+            let furyRatio = max(0, CGFloat(fury) / CGFloat(max(1, maxFury)))
+            furyFill.xScale = furyRatio
+            let canSkill = fury >= 40
+            furyFill.color = fury >= maxFury
+                ? UIColor(red: 1.0, green: 0.28, blue: 0.12, alpha: 1)
+                : (canSkill ? StardewHUDScene.goldAccent : UIColor(red: 0.85, green: 0.48, blue: 0.16, alpha: 1))
+            furyText.text = fury >= maxFury ? "MAX" : (canSkill ? "★" : "\(fury)")
+            skillSpec?.node.alpha = canSkill ? 0.96 : 0.42
+            skillSpec?.label.text = prog.equippedUltimate.shortName
+            if let sl = skillSpec?.label, sl.frame.width > 48 {
+                sl.fontSize = 8.6
+            } else {
+                skillSpec?.label.fontSize = 9.8
+            }
+        }
+
+        if prog.heroLevel != lastHUDLevel || prog.heroEXP != lastHUDEXP {
+            lastHUDLevel = prog.heroLevel
+            lastHUDEXP = prog.heroEXP
+            heroLevelLabel.text = "Lv.\(prog.heroLevel)"
+            expFill.xScale = max(0, min(1, CGFloat(prog.heroEXP) / CGFloat(max(1, prog.expToNextLevel))))
+        }
+
+        if prog.isMounted != lastHUDMounted {
+            lastHUDMounted = prog.isMounted
+            mountBtnLabel.text = prog.isMounted ? "🐎" : "🐴"
+        }
+
+        if dashReady != lastHUDDashReady {
+            lastHUDDashReady = dashReady
+            dashSpec?.node.alpha = dashReady ? 0.90 : 0.40
+        }
+
+        let activeCDInt = activeCooldown <= 0.05 ? 0 : Int(ceil(activeCooldown))
+        let activeRaw = prog.equippedActiveSkill.rawValue
+        if activeCDInt != lastHUDActiveCDInt || activeRaw != lastHUDActiveRaw {
+            lastHUDActiveCDInt = activeCDInt
+            lastHUDActiveRaw = activeRaw
+            let activeReady = (activeCDInt == 0)
+            activeSkillSpec?.node.alpha = activeReady ? 0.92 : 0.42
+            activeSkillSpec?.label.text = activeReady ? prog.equippedActiveSkill.shortName : "\(activeCDInt)s"
+        }
     }
 
     func updateCalendarAndResources(dayOfSeason: Int, season: GameSeason, hour: Double, silver: Int, rice: Int) {
         let prog = GameProgress.shared
+        let line1: String
         if isCombatMode {
-            topRightLine1Label.text = "⚔ Địch còn: \(cachedEnemiesRemaining)"
+            line1 = "⚔ Địch còn: \(cachedEnemiesRemaining)"
         } else {
             let h = Int(hour) % 24
             let m = (Int((hour - floor(hour)) * 60) / 10) * 10
             let festTag = prog.isFestivalDay ? "🏮" : prog.weather.icon
-            topRightLine1Label.text = String(format: "N%d %@ %@ %02d:%02d", dayOfSeason, season.name, festTag, h, m)
+            line1 = String(format: "N%d %@ %@ %02d:%02d", dayOfSeason, season.name, festTag, h, m)
 
-            // Nếu hoàn thành nhiệm vụ phụ trong làng, hiện chấm vàng tinh tế ngay tên khu vực (không cần hộp riêng!)
             let sq = prog.currentSideQuest
             if modeIsVillage {
-                if !sq.claimed && sq.isComplete {
-                    setZoneTitle("🏡 Làng Tây Sơn • ★ Xong NV (Mở ☰)")
-                } else {
-                    setZoneTitle("🏡 Làng Tây Sơn • ♥\(prog.morale)")
+                let desiredTitle = (!sq.claimed && sq.isComplete)
+                    ? "🏡 Làng Tây Sơn • ★ Xong NV (Mở ☰)"
+                    : "🏡 Làng Tây Sơn • ♥\(prog.morale)"
+                if zoneLabel.text != desiredTitle {
+                    setZoneTitle(desiredTitle)
                 }
             }
         }
-        resourceLabel.text = "💰\(silver)  🌾\(rice)  ★\(prog.skillPoints)"
-        refreshHotbarCounts()
+        if line1 != lastCalLine1 {
+            lastCalLine1 = line1
+            topRightLine1Label.text = line1
+        }
+        let resStr = "💰\(silver)  🌾\(rice)  ★\(prog.skillPoints)"
+        if resStr != lastResLine {
+            lastResLine = resStr
+            resourceLabel.text = resStr
+        }
+        if prog.banhTetCount != lastBanhTetCount {
+            lastBanhTetCount = prog.banhTetCount
+            refreshHotbarCounts()
+        }
     }
 
     private var modeIsVillage: Bool {
@@ -1101,6 +1162,7 @@ final class StardewHUDScene: SKScene {
             dialogueChoicesBounds.append((id: choice.id, frame: rect))
         }
 
+        AudioManager.shared.setMusicDucked(true)
         AudioManager.shared.play(.dialogueBlip, volume: 0.65)
     }
 
@@ -1112,6 +1174,7 @@ final class StardewHUDScene: SKScene {
         dialogueChoicesBounds.removeAll()
         setBottomControlsHidden(true)
         questMapOverlay.present(inSize: size, heroX: heroX, heroZ: heroZ, isInVillage: isInVillage, initialTab: initialTab)
+        AudioManager.shared.setMusicDucked(true)
         AudioManager.shared.play(.dialogueBlip, volume: 0.65)
     }
 
@@ -1120,6 +1183,7 @@ final class StardewHUDScene: SKScene {
         questMapOverlay.dismiss()
         if currentMode != .menu && dialogueLayer.isHidden {
             setBottomControlsHidden(false)
+            AudioManager.shared.setMusicDucked(false)
         }
     }
 
@@ -1127,7 +1191,10 @@ final class StardewHUDScene: SKScene {
         dialogueLayer.isHidden = true
         dialogueLayer.removeAllChildren()
         dialogueChoicesBounds.removeAll()
-        if currentMode != .menu && questMapOverlay.isHidden { setBottomControlsHidden(false) }
+        if currentMode != .menu && questMapOverlay.isHidden {
+            setBottomControlsHidden(false)
+            AudioManager.shared.setMusicDucked(false)
+        }
     }
 
     private func setBottomControlsHidden(_ hidden: Bool) {

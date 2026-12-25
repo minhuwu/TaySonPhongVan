@@ -6,9 +6,38 @@ import UIKit
 /// cho vũ khí cổ trang Việt Nam và toàn bộ hiệu ứng đòn đánh, Võ Kỹ, Tuyệt Kỹ 3D.
 enum VFX3DFactory {
 
+    // MARK: - Bộ đệm tái sử dụng Vật Liệu & Khối SCNShape (Loại bỏ hoàn toàn khựng khung hình khi chém!)
+
+    private static var additiveCache: [Int: SCNMaterial] = [:]
+    private static var pbrCache: [Int: SCNMaterial] = [:]
+    private static var crescentShapeCache: [Int: SCNShape] = [:]
+
+    private static func colorKey(_ color: UIColor, extraA: CGFloat = 0, extraB: CGFloat = 0, hasEm: Bool = false) -> Int {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        var h = Int(round(r * 255))
+        h = h &* 31 &+ Int(round(g * 255))
+        h = h &* 31 &+ Int(round(b * 255))
+        h = h &* 31 &+ Int(round(a * 255))
+        h = h &* 31 &+ Int(round(extraA * 100))
+        h = h &* 31 &+ Int(round(extraB * 100))
+        h = h &* 31 &+ (hasEm ? 7919 : 1)
+        return h
+    }
+
+    /// Khởi tạo sẵn các khối kiếm khí & vật liệu cốt lõi ngay lúc vào game (tránh khựng lần chém đầu tiên trên Metal).
+    static func prewarmCaches() {
+        _ = makeCrescentSlashNode(outerRadius: 1.72, thickness: 0.42, sweepRadians: .pi * 1.05, coreColor: .white, glowColor: .orange)
+        _ = makeCrescentSlashNode(outerRadius: 1.85, thickness: 0.42, sweepRadians: .pi * 1.05, coreColor: .white, glowColor: .cyan)
+        _ = makeCrescentSlashNode(outerRadius: 2.20, thickness: 0.56, sweepRadians: .pi * 1.18, coreColor: .white, glowColor: .yellow)
+        _ = makeCrescentSlashNode(outerRadius: 2.45, thickness: 0.62, sweepRadians: .pi * 1.28, coreColor: .white, glowColor: .red)
+    }
+
     // MARK: - Vật liệu ánh sáng cộng (Additive Glow) & PBR Kim Loại
 
     static func additiveMaterial(_ color: UIColor, intensity: CGFloat = 1.0) -> SCNMaterial {
+        let key = colorKey(color, extraA: intensity)
+        if let cached = additiveCache[key] { return cached }
         let m = SCNMaterial()
         m.lightingModel = .constant
         m.diffuse.contents = color.withAlphaComponent(min(1.0, intensity))
@@ -16,10 +45,22 @@ enum VFX3DFactory {
         m.blendMode = .add
         m.isDoubleSided = true
         m.writesToDepthBuffer = false
+        additiveCache[key] = m
         return m
     }
 
     static func pbrMaterial(color: UIColor, metalness: CGFloat = 0.12, roughness: CGFloat = 0.55, emission: UIColor? = nil) -> SCNMaterial {
+        if emission == nil {
+            let key = colorKey(color, extraA: metalness, extraB: roughness)
+            if let cached = pbrCache[key] { return cached }
+            let m = SCNMaterial()
+            m.lightingModel = .physicallyBased
+            m.diffuse.contents = color
+            m.metalness.contents = metalness
+            m.roughness.contents = roughness
+            pbrCache[key] = m
+            return m
+        }
         let m = SCNMaterial()
         m.lightingModel = .physicallyBased
         m.diffuse.contents = color
@@ -29,7 +70,7 @@ enum VFX3DFactory {
         return m
     }
 
-    // MARK: - Vệt Kiếm Hình Trăng Khuyết 3D Mảnh Sắc (Thay thế hoàn toàn vòng tròn thô!)
+    // MARK: - Vệt Kiếm Hình Trăng Khuyết 3D Mảnh Sắc (Tái sử dụng SCNShape đã đệm, 0 lag CPU!)
 
     /// Tạo một dải kiếm khí hình lưỡi liềm nhọn 2 đầu bằng `SCNShape` 2 lớp (lõi trắng rực + viền năng lượng màu).
     static func makeCrescentSlashNode(outerRadius: CGFloat,
@@ -39,22 +80,33 @@ enum VFX3DFactory {
                                       glowColor: UIColor) -> SCNNode {
         let holder = SCNNode()
 
-        // Lớp ngoài (hào quang rộng hướng về phía trước +Z)
-        let outerShape = buildCrescentShape(outerR: outerRadius, maxThick: thickness, sweep: sweepRadians, depth: 0.04)
-        outerShape.firstMaterial = additiveMaterial(glowColor, intensity: 0.85)
-        let outerNode = SCNNode(geometry: outerShape)
+        let outerBase = cachedCrescentShape(outerR: outerRadius, maxThick: thickness, sweep: sweepRadians, depth: 0.04)
+        let outerGeo = (outerBase.copy() as? SCNShape) ?? outerBase
+        outerGeo.firstMaterial = additiveMaterial(glowColor, intensity: 0.85)
+        let outerNode = SCNNode(geometry: outerGeo)
         outerNode.eulerAngles.x = .pi / 2
         holder.addChildNode(outerNode)
 
-        // Lớp lõi (trắng rực sắc bén ở mép chém)
-        let innerShape = buildCrescentShape(outerR: outerRadius * 0.99, maxThick: thickness * 0.42, sweep: sweepRadians * 0.92, depth: 0.05)
-        innerShape.firstMaterial = additiveMaterial(coreColor, intensity: 1.0)
-        let innerNode = SCNNode(geometry: innerShape)
+        let innerBase = cachedCrescentShape(outerR: outerRadius * 0.99, maxThick: thickness * 0.42, sweep: sweepRadians * 0.92, depth: 0.05)
+        let innerGeo = (innerBase.copy() as? SCNShape) ?? innerBase
+        innerGeo.firstMaterial = additiveMaterial(coreColor, intensity: 1.0)
+        let innerNode = SCNNode(geometry: innerGeo)
         innerNode.eulerAngles.x = .pi / 2
         innerNode.position.y = 0.01
         holder.addChildNode(innerNode)
 
         return holder
+    }
+
+    private static func cachedCrescentShape(outerR: CGFloat, maxThick: CGFloat, sweep: CGFloat, depth: CGFloat) -> SCNShape {
+        var key = Int(round(outerR * 100))
+        key = key &* 31 &+ Int(round(maxThick * 100))
+        key = key &* 31 &+ Int(round(sweep * 100))
+        key = key &* 31 &+ Int(round(depth * 100))
+        if let cached = crescentShapeCache[key] { return cached }
+        let shape = buildCrescentShape(outerR: outerR, maxThick: maxThick, sweep: sweep, depth: depth)
+        crescentShapeCache[key] = shape
+        return shape
     }
 
     private static func buildCrescentShape(outerR: CGFloat, maxThick: CGFloat, sweep: CGFloat, depth: CGFloat) -> SCNShape {

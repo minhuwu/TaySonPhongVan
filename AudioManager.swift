@@ -30,8 +30,11 @@ final class AudioManager {
     private let sampleRate: Double = 44100
     private let engine = AVAudioEngine()
     private var sfxPlayers: [AVAudioPlayerNode] = []
+    private var sfxVarispeeds: [AVAudioUnitVarispeed] = []
     private var nextPlayerIndex = 0
     private let bgmPlayer = AVAudioPlayerNode()
+    private var bgmBaseVolume: Float = 0.44
+    private var bgmDuckMultiplier: Float = 1.0
     private var format: AVAudioFormat!
 
     private var sfxBuffers: [SoundEffect: AVAudioPCMBuffer] = [:]
@@ -72,13 +75,17 @@ final class AudioManager {
     private func buildGraph() {
         for _ in 0..<10 {
             let player = AVAudioPlayerNode()
+            let varispeed = AVAudioUnitVarispeed()
             engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: format)
+            engine.attach(varispeed)
+            engine.connect(player, to: varispeed, format: format)
+            engine.connect(varispeed, to: engine.mainMixerNode, format: format)
             sfxPlayers.append(player)
+            sfxVarispeeds.append(varispeed)
         }
         engine.attach(bgmPlayer)
         engine.connect(bgmPlayer, to: engine.mainMixerNode, format: format)
-        bgmPlayer.volume = 0.44
+        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier
         engine.prepare()
     }
 
@@ -92,17 +99,38 @@ final class AudioManager {
         }
     }
 
-    // MARK: - Phát âm thanh
+    // MARK: - Phát âm thanh (biến thiên cao độ tự nhiên & tự giảm nhạc nền khi mở hội thoại/bản đồ)
+
+    func setMusicDucked(_ ducked: Bool) {
+        let target: Float = ducked ? 0.42 : 1.0
+        guard abs(target - bgmDuckMultiplier) > 0.01 else { return }
+        bgmDuckMultiplier = target
+        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier
+    }
 
     func play(_ effect: SoundEffect, volume: Float = 0.80) {
         guard !isMuted, let buffer = sfxBuffers[effect] else { return }
         ensureStarted()
         guard isEngineReady else { return }
 
-        let player = sfxPlayers[nextPlayerIndex]
+        let idx = nextPlayerIndex
         nextPlayerIndex = (nextPlayerIndex + 1) % sfxPlayers.count
+        let player = sfxPlayers[idx]
+        let vari = sfxVarispeeds[idx]
+
+        // Biến thiên cao độ ±6% & âm lượng ±5% trên âm lặp để xóa hiệu ứng "súng máy" cứng nhắc!
+        let shouldVaryPitch: Bool
+        switch effect {
+        case .slash1, .slash2, .slash3, .hit, .critHit, .arrowShot, .pickupGold, .hoeDig, .harvestPop, .waterSplash:
+            shouldVaryPitch = true
+        default:
+            shouldVaryPitch = false
+        }
+        vari.rate = shouldVaryPitch ? Float.random(in: 0.94...1.06) : 1.0
+        let volJitter: Float = shouldVaryPitch ? Float.random(in: 0.95...1.05) : 1.0
+
         player.stop()
-        player.volume = volume
+        player.volume = min(1.0, volume * volJitter)
         player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
         player.play()
     }
@@ -117,11 +145,12 @@ final class AudioManager {
 
         bgmPlayer.stop()
         switch track {
-        case .menu:    bgmPlayer.volume = 0.40
-        case .village: bgmPlayer.volume = 0.36
-        case .battle:  bgmPlayer.volume = 0.48
-        case .boss:    bgmPlayer.volume = 0.54
+        case .menu:    bgmBaseVolume = 0.40
+        case .village: bgmBaseVolume = 0.36
+        case .battle:  bgmBaseVolume = 0.48
+        case .boss:    bgmBaseVolume = 0.54
         }
+        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier
         bgmPlayer.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
         bgmPlayer.play()
     }

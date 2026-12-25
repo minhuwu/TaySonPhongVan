@@ -42,6 +42,8 @@ extension World3DController {
         let prog = GameProgress.shared
         // Kiểm tra hoàn thành chương trước
         if let completed = prog.advanceChapterIfEligible() {
+            let chapExp = 150 + completed.index * 45
+            _ = prog.addHeroEXP(chapExp)
             let nextCh = prog.currentChapter
             var lines = completed.outroLines
             if !nextCh.introLines.isEmpty && !prog.hasSeenIntro(for: nextCh.index) {
@@ -49,7 +51,7 @@ extension World3DController {
                 lines.append(contentsOf: nextCh.introLines)
             }
             hud?.showBanner("🎉 Hoàn Thành \(completed.title)!",
-                            subtitle: "+\(completed.rewardSilver) Bạc • +\(completed.rewardRice) Lúa • +\(completed.rewardSP) ★SP")
+                            subtitle: "+\(completed.rewardSilver) Bạc • +\(completed.rewardRice) Lúa • +\(completed.rewardSP) ★SP • +\(chapExp) EXP")
             enqueueStoryLines(lines) { [weak self] in
                 self?.syncHUDImmediately()
             }
@@ -67,6 +69,8 @@ extension World3DController {
     func checkChapterAdvanceAndNotify() {
         let prog = GameProgress.shared
         guard let completed = prog.advanceChapterIfEligible() else { return }
+        let chapExp = 150 + completed.index * 45
+        _ = prog.addHeroEXP(chapExp)
         let nextCh = prog.currentChapter
         var lines = completed.outroLines
         if !nextCh.introLines.isEmpty && !prog.hasSeenIntro(for: nextCh.index) {
@@ -75,7 +79,7 @@ extension World3DController {
         }
         AudioManager.shared.play(.victory, volume: 0.85)
         hud?.showBanner("🎉 Qua \(nextCh.title)!",
-                        subtitle: "Thưởng: +\(completed.rewardSilver) Bạc • +\(completed.rewardRice) Lúa • +\(completed.rewardSP) ★SP")
+                        subtitle: "Thưởng: +\(completed.rewardSilver) Bạc • +\(completed.rewardRice) Lúa • +\(completed.rewardSP) ★SP • +\(chapExp) EXP")
         enqueueStoryLines(lines) { [weak self] in
             self?.syncHUDImmediately()
         }
@@ -943,10 +947,12 @@ extension World3DController {
             let raw = id.replacingOccurrences(of: "mount_", with: "")
             if let mount = MountType(rawValue: raw) {
                 if prog.isMountUnlocked(mount) {
+                    let oldMax = max(1, prog.maxPlayerHealth)
+                    let hpRatio = Double(heroHP) / Double(oldMax)
                     prog.equippedMount = mount
                     prog.isMounted = true
                     heroRig?.applyMount(mount)
-                    heroHP = min(prog.maxPlayerHealth, heroHP + 25)
+                    heroHP = min(prog.maxPlayerHealth, max(1, Int(round(hpRatio * Double(prog.maxPlayerHealth)))))
                     AudioManager.shared.play(.dash, volume: 0.85)
                     showFloating3D("🐎 Cưỡi \(mount.displayName)!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
                 } else if prog.heroLevel < mount.requiredLevel {
@@ -971,8 +977,10 @@ extension World3DController {
         }
 
         if id.hasPrefix("equip_bag_"), let idx = Int(id.replacingOccurrences(of: "equip_bag_", with: "")) {
+            let oldMax = max(1, prog.maxPlayerHealth)
+            let hpRatio = Double(heroHP) / Double(oldMax)
             if let eqItem = prog.equipGearFromBag(at: idx) {
-                heroHP = min(prog.maxPlayerHealth, heroHP + eqItem.bonusHP)
+                heroHP = min(prog.maxPlayerHealth, max(1, Int(round(hpRatio * Double(prog.maxPlayerHealth)))))
                 AudioManager.shared.play(.pickupGold, volume: 0.85)
                 showFloating3D("⚔ Mặc: \(eqItem.name)!", at: SCNVector3(heroX, 2.1, heroZ), color: eqItem.rarity.color, big: true)
                 syncHUDImmediately()
@@ -1093,9 +1101,11 @@ extension World3DController {
             let raw = id.replacingOccurrences(of: "armor_", with: "")
             if let armor = ArmorSet(rawValue: raw) {
                 if prog.isArmorUnlocked(armor) {
+                    let oldMax = max(1, prog.maxPlayerHealth)
+                    let hpRatio = Double(heroHP) / Double(oldMax)
                     prog.equippedArmor = armor
                     heroRig?.applyArmor(armor)
-                    heroHP = min(prog.maxPlayerHealth, heroHP + armor.bonusHP)
+                    heroHP = min(prog.maxPlayerHealth, max(1, Int(round(hpRatio * Double(prog.maxPlayerHealth)))))
                     AudioManager.shared.play(.pickupGold, volume: 0.85)
                     showFloating3D("Mặc \(armor.displayName)!", at: SCNVector3(heroX, 2.0, heroZ), color: StardewHUDScene.goldAccent, big: true)
                 } else {
@@ -1309,8 +1319,9 @@ extension World3DController {
         case "claim_side_quest":
             if let claimed = prog.claimSideQuestReward() {
                 AudioManager.shared.play(.victory, volume: 0.85)
+                awardHeroEXP(85, at: SCNVector3(heroX, 2.5, heroZ))
                 showFloating3D("+\(claimed.rewardSilver)B +\(claimed.rewardRice)L +\(claimed.rewardSP)SP!",
-                               at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                               at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
             }
             closeDialogue()
             syncHUDImmediately()

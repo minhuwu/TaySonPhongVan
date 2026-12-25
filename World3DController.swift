@@ -245,10 +245,60 @@ final class World3DController {
     var emperorModeTimer: Float = 0
     var speedBuffTimer: Float = 0
     var usedUndyingThisBattle = false
+    enum BufferedAction: Int {
+        case primary = 1
+        case activeSkill = 2
+        case ultimate = 3
+        case dash = 4
+    }
+
+    enum FeedbackTier {
+        case small
+        case medium
+        case large
+    }
+
     var invulnTimer: Float = 0
     var hitstopTimer: Float = 0
-    var shakeIntensity: Float = 0
+    var cameraTrauma: Float = 0
+    var shakeClock: Float = 0
+    var camLeadX: Float = 0
+    var camLeadZ: Float = 0
+    var bufferedAction: BufferedAction? = nil
+    var bufferedActionTimer: Float = 0
     var isDialogueBlocking = false
+
+    /// Tương thích ngược cho mọi nơi gán `shakeIntensity`: tự quy đổi thành trauma bậc hai mượt mà (`game-feel`)!
+    var shakeIntensity: Float {
+        get { cameraTrauma }
+        set {
+            if newValue <= 0 { cameraTrauma = 0 }
+            else { addCameraTrauma(newValue * 1.18) }
+        }
+    }
+
+    func addCameraTrauma(_ amount: Float) {
+        cameraTrauma = min(1.0, cameraTrauma + max(0, amount))
+    }
+
+    /// Chủ sở hữu duy nhất điều phối Hit-stop (`game-feel`): tránh chồng giật nhiều phát AoE và không bao giờ kẹt quá 0.10s!
+    func requestHitstop(_ duration: Float) {
+        guard duration > 0 && hitstopTimer <= 0.001 else { return }
+        hitstopTimer = min(0.10, duration)
+    }
+
+    func triggerFeedback(_ tier: FeedbackTier) {
+        switch tier {
+        case .small:
+            addCameraTrauma(0.16)
+        case .medium:
+            addCameraTrauma(0.40)
+            requestHitstop(0.038)
+        case .large:
+            addCameraTrauma(0.74)
+            requestHitstop(0.075)
+        }
+    }
 
     // Hàng đợi hội thoại cốt truyện đa đoạn & phân trang menu
     var storyQueue: [StoryDialogueLine] = []
@@ -273,7 +323,7 @@ final class World3DController {
     var transientVFX: [TransientVFX3D] = []
     var lastLitHour: Double = -1
 
-    var cachedSparkGeos: [String: SCNBox] = [:]
+    var cachedSparkGeos: [Int: SCNBox] = [:]
     var cachedSolidMaterials: [String: SCNMaterial] = [:]
 
     func withSceneLock<T>(_ work: () -> T) -> T {
@@ -300,6 +350,7 @@ final class World3DController {
     // MARK: Init
 
     init() {
+        VFX3DFactory.prewarmCaches()
         setupCameraAndLights()
         scene.rootNode.addChildNode(worldRoot)
     }
@@ -383,19 +434,19 @@ final class World3DController {
         }
         hud.onPrimaryAction = { [weak self] in
             guard let self = self else { return false }
-            return self.withSceneLock { self.performPrimaryAction() }
+            return self.withSceneLock { self.triggerOrBuffer(.primary) }
         }
         hud.onDashAction = { [weak self] in
             guard let self = self else { return false }
-            return self.withSceneLock { self.performDash() }
+            return self.withSceneLock { self.triggerOrBuffer(.dash) }
         }
         hud.onActiveSkillAction = { [weak self] in
             guard let self = self else { return false }
-            return self.withSceneLock { self.performActiveSkill() }
+            return self.withSceneLock { self.triggerOrBuffer(.activeSkill) }
         }
         hud.onSkillAction = { [weak self] in
             guard let self = self else { return false }
-            return self.withSceneLock { self.performSkill() }
+            return self.withSceneLock { self.triggerOrBuffer(.ultimate) }
         }
         hud.onDialogueChoice = { [weak self] choiceID in
             self?.withSceneLock { self?.handleDialogueChoice(choiceID) }
@@ -464,6 +515,12 @@ final class World3DController {
         activeSkillCooldown = 0
         activeComboAnimStyle = 0
         heroRig?.setParryShieldActive(false)
+        cameraTrauma = 0
+        hitstopTimer = 0
+        camLeadX = 0
+        camLeadZ = 0
+        bufferedAction = nil
+        bufferedActionTimer = 0
         usedUndyingThisBattle = false
         scene.fogStartDistance = 0
         scene.fogEndDistance = 0
@@ -510,6 +567,9 @@ final class World3DController {
             hud?.showBanner("🏯 Đột Kích Boss Bang Hội",
                             subtitle: "\(prog.guildFaction.displayName) (Cấp \(prog.guildLevel)) — Diệt Boss nhận Cống Hiến & Rương Quý!")
         }
+        if newMode != .menu {
+            snapCameraToHero()
+        }
         syncHUDImmediately()
     }
 
@@ -549,10 +609,13 @@ final class World3DController {
     func toggleHeroMount() {
         guard mode != .menu && !isDialogueBlocking && heroHP > 0 else { return }
         let prog = GameProgress.shared
+        let oldMax = max(1, prog.maxPlayerHealth)
+        let hpRatio = Double(heroHP) / Double(oldMax)
         prog.isMounted.toggle()
         let active = prog.activeMount
         heroRig?.applyMount(active)
-        heroHP = min(prog.maxPlayerHealth, heroHP + (active != nil ? 15 : 0))
+        // Giữ nguyên tỉ lệ % máu (tránh lợi dụng lên xuống thú cưỡi để hồi máu vô hạn theo chuẩn skill rpg!)
+        heroHP = min(prog.maxPlayerHealth, max(1, Int(round(hpRatio * Double(prog.maxPlayerHealth)))))
         AudioManager.shared.play(.dash, volume: 0.78)
         spawn3DSparks(at: SCNVector3(heroX, 0.7, heroZ), color: StardewHUDScene.goldAccent, count: 10)
         if let m = active {
@@ -652,6 +715,20 @@ final class World3DController {
             hitstopTimer = max(0, hitstopTimer - dt)
             updateCamera(dt: dt)
             return
+        }
+
+        // Xử lý bộ đệm đầu vào (`input-systems`): tự tung đòn đã bấm sớm ngay khi vừa hết hit-stop/hồi chiêu!
+        if isDialogueBlocking || heroHP <= 0 {
+            bufferedAction = nil
+            bufferedActionTimer = 0
+        } else if let pending = bufferedAction {
+            bufferedActionTimer -= dt
+            if bufferedActionTimer <= 0 {
+                bufferedAction = nil
+            } else if executeAction(pending) {
+                bufferedAction = nil
+                bufferedActionTimer = 0
+            }
         }
 
         dashCooldown = max(0, dashCooldown - dt)
@@ -778,26 +855,57 @@ final class World3DController {
         heroRig.root.position = SCNVector3(heroX, 0, heroZ)
     }
 
+    /// Đặt camera tức thì về vị trí nhân vật khi chuyển cảnh / Dịch Chuyển Nhanh (chống camera văng mạnh — `camera-systems`!).
+    func snapCameraToHero() {
+        camLeadX = 0
+        camLeadZ = 0
+        cameraTrauma = 0
+        let tx = heroX * 0.86
+        let tz = heroZ * 0.78 + 11.4
+        cameraNode.position = SCNVector3(tx, 11.6, tz)
+        cameraNode.look(at: SCNVector3(tx, 0.7, tz - 11.4))
+    }
+
     private func updateCamera(dt: Float) {
-        let targetX = heroX * 0.86
-        let targetZ = heroZ * 0.78 + 11.4
+        // 1. Look-ahead mượt theo hướng di chuyển/chiến đấu (`camera-systems` Pattern 3)
+        let leadDist: Float = (mode == .village) ? 0.55 : 1.35
+        let moveMag = hypot(Float(moveInput.dx) + keyMoveX, -Float(moveInput.dy) + keyMoveZ)
+        let leadWeight: Float = (mode == .village) ? min(1, moveMag) : (moveMag > 0.1 ? 1.0 : 0.65)
+        let goalLeadX = sin(heroFacing) * leadDist * leadWeight
+        let goalLeadZ = cos(heroFacing) * leadDist * leadWeight * 0.55
+        let leadT = 1.0 - exp(-4.8 * dt)
+        camLeadX += (goalLeadX - camLeadX) * leadT
+        camLeadZ += (goalLeadZ - camLeadZ) * leadT
+
+        let targetX = heroX * 0.86 + camLeadX
+        let targetZ = heroZ * 0.78 + 11.4 + camLeadZ
         let targetY: Float = 11.6
 
-        cameraNode.position.x += (targetX - cameraNode.position.x) * min(1, dt * 7.5)
-        cameraNode.position.y += (targetY - cameraNode.position.y) * min(1, dt * 7.5)
-        cameraNode.position.z += (targetZ - cameraNode.position.z) * min(1, dt * 7.5)
+        // 2. Làm mượt độc lập tốc độ khung hình: 1 - exp(-rate * dt) (`camera-systems` Pattern 2)
+        let followT = 1.0 - exp(-8.5 * dt)
+        cameraNode.position.x += (targetX - cameraNode.position.x) * followT
+        cameraNode.position.y += (targetY - cameraNode.position.y) * followT
+        cameraNode.position.z += (targetZ - cameraNode.position.z) * followT
 
+        // 3. Rung camera theo bình phương Trauma + sóng sin mượt (không còn rung nhiễu ngẫu nhiên — `game-feel` Pattern 1!)
         var shakeX: Float = 0
         var shakeY: Float = 0
-        if shakeIntensity > 0.02 {
-            shakeX = Float.random(in: -shakeIntensity...shakeIntensity)
-            shakeY = Float.random(in: -shakeIntensity...shakeIntensity)
-            shakeIntensity *= 0.80
+        var shakeRoll: Float = 0
+        if cameraTrauma > 0.001 {
+            cameraTrauma = max(0, cameraTrauma - 2.35 * dt)
+            shakeClock += dt
+            let s = cameraTrauma * cameraTrauma * 0.62
+            shakeX = (sin(shakeClock * 29.0) + 0.45 * sin(shakeClock * 43.0)) * s
+            shakeY = (sin(shakeClock * 35.0) + 0.40 * sin(shakeClock * 51.0)) * s * 0.75
+            shakeRoll = sin(shakeClock * 21.0) * 0.022 * s
         } else {
-            shakeIntensity = 0
+            cameraTrauma = 0
         }
 
         cameraNode.look(at: SCNVector3(cameraNode.position.x + shakeX, 0.7 + shakeY, cameraNode.position.z - 11.4))
+        if abs(shakeRoll) > 0.0001 {
+            cameraNode.eulerAngles.z += shakeRoll
+        }
     }
 
     // MARK: - Chu kỳ Ngày–Đêm & Tương tác Làng Tây Sơn / Thượng Đạo
@@ -988,6 +1096,34 @@ final class World3DController {
 
     // MARK: - Hành động nút chính, Lướt, Võ Kỹ Chủ Động & Tuyệt Chiêu
 
+    // MARK: - Bộ Đệm Đầu Vào (0.16s Action Buffer — `input-systems`) & Hành Động Chính
+
+    private func triggerOrBuffer(_ action: BufferedAction) -> Bool {
+        guard !isDialogueBlocking && heroHP > 0 else { return false }
+        if hitstopTimer <= 0 && executeAction(action) {
+            return true
+        }
+        // Nếu người chơi bấm sớm trong lúc hit-stop hoặc nửa cuối động tác vung kiếm -> ghi đệm để tung ra tức thì!
+        let canBuffer = (hitstopTimer > 0) || (swingTimer > 0) || (dashTimer > 0)
+        if canBuffer {
+            if bufferedAction == nil || action.rawValue >= (bufferedAction?.rawValue ?? 0) {
+                bufferedAction = action
+                bufferedActionTimer = 0.16
+            }
+            return true
+        }
+        return false
+    }
+
+    private func executeAction(_ action: BufferedAction) -> Bool {
+        switch action {
+        case .primary:     return performPrimaryAction()
+        case .dash:        return performDash()
+        case .activeSkill: return performActiveSkill()
+        case .ultimate:    return performSkill()
+        }
+    }
+
     func performPrimaryAction() -> Bool {
         guard !isDialogueBlocking && heroHP > 0 else { return false }
 
@@ -1146,7 +1282,7 @@ final class World3DController {
         return true
     }
 
-    func scaledHeroDamage(_ base: Int, isFire: Bool = false, isHeavy: Bool = false, targetIsBoss: Bool = false) -> Int {
+    func scaledHeroDamageRoll(_ base: Int, isFire: Bool = false, isHeavy: Bool = false, targetIsBoss: Bool = false) -> (amount: Int, isCrit: Bool) {
         let prog = GameProgress.shared
         var mult = prog.equippedArmor.attackMultiplier
         if prog.hasPassive(.kiemTam) { mult *= 1.20 }
@@ -1158,11 +1294,15 @@ final class World3DController {
         if targetIsBoss && prog.hasPassive(.thienTuong) { mult *= 1.25 }
         if emperorModeTimer > 0 { mult *= 1.45 }
         if fireSwordTimer > 0 && !isFire { mult *= 1.30 }
-        // Bạo kích từ Nhẫn/Bảo Ngọc/Bang Hội
-        if Int.random(in: 0..<100) < prog.totalCritChancePercent {
-            mult *= 1.45
-        }
-        return max(1, Int(round(Double(base) * mult)))
+        // Dao động sát thương tự nhiên ±8% + Bạo kích tách rõ (`rpg`!)
+        let variance = Double.random(in: 0.92...1.08)
+        let isCrit = Int.random(in: 0..<100) < prog.totalCritChancePercent
+        if isCrit { mult *= 1.50 }
+        return (max(1, Int(round(Double(base) * mult * variance))), isCrit)
+    }
+
+    func scaledHeroDamage(_ base: Int, isFire: Bool = false, isHeavy: Bool = false, targetIsBoss: Bool = false) -> Int {
+        scaledHeroDamageRoll(base, isFire: isFire, isHeavy: isHeavy, targetIsBoss: targetIsBoss).amount
     }
 
     private func performSwordAttack() -> Bool {
@@ -1200,9 +1340,9 @@ final class World3DController {
                 let dot = (ex * fx + ez * fz) / max(0.01, dist)
                 if dot > -0.15 || dist < 1.20 {
                     let isBossLike = (enemy.kind == .boss || enemy.kind == .elephant)
-                    let dmg = scaledHeroDamage(rawBase, isFire: fireSwordTimer > 0, isHeavy: comboStep == 2, targetIsBoss: isBossLike)
-                    damageEnemy(enemy, amount: dmg, breaksShield: breaksShield, heavy: comboStep == 2,
-                                sourceX: heroX, sourceZ: heroZ, appliesBurn: fireSwordTimer > 0)
+                    let roll = scaledHeroDamageRoll(rawBase, isFire: fireSwordTimer > 0, isHeavy: comboStep == 2, targetIsBoss: isBossLike)
+                    damageEnemy(enemy, amount: roll.amount, breaksShield: breaksShield, heavy: comboStep == 2,
+                                sourceX: heroX, sourceZ: heroZ, appliesBurn: fireSwordTimer > 0, isCrit: roll.isCrit)
                 }
             }
         }
@@ -1405,8 +1545,7 @@ final class World3DController {
         swingTimer = swingDuration
 
         AudioManager.shared.play(.skillCast, volume: 0.94)
-        shakeIntensity = supercharged ? 0.60 : 0.40
-        hitstopTimer = 0.045
+        triggerFeedback(supercharged ? .large : .medium)
 
         let fx = sin(heroFacing)
         let fz = cos(heroFacing)
@@ -1798,7 +1937,7 @@ final class World3DController {
     }
 
     func damageEnemy(_ enemy: Enemy3D, amount: Int, breaksShield: Bool, heavy: Bool,
-                     sourceX: Float, sourceZ: Float, appliesBurn: Bool = false) {
+                     sourceX: Float, sourceZ: Float, appliesBurn: Bool = false, isCrit: Bool = false) {
         guard !enemy.isDead else { return }
         let ex = enemy.rig.root.position.x
         let ez = enemy.rig.root.position.z
@@ -1853,18 +1992,20 @@ final class World3DController {
 
         if isGuardBreak {
             AudioManager.shared.play(.guardBreak, volume: 0.92)
-            hitstopTimer = 0.05
-            shakeIntensity = 0.42
+            triggerFeedback(.medium)
             showFloating3D("PHÁ KHIÊN! -\(finalDmg)", at: pos3D, color: StardewHUDScene.goldAccent, big: true)
+        } else if isCrit {
+            AudioManager.shared.play(.critHit, volume: 0.92)
+            triggerFeedback(.large)
+            showFloating3D("⚡ BẠO KÍCH! -\(finalDmg)", at: pos3D, color: UIColor(red: 1.0, green: 0.86, blue: 0.18, alpha: 1), big: true)
         } else {
-            let crit = heavy || isBackstab
-            AudioManager.shared.play(crit ? .critHit : .hit, volume: crit ? 0.88 : 0.78)
-            hitstopTimer = crit ? 0.036 : 0.016
-            shakeIntensity = crit ? 0.30 : 0.14
+            let punchy = heavy || isBackstab
+            AudioManager.shared.play(punchy ? .critHit : .hit, volume: punchy ? 0.88 : 0.78)
+            triggerFeedback(punchy ? .medium : .small)
             showFloating3D(isBackstab ? "ĐÁNH LÉN! -\(finalDmg)" : "-\(finalDmg)",
-                           at: pos3D, color: crit ? StardewHUDScene.goldAccent : .white, big: crit)
+                           at: pos3D, color: punchy ? StardewHUDScene.goldAccent : .white, big: punchy)
         }
-        spawn3DSparks(at: pos3D, color: heavy ? StardewHUDScene.goldAccent : .white, count: heavy ? 10 : 6)
+        spawn3DSparks(at: pos3D, color: (heavy || isCrit) ? StardewHUDScene.goldAccent : .white, count: (heavy || isCrit) ? 10 : 6)
 
         if enemy.hp == 0 {
             killEnemy(enemy)
@@ -2173,6 +2314,7 @@ final class World3DController {
     }
 
     private func updateProjectiles(dt: Float) {
+        guard !projectiles.isEmpty else { return }
         var alive: [Projectile3D] = []
         for p in projectiles {
             p.life -= dt
@@ -2222,6 +2364,7 @@ final class World3DController {
     }
 
     private func updateShockwaves(dt: Float) {
+        guard !shockwaves.isEmpty else { return }
         var alive: [ShockwaveRing3D] = []
         for w in shockwaves {
             w.radius += w.speed * dt
@@ -2273,6 +2416,7 @@ final class World3DController {
     }
 
     func updateTransientVFX(dt: Float) {
+        guard !transientVFX.isEmpty else { return }
         var alive: [TransientVFX3D] = []
         for fx in transientVFX {
             fx.life -= dt
@@ -2392,13 +2536,15 @@ final class World3DController {
     }
 
     func spawn3DSparks(at pos: SCNVector3, color: UIColor, count: Int) {
-        let key = "spark_\(color.description)"
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let key = (Int(round(r * 255)) << 16) | (Int(round(g * 255)) << 8) | Int(round(b * 255))
         let geo: SCNBox
         if let existing = cachedSparkGeos[key] {
             geo = existing
         } else {
             let created = SCNBox(width: 0.14, height: 0.14, length: 0.14, chamferRadius: 0.02)
-            created.firstMaterial = cachedEmissiveMaterial(key: key, color: color, emission: color)
+            created.firstMaterial = VFX3DFactory.additiveMaterial(color, intensity: 0.95)
             cachedSparkGeos[key] = created
             geo = created
         }
@@ -2460,6 +2606,7 @@ final class World3DController {
         heroX = min(max(x, Float(worldBounds.minX)), Float(worldBounds.maxX))
         heroZ = min(max(z, Float(worldBounds.minY)), Float(worldBounds.maxY))
         heroRig?.root.position = SCNVector3(heroX, 0, heroZ)
+        snapCameraToHero()
         AudioManager.shared.play(.dash, volume: 0.85)
         spawn3DSparks(at: SCNVector3(heroX, 1.0, heroZ), color: StardewHUDScene.goldAccent, count: 12)
         showFloating3D("🧭 Đến \(label)!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
@@ -2470,8 +2617,9 @@ final class World3DController {
         let prog = GameProgress.shared
         if let claimed = prog.claimSideQuestReward() {
             AudioManager.shared.play(.victory, volume: 0.85)
+            awardHeroEXP(85, at: SCNVector3(heroX, 2.5, heroZ))
             showFloating3D("+\(claimed.rewardSilver)B +\(claimed.rewardRice)L +\(claimed.rewardSP)SP!",
-                           at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                           at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
             syncHUDImmediately()
         }
     }

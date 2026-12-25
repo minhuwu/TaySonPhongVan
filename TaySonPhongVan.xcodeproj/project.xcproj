@@ -11,6 +11,13 @@
     ],
   },
   "files": [
+    { "path": "GameState3D.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
+    { "path": "AudioManager.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
+    { "path": "ProceduralTextures3D.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
+    { "path": "VoxelModels3D.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
+    { "path": "VirtualJoystick.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
+    { "path": "StardewHUDScene.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
+    { "path": "World3DController.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
     {
       "kind": "folder",
       "path": "TaySonPhongVan",
@@ -25,7 +32,8 @@
           ],
         },
       ],
-    }, {
+    },
+    {
       "kind": "group",
       "name": "Products",
       "children": [
@@ -54,9 +62,10 @@
         "INFOPLIST_FILE": "TaySonPhongVan/Info.plist",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UIMainStoryboardFile": "Main",
-        "INFOPLIST_KEY_UIStatusBarHidden": "YES",
-        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
-        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "INFOPLIST_KEY_UIStatusBarHidden": "NO",
+        "INFOPLIST_KEY_UIStatusBarStyle": "",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.6",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/Frameworks",

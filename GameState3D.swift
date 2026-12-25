@@ -8,6 +8,8 @@ enum GameWorldMode: Equatable {
     case village
     case expedition      // Rừng Tre Thượng Đạo & Am Cổ khám phá tự do
     case battle(levelIndex: Int)
+    case grind(tier: Int) // Cày Ải vô tận 3 đợt quái + Boss Ải rơi đồ quý!
+    case guildBoss        // Đột Kích Boss Bang Hội thưởng điểm Cống Hiến & Rương Truyền Thuyết!
 }
 
 enum ToolSlot: Int, CaseIterable {
@@ -506,7 +508,7 @@ final class GameProgress {
         case 2: base = 135
         default: base = 175
         }
-        return base + equippedArmor.bonusHP
+        return base + equippedArmor.bonusHP + totalRPGBonusHP
     }
 
     var swordDamageBonus: Int {
@@ -517,7 +519,7 @@ final class GameProgress {
         default: base = 16
         }
         let dojoBonus = (buildingLevel(.dojo) - 1) * 4
-        return base + dojoBonus
+        return base + dojoBonus + totalRPGBonusATK
     }
 
     var swordDisplayName: String {

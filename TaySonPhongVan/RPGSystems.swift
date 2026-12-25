@@ -1,0 +1,633 @@
+import Foundation
+import UIKit
+
+// MARK: - 1. Hệ Thống Thú Cưỡi 3D (5 Loài: Ngựa -> Chiến Tượng -> Hỏa Long Kỳ Lân)
+
+enum MountType: String, CaseIterable, Codable {
+    case brownHorse
+    case whiteSteed
+    case redHare
+    case warElephant
+    case fireQilin
+
+    var displayName: String {
+        switch self {
+        case .brownHorse:  return "Ngựa Nâu Bình Định"
+        case .whiteSteed:  return "Bạch Mã Tây Sơn"
+        case .redHare:     return "Xích Thố Hỏa Mã"
+        case .warElephant: return "Chiến Tượng Tây Sơn"
+        case .fireQilin:   return "Hỏa Long Kỳ Lân"
+        }
+    }
+
+    var shortName: String {
+        switch self {
+        case .brownHorse:  return "Ngựa Nâu"
+        case .whiteSteed:  return "Bạch Mã"
+        case .redHare:     return "Xích Thố"
+        case .warElephant: return "Chiến Tượng"
+        case .fireQilin:   return "Kỳ Lân"
+        }
+    }
+
+    var speedMultiplier: Float {
+        switch self {
+        case .brownHorse:  return 1.24
+        case .whiteSteed:  return 1.36
+        case .redHare:     return 1.45
+        case .warElephant: return 1.22
+        case .fireQilin:   return 1.54
+        }
+    }
+
+    var bonusHP: Int {
+        switch self {
+        case .brownHorse:  return 15
+        case .whiteSteed:  return 30
+        case .redHare:     return 50
+        case .warElephant: return 120
+        case .fireQilin:   return 160
+        }
+    }
+
+    var bonusATK: Int {
+        switch self {
+        case .brownHorse:  return 3
+        case .whiteSteed:  return 8
+        case .redHare:     return 16
+        case .warElephant: return 24
+        case .fireQilin:   return 35
+        }
+    }
+
+    var damageReduction: Double {
+        switch self {
+        case .warElephant: return 0.16
+        case .fireQilin:   return 0.14
+        default:           return 0.0
+        }
+    }
+
+    var costSilver: Int {
+        switch self {
+        case .brownHorse:  return 75
+        case .whiteSteed:  return 210
+        case .redHare:     return 420
+        case .warElephant: return 680
+        case .fireQilin:   return 1200
+        }
+    }
+
+    var guildContribCost: Int {
+        switch self {
+        case .fireQilin:   return 240
+        case .warElephant: return 140
+        default:           return 9999
+        }
+    }
+
+    var requiredLevel: Int {
+        switch self {
+        case .brownHorse:  return 1
+        case .whiteSteed:  return 3
+        case .redHare:     return 6
+        case .warElephant: return 9
+        case .fireQilin:   return 12
+        }
+    }
+
+    var summary: String {
+        let spd = Int(round((speedMultiplier - 1.0) * 100))
+        let dr = damageReduction > 0 ? " · -\(Int(damageReduction * 100))% ST" : ""
+        return "+\(spd)% Tốc · +\(bonusHP) HP · +\(bonusATK) Công\(dr)"
+    }
+}
+
+// MARK: - 2. Hệ Thống Đánh Nhau Rơi Đồ & Trang Bị Phẩm Chất (ARPG Loot)
+
+enum LootRarity: Int, CaseIterable, Codable, Comparable {
+    case common = 0      // Trắng / Lục nhạt (Thường)
+    case rare = 1        // Xanh lam (Hiếm)
+    case epic = 2        // Tím (Sử Thi)
+    case legendary = 3   // Vàng Cam (Truyền Thuyết)
+
+    static func < (lhs: LootRarity, rhs: LootRarity) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+
+    var title: String {
+        switch self {
+        case .common:    return "Thường"
+        case .rare:      return "Hiếm"
+        case .epic:      return "Sử Thi"
+        case .legendary: return "Truyền Thuyết"
+        }
+    }
+
+    var color: UIColor {
+        switch self {
+        case .common:    return UIColor(red: 0.72, green: 0.94, blue: 0.68, alpha: 1)
+        case .rare:      return UIColor(red: 0.36, green: 0.78, blue: 1.00, alpha: 1)
+        case .epic:      return UIColor(red: 0.80, green: 0.44, blue: 1.00, alpha: 1)
+        case .legendary: return UIColor(red: 1.00, green: 0.76, blue: 0.16, alpha: 1)
+        }
+    }
+
+    var sellValue: Int {
+        switch self {
+        case .common:    return 25
+        case .rare:      return 55
+        case .epic:      return 120
+        case .legendary: return 260
+        }
+    }
+}
+
+enum GearSlot: String, CaseIterable, Codable {
+    case jadeCharm   // Bảo Ngọc / Bội Ngọc
+    case warRing     // Nhẫn Võ Tướng
+    case battleCloak // Phi Phong / Chiến Bào
+
+    var title: String {
+        switch self {
+        case .jadeCharm:   return "Bảo Ngọc"
+        case .warRing:     return "Nhẫn Tướng"
+        case .battleCloak: return "Phi Phong"
+        }
+    }
+}
+
+struct DroppedGearItem: Codable, Equatable {
+    let id: String
+    let name: String
+    let slot: GearSlot
+    let rarity: LootRarity
+    let bonusATK: Int
+    let bonusHP: Int
+    let critChancePercent: Int
+    let expBonusPercent: Int
+
+    var powerScore: Int {
+        bonusATK * 4 + bonusHP + critChancePercent * 3 + expBonusPercent * 2
+    }
+
+    var statSummary: String {
+        var parts: [String] = []
+        if bonusATK > 0 { parts.append("+\(bonusATK) Công") }
+        if bonusHP > 0 { parts.append("+\(bonusHP) HP") }
+        if critChancePercent > 0 { parts.append("+\(critChancePercent)% Bạo Kích") }
+        if expBonusPercent > 0 { parts.append("+\(expBonusPercent)% EXP") }
+        return parts.joined(separator: " · ")
+    }
+
+    static func generate(tier: Int, forcedMinRarity: LootRarity? = nil, guildLuckBonus: Int = 0) -> DroppedGearItem {
+        let roll = Int.random(in: 0..<100) + min(25, tier * 3 + guildLuckBonus)
+        var rarity: LootRarity
+        if roll >= 102 { rarity = .legendary }
+        else if roll >= 80 { rarity = .epic }
+        else if roll >= 48 { rarity = .rare }
+        else { rarity = .common }
+
+        if let minR = forcedMinRarity, rarity < minR {
+            rarity = minR
+        }
+
+        let slot = GearSlot.allCases.randomElement() ?? .jadeCharm
+        let mult = rarity.rawValue + 1
+        let scale = max(1, tier)
+
+        let atk: Int
+        let hp: Int
+        let crit: Int
+        let expPct: Int
+        let name: String
+
+        switch slot {
+        case .jadeCharm:
+            atk = mult * 4 + scale * 2 + Int.random(in: 0...3)
+            hp = mult * 8 + scale * 3
+            crit = rarity >= .rare ? mult * 3 : 0
+            expPct = rarity >= .epic ? mult * 4 : 0
+            let names = ["Ngọc Bội Tây Sơn", "Bích Ngọc An Khê", "Long Ấn Bảo Ngọc", "Ngọc Tỷ Quang Trung"]
+            name = names[rarity.rawValue]
+        case .warRing:
+            atk = mult * 6 + scale * 2 + Int.random(in: 1...4)
+            hp = mult * 5
+            crit = mult * 4
+            expPct = 0
+            let names = ["Nhẫn Thiết Giáp", "Nhẫn Hổ Phù", "Nhẫn Hỏa Long", "Vương Nhẫn Bắc Bình"]
+            name = names[rarity.rawValue]
+        case .battleCloak:
+            atk = mult * 2 + scale
+            hp = mult * 18 + scale * 5 + Int.random(in: 0...8)
+            crit = 0
+            expPct = mult * 5
+            let names = ["Áo Choàng Nghĩa Quân", "Chiến Bào Cờ Đào", "Phi Phong Phượng Hoàng", "Long Bào Quang Trung"]
+            name = names[rarity.rawValue]
+        }
+
+        return DroppedGearItem(
+            id: UUID().uuidString,
+            name: "\(name) [\(rarity.title)]",
+            slot: slot,
+            rarity: rarity,
+            bonusATK: atk,
+            bonusHP: hp,
+            critChancePercent: crit,
+            expBonusPercent: expPct
+        )
+    }
+}
+
+// MARK: - 3. Hệ Thống Bang Hội (Nghĩa Quân Đường)
+
+enum GuildFaction: String, CaseIterable, Codable {
+    case taySonMinh    // Tây Sơn Minh
+    case coDaoBang     // Cờ Đào Bang
+    case binhDinhQuan  // Bình Định Võ Quán
+
+    var displayName: String {
+        switch self {
+        case .taySonMinh:   return "Tây Sơn Minh"
+        case .coDaoBang:    return "Cờ Đào Bang"
+        case .binhDinhQuan: return "Bình Định Võ Quán"
+        }
+    }
+
+    var motto: String {
+        switch self {
+        case .taySonMinh:   return "Hào khí anh hùng — Tăng Công Kích & Tỷ Lệ Bạo Kích"
+        case .coDaoBang:    return "Cờ đào rợp trời — Tăng Máu Tối Đa & Tỷ Lệ Rơi Đồ"
+        case .binhDinhQuan: return "Võ học tinh thông — Tăng EXP Lên Cấp & Điểm Cống Hiến"
+        }
+    }
+
+    var memberRoster: [String] {
+        switch self {
+        case .taySonMinh:   return ["Nguyễn Huệ (Bang Chủ)", "Bùi Thị Xuân (Phó Bang)", "Trần Quang Diệu (Hộ Pháp)", "Võ Văn Dũng (Đường Chủ)", "Nguyễn Lữ (Quân Sư)"]
+        case .coDaoBang:    return ["Nguyễn Huệ (Bang Chủ)", "Nguyễn Nhạc (Trưởng Lão)", "Ngô Văn Sở (Hộ Pháp)", "Đinh Văn Sắt (Rèn Khí)", "Lý Phúc (Chưởng Quỹ)"]
+        case .binhDinhQuan: return ["Nguyễn Huệ (Bang Chủ)", "Bùi Thị Xuân (Chưởng Môn)", "Cụ Đồ Nghĩa (Giáo Đầu)", "Ông Tư Điền (Lương Thảo)", "Ba Mộc (Kiến Trúc)"]
+        }
+    }
+}
+
+// MARK: - 4. Mở Rộng GameProgress Cho Lên Cấp, Thú Cưỡi, Rơi Đồ, Cày Ải & Bang Hội
+
+extension GameProgress {
+
+    private static let kV3Init          = "tspv3d_v3_init"
+    private static let kHeroLevel       = "tspv3d_v3_level"
+    private static let kHeroEXP         = "tspv3d_v3_exp"
+    private static let kUnlockedMounts  = "tspv3d_v3_mounts"
+    private static let kEquippedMount   = "tspv3d_v3_eq_mount"
+    private static let kIsMounted       = "tspv3d_v3_mounted"
+    private static let kEquippedGear    = "tspv3d_v3_eq_gear"
+    private static let kBagGear         = "tspv3d_v3_bag_gear"
+    private static let kEssenceCount    = "tspv3d_v3_essence"
+    private static let kGuildTokens     = "tspv3d_v3_guild_tokens"
+    private static let kExpElixirs      = "tspv3d_v3_exp_elixirs"
+    private static let kHighestGrind    = "tspv3d_v3_grind_tier"
+    private static let kTotalGrindClear = "tspv3d_v3_grind_clears"
+    private static let kGuildFaction    = "tspv3d_v3_guild_faction"
+    private static let kGuildLevel      = "tspv3d_v3_guild_level"
+    private static let kGuildEXP        = "tspv3d_v3_guild_exp"
+    private static let kGuildContrib    = "tspv3d_v3_guild_contrib"
+    private static let kGuildBossDay    = "tspv3d_v3_guild_boss_day"
+
+    func ensureV3Initialized() {
+        let d = UserDefaults.standard
+        guard !d.bool(forKey: Self.kV3Init) else { return }
+        d.set(true, forKey: Self.kV3Init)
+        d.set(1, forKey: Self.kHeroLevel)
+        d.set(0, forKey: Self.kHeroEXP)
+        d.set([MountType.brownHorse.rawValue], forKey: Self.kUnlockedMounts)
+        d.set(MountType.brownHorse.rawValue, forKey: Self.kEquippedMount)
+        d.set(false, forKey: Self.kIsMounted)
+        d.set(1, forKey: Self.kHighestGrind)
+        d.set(0, forKey: Self.kTotalGrindClear)
+        d.set(GuildFaction.taySonMinh.rawValue, forKey: Self.kGuildFaction)
+        d.set(1, forKey: Self.kGuildLevel)
+        d.set(0, forKey: Self.kGuildEXP)
+        d.set(30, forKey: Self.kGuildContrib)
+        d.set(2, forKey: Self.kGuildTokens)
+        d.set(1, forKey: Self.kExpElixirs)
+    }
+
+    // MARK: Lên Cấp (Level & EXP)
+
+    var heroLevel: Int {
+        get {
+            ensureV3Initialized()
+            return max(1, min(99, UserDefaults.standard.integer(forKey: Self.kHeroLevel)))
+        }
+        set {
+            ensureV3Initialized()
+            UserDefaults.standard.set(max(1, min(99, newValue)), forKey: Self.kHeroLevel)
+        }
+    }
+
+    var heroEXP: Int {
+        get {
+            ensureV3Initialized()
+            return max(0, UserDefaults.standard.integer(forKey: Self.kHeroEXP))
+        }
+        set {
+            ensureV3Initialized()
+            UserDefaults.standard.set(max(0, newValue), forKey: Self.kHeroEXP)
+        }
+    }
+
+    var expToNextLevel: Int {
+        100 + (heroLevel - 1) * 65
+    }
+
+    var totalExpBonusPercent: Int {
+        let gearPct = equippedGearMap.values.reduce(0) { $0 + $1.expBonusPercent }
+        let guildPct = guildLevel * 10 + (guildFaction == .binhDinhQuan ? 15 : 0)
+        return gearPct + guildPct
+    }
+
+    /// Cộng EXP và trả về số cấp vừa tăng (0 nếu chưa lên cấp).
+    @discardableResult
+    func addHeroEXP(_ rawAmount: Int) -> Int {
+        ensureV3Initialized()
+        let scaled = max(1, Int(round(Double(rawAmount) * (1.0 + Double(totalExpBonusPercent) / 100.0))))
+        var exp = heroEXP + scaled
+        var lvl = heroLevel
+        var levelsGained = 0
+        while lvl < 99 {
+            let need = 100 + (lvl - 1) * 65
+            if exp >= need {
+                exp -= need
+                lvl += 1
+                levelsGained += 1
+                skillPoints += 1
+            } else {
+                break
+            }
+        }
+        heroLevel = lvl
+        heroEXP = exp
+        return levelsGained
+    }
+
+    var levelBonusHP: Int { (heroLevel - 1) * 12 }
+    var levelBonusATK: Int { (heroLevel - 1) * 3 }
+
+    // MARK: Thú Cưỡi 3D
+
+    var unlockedMounts: Set<MountType> {
+        ensureV3Initialized()
+        let arr = UserDefaults.standard.stringArray(forKey: Self.kUnlockedMounts) ?? [MountType.brownHorse.rawValue]
+        return Set(arr.compactMap { MountType(rawValue: $0) })
+    }
+
+    func isMountUnlocked(_ mount: MountType) -> Bool {
+        unlockedMounts.contains(mount)
+    }
+
+    func unlockMount(_ mount: MountType) {
+        ensureV3Initialized()
+        var set = unlockedMounts
+        set.insert(mount)
+        UserDefaults.standard.set(set.map { $0.rawValue }, forKey: Self.kUnlockedMounts)
+    }
+
+    var equippedMount: MountType {
+        get {
+            ensureV3Initialized()
+            return MountType(rawValue: UserDefaults.standard.string(forKey: Self.kEquippedMount) ?? "") ?? .brownHorse
+        }
+        set {
+            ensureV3Initialized()
+            UserDefaults.standard.set(newValue.rawValue, forKey: Self.kEquippedMount)
+        }
+    }
+
+    var isMounted: Bool {
+        get {
+            ensureV3Initialized()
+            return UserDefaults.standard.bool(forKey: Self.kIsMounted)
+        }
+        set {
+            ensureV3Initialized()
+            UserDefaults.standard.set(newValue, forKey: Self.kIsMounted)
+        }
+    }
+
+    var activeMount: MountType? {
+        isMounted && isMountUnlocked(equippedMount) ? equippedMount : nil
+    }
+
+    // MARK: Trang Bị Rơi & Túi Đồ (Inventory)
+
+    var equippedGearMap: [GearSlot: DroppedGearItem] {
+        get {
+            ensureV3Initialized()
+            guard let data = UserDefaults.standard.data(forKey: Self.kEquippedGear),
+                  let decoded = try? JSONDecoder().decode([String: DroppedGearItem].self, from: data) else {
+                return [:]
+            }
+            var map: [GearSlot: DroppedGearItem] = [:]
+            for (k, v) in decoded {
+                if let slot = GearSlot(rawValue: k) { map[slot] = v }
+            }
+            return map
+        }
+        set {
+            var raw: [String: DroppedGearItem] = [:]
+            for (k, v) in newValue { raw[k.rawValue] = v }
+            if let data = try? JSONEncoder().encode(raw) {
+                UserDefaults.standard.set(data, forKey: Self.kEquippedGear)
+            }
+        }
+    }
+
+    var bagGearItems: [DroppedGearItem] {
+        get {
+            ensureV3Initialized()
+            guard let data = UserDefaults.standard.data(forKey: Self.kBagGear),
+                  let decoded = try? JSONDecoder().decode([DroppedGearItem].self, from: data) else {
+                return []
+            }
+            return decoded
+        }
+        set {
+            let trimmed = Array(newValue.suffix(18))
+            if let data = try? JSONEncoder().encode(trimmed) {
+                UserDefaults.standard.set(data, forKey: Self.kBagGear)
+            }
+        }
+    }
+
+    /// Thêm đồ rơi vào túi; nếu mạnh hơn đồ đang mặc ở cùng ô thì tự động mặc luôn và cất món cũ vào túi!
+    @discardableResult
+    func collectDroppedGear(_ item: DroppedGearItem) -> Bool {
+        var eq = equippedGearMap
+        if let cur = eq[item.slot] {
+            if item.powerScore > cur.powerScore {
+                eq[item.slot] = item
+                equippedGearMap = eq
+                var bag = bagGearItems
+                bag.append(cur)
+                bagGearItems = bag
+                return true // Đã tự trang bị món mạnh hơn!
+            } else {
+                var bag = bagGearItems
+                bag.append(item)
+                bagGearItems = bag
+                return false
+            }
+        } else {
+            eq[item.slot] = item
+            equippedGearMap = eq
+            return true
+        }
+    }
+
+    func equipGearFromBag(at index: Int) -> DroppedGearItem? {
+        var bag = bagGearItems
+        guard bag.indices.contains(index) else { return nil }
+        let chosen = bag.remove(at: index)
+        var eq = equippedGearMap
+        if let prev = eq[chosen.slot] {
+            bag.append(prev)
+        }
+        eq[chosen.slot] = chosen
+        equippedGearMap = eq
+        bagGearItems = bag
+        return chosen
+    }
+
+    func salvageAllBagGear() -> (count: Int, silver: Int, essence: Int) {
+        let bag = bagGearItems
+        guard !bag.isEmpty else { return (0, 0, 0) }
+        var totalSilver = 0
+        var totalEss = 0
+        for item in bag {
+            totalSilver += item.rarity.sellValue
+            totalEss += item.rarity.rawValue + 1
+        }
+        bagGearItems = []
+        silver += totalSilver
+        essenceCount += totalEss
+        return (bag.count, totalSilver, totalEss)
+    }
+
+    var essenceCount: Int {
+        get { ensureV3Initialized(); return max(0, UserDefaults.standard.integer(forKey: Self.kEssenceCount)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kEssenceCount) }
+    }
+
+    var guildTokens: Int {
+        get { ensureV3Initialized(); return max(0, UserDefaults.standard.integer(forKey: Self.kGuildTokens)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kGuildTokens) }
+    }
+
+    var expElixirs: Int {
+        get { ensureV3Initialized(); return max(0, UserDefaults.standard.integer(forKey: Self.kExpElixirs)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kExpElixirs) }
+    }
+
+    var gearBonusHP: Int { equippedGearMap.values.reduce(0) { $0 + $1.bonusHP } }
+    var gearBonusATK: Int { equippedGearMap.values.reduce(0) { $0 + $1.bonusATK } }
+    var totalCritChancePercent: Int {
+        let base = 8 + (guildFaction == .taySonMinh ? 6 : 0)
+        return min(65, base + equippedGearMap.values.reduce(0) { $0 + $1.critChancePercent })
+    }
+
+    // MARK: Cày Ải Vô Tận (Grind Tiers)
+
+    var highestGrindTier: Int {
+        get { ensureV3Initialized(); return max(1, UserDefaults.standard.integer(forKey: Self.kHighestGrind)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(1, newValue), forKey: Self.kHighestGrind) }
+    }
+
+    var totalGrindClears: Int {
+        get { ensureV3Initialized(); return max(0, UserDefaults.standard.integer(forKey: Self.kTotalGrindClear)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kTotalGrindClear) }
+    }
+
+    // MARK: Bang Hội (Guild)
+
+    var guildFaction: GuildFaction {
+        get {
+            ensureV3Initialized()
+            return GuildFaction(rawValue: UserDefaults.standard.string(forKey: Self.kGuildFaction) ?? "") ?? .taySonMinh
+        }
+        set {
+            ensureV3Initialized()
+            UserDefaults.standard.set(newValue.rawValue, forKey: Self.kGuildFaction)
+        }
+    }
+
+    var guildLevel: Int {
+        get { ensureV3Initialized(); return max(1, min(10, UserDefaults.standard.integer(forKey: Self.kGuildLevel))) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(1, min(10, newValue)), forKey: Self.kGuildLevel) }
+    }
+
+    var guildEXP: Int {
+        get { ensureV3Initialized(); return max(0, UserDefaults.standard.integer(forKey: Self.kGuildEXP)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kGuildEXP) }
+    }
+
+    var guildEXPToNext: Int {
+        120 + (guildLevel - 1) * 90
+    }
+
+    var guildContribution: Int {
+        get { ensureV3Initialized(); return max(0, UserDefaults.standard.integer(forKey: Self.kGuildContrib)) }
+        set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kGuildContrib) }
+    }
+
+    var hasClearedGuildBossToday: Bool {
+        get { ensureV3Initialized(); return UserDefaults.standard.integer(forKey: Self.kGuildBossDay) == day }
+        set { ensureV3Initialized(); UserDefaults.standard.set(newValue ? day : 0, forKey: Self.kGuildBossDay) }
+    }
+
+    /// Đóng góp vào Bang Hội -> Tăng EXP Bang + Điểm Cống Hiến + kiểm tra lên Cấp Bang!
+    @discardableResult
+    func addGuildProgress(exp: Int, contribution: Int) -> Bool {
+        ensureV3Initialized()
+        let bonusContrib = (guildFaction == .binhDinhQuan) ? Int(round(Double(contribution) * 1.20)) : contribution
+        guildContribution += bonusContrib
+        var gExp = guildEXP + exp
+        var gLvl = guildLevel
+        var leveledUp = false
+        while gLvl < 10 {
+            let need = 120 + (gLvl - 1) * 90
+            if gExp >= need {
+                gExp -= need
+                gLvl += 1
+                leveledUp = true
+            } else {
+                break
+            }
+        }
+        guildLevel = gLvl
+        guildEXP = gExp
+        return leveledUp
+    }
+
+    var guildBonusHP: Int {
+        guildLevel * 15 + (guildFaction == .coDaoBang ? 25 : 0)
+    }
+
+    var guildBonusATK: Int {
+        guildLevel * 3 + (guildFaction == .taySonMinh ? 5 : 0)
+    }
+
+    var guildLuckBonus: Int {
+        guildLevel * 3 + (guildFaction == .coDaoBang ? 10 : 0)
+    }
+
+    // MARK: Tổng hợp chỉ số RPG v3 cộng vào Nguyễn Huệ
+
+    var totalRPGBonusHP: Int {
+        levelBonusHP + gearBonusHP + guildBonusHP + (activeMount?.bonusHP ?? 0)
+    }
+
+    var totalRPGBonusATK: Int {
+        levelBonusATK + gearBonusATK + guildBonusATK + (activeMount?.bonusATK ?? 0)
+    }
+}

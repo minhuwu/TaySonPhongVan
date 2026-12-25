@@ -287,8 +287,272 @@ extension World3DController {
             battleMenuPage = min(3, prog.currentChapterIndex / 2)
             openBattleSelectionDialogue()
 
+        case "horse_stable":
+            mountMenuPage = 0
+            openMountShopDialogue()
+
+        case "guild_hall":
+            openGuildHubDialogue()
+
+        case "grind_gate":
+            openGrindMenuDialogue()
+
         default:
             isDialogueBlocking = false
+        }
+    }
+
+    // MARK: - Trung Tâm RPG Nhanh (Túi Đồ Rơi · Thú Cưỡi · Cày Ải · Bang Hội)
+
+    func openRPGHubDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let mName = prog.activeMount?.shortName ?? "Chưa cưỡi"
+        let text = "Nguyễn Huệ • Cấp \(prog.heroLevel) (\(prog.heroEXP)/\(prog.expToNextLevel) EXP) • Bạo kích: \(prog.totalCritChancePercent)%.\nThú cưỡi: \(mName) • Đồ trong túi: \(prog.bagGearItems.count) • Bang: \(prog.guildFaction.displayName) C\(prog.guildLevel) (CH: \(prog.guildContribution))."
+        hud?.showDialogue(DialoguePayload(
+            speaker: "Trung Tâm Chiến Lực (Lv.\(prog.heroLevel))",
+            portrait: .hero,
+            text: text,
+            choices: [
+                DialogueChoice(id: "open_bag", title: "🎒 Túi Đồ (\(prog.bagGearItems.count))", isPrimary: true),
+                DialogueChoice(id: "open_mounts", title: "🐴 Thú Cưỡi", isPrimary: true),
+                DialogueChoice(id: "open_grind", title: "🔥 Cày Ải (T\(prog.highestGrindTier))", isPrimary: true),
+                DialogueChoice(id: "open_guild", title: "🏯 Bang Hội", isPrimary: false)
+            ]
+        ))
+    }
+
+    // MARK: - Cửa Hàng & Chuồng 5 Thú Cưỡi 3D
+
+    func openMountShopDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let all = MountType.allCases
+        let perPage = 3
+        let totalPages = (all.count + perPage - 1) / perPage
+        let page = ((mountMenuPage % totalPages) + totalPages) % totalPages
+        mountMenuPage = page
+
+        let slice = Array(all.dropFirst(page * perPage).prefix(perPage))
+        var lines = ["Thú cưỡi đang chọn: \(prog.equippedMount.displayName) (\(prog.isMounted ? "Đang cưỡi" : "Đang xuống")) • Bạc: \(prog.silver) • Lv.\(prog.heroLevel)."]
+        var choices: [DialogueChoice] = []
+        for m in slice {
+            let unlocked = prog.isMountUnlocked(m)
+            let isEq = (prog.equippedMount == m && prog.isMounted)
+            lines.append("• \(m.displayName) (Lv.\(m.requiredLevel)+): \(m.summary)")
+            let title: String
+            if isEq { title = "✔ \(m.shortName)" }
+            else if unlocked { title = "Cưỡi \(m.shortName)" }
+            else { title = "Mua \(m.shortName) (\(m.costSilver)B)" }
+            choices.append(DialogueChoice(id: "mount_\(m.rawValue)", title: title, isPrimary: isEq || !unlocked))
+        }
+        choices.append(DialogueChoice(id: "mount_next_page", title: "Trang \(page+1)/\(totalPages) ▶", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "Tàu Ngựa & Thú Cưỡi 3D", portrait: .voVanDung, text: lines.joined(separator: "\n"), choices: choices))
+    }
+
+    // MARK: - Túi Đồ Rơi, Trang Bị 3 Ô & Đan Dược EXP
+
+    func openLootBagDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let eq = prog.equippedGearMap
+        let charmStr = eq[.jadeCharm]?.name ?? "Trống"
+        let ringStr  = eq[.warRing]?.name ?? "Trống"
+        let cloakStr = eq[.battleCloak]?.name ?? "Trống"
+
+        var text = "Đang mặc: [Ngọc] \(charmStr) | [Nhẫn] \(ringStr) | [Áo] \(cloakStr).\nTinh Thiết: \(prog.essenceCount) • Lệnh Bài Bang: \(prog.guildTokens) • Đan EXP: \(prog.expElixirs) • Túi: \(prog.bagGearItems.count) món."
+        var choices: [DialogueChoice] = []
+
+        let bag = prog.bagGearItems
+        if !bag.isEmpty {
+            let idx = ((bagMenuPage % bag.count) + bag.count) % bag.count
+            bagMenuPage = idx
+            let item = bag[idx]
+            text += "\nMón trong túi (\(idx+1)/\(bag.count)): \(item.name) (\(item.statSummary))"
+            choices.append(DialogueChoice(id: "equip_bag_\(idx)", title: "⚔ Mặc Món Này", isPrimary: true))
+            choices.append(DialogueChoice(id: "salvage_bag", title: "♻ Bán Hết Túi (\(bag.count))", isPrimary: false))
+            if bag.count > 1 {
+                choices.append(DialogueChoice(id: "bag_next_page", title: "Món Kế ▶", isPrimary: false))
+            }
+        }
+        if prog.expElixirs > 0 {
+            choices.append(DialogueChoice(id: "drink_exp_elixir", title: "✨ Đan EXP (+250)", isPrimary: true))
+        }
+        if choices.count < 4 {
+            choices.append(DialogueChoice(id: "close", title: "Đóng", isPrimary: false))
+        }
+        hud?.showDialogue(DialoguePayload(speaker: "Túi Đồ & Trang Bị Rơi", portrait: .hero, text: text, choices: choices))
+    }
+
+    // MARK: - Cày Ải Vô Tận (Bia Đá Cày Ải)
+
+    func openGrindMenuDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let top = prog.highestGrindTier
+        let farmTier = max(1, top - 1)
+        let text = "Bia Đá Cày Ải Vô Tận! Tầng cao nhất đã mở: Tầng \(top) • Tổng lượt vượt ải: \(prog.totalGrindClears).\nMỗi tầng gồm 3 Đợt Quái + Boss Ải (rơi gấp đôi trang bị Hiếm → Truyền Thuyết, Lệnh Bài Bang & EXP khủng!)."
+        var choices: [DialogueChoice] = [
+            DialogueChoice(id: "start_grind_\(top)", title: "🔥 Cày Tầng \(top) (Cao Nhất)", isPrimary: true)
+        ]
+        if farmTier < top {
+            choices.append(DialogueChoice(id: "start_grind_\(farmTier)", title: "⚔ Cày Nhanh Tầng \(farmTier)", isPrimary: true))
+        }
+        if top > 2 {
+            choices.append(DialogueChoice(id: "start_grind_1", title: "🌱 Tầng 1", isPrimary: false))
+        }
+        choices.append(DialogueChoice(id: "close", title: "Để sau", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "Cày Ải Vô Tận (3 Đợt/Tầng)", portrait: .tranQuangDieu, text: text, choices: choices))
+    }
+
+    // MARK: - Hệ Thống Bang Hội (Tụ Nghĩa Đường + Cửa Hàng Bang + Đổi Phái)
+
+    func openGuildHubDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let f = prog.guildFaction
+        let roster = f.memberRoster.prefix(3).joined(separator: ", ")
+        let bossState = prog.hasClearedGuildBossToday ? "✔ Đã diệt hôm nay" : "Sẵn sàng!"
+        let text = "[\(f.displayName) • Cấp \(prog.guildLevel)/10 (\(prog.guildEXP)/\(prog.guildEXPToNext) EXP)] — Thành viên: \(roster)...\nBuff Bang: +\(prog.guildBonusHP) HP · +\(prog.guildBonusATK) Công · +\(prog.guildLevel * 10)% EXP · +\(prog.guildLuckBonus)% Rơi Đồ.\nCống Hiến: \(prog.guildContribution) • Lệnh Bài: \(prog.guildTokens) • Boss Bang: \(bossState)."
+        var choices: [DialogueChoice] = []
+        if prog.guildTokens > 0 {
+            choices.append(DialogueChoice(id: "guild_donate_token", title: "🚩 Nộp 1 Lệnh Bài (+35CH)", isPrimary: true))
+        } else {
+            choices.append(DialogueChoice(id: "guild_donate_silver", title: "💰 Góp 50 Bạc (+20CH)", isPrimary: true))
+        }
+        choices.append(DialogueChoice(id: "start_guild_boss", title: "🐉 Boss Bang", isPrimary: true))
+        choices.append(DialogueChoice(id: "open_guild_shop", title: "🏪 Shop Bang", isPrimary: false))
+        choices.append(DialogueChoice(id: "open_guild_faction", title: "⚑ Đổi Bang", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "Tụ Nghĩa Đường – \(f.displayName)", portrait: .nguyenNhac, text: text, choices: choices))
+    }
+
+    func openGuildShopDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let hasQilin = prog.isMountUnlocked(.fireQilin)
+        let text = "Cửa Hàng Bang Hội (\(prog.guildFaction.displayName)) — Điểm Cống Hiến hiện có: \(prog.guildContribution) CH.\nĐổi Cống Hiến lấy Đan EXP lên cấp nhanh, Rương Đồ Sử Thi/Truyền Thuyết, ★SP hoặc Thần Thú Hỏa Long Kỳ Lân!"
+        var choices: [DialogueChoice] = [
+            DialogueChoice(id: "gshop_elixir", title: "✨ Đan EXP (40CH)", isPrimary: true),
+            DialogueChoice(id: "gshop_chest", title: "🎁 Rương Sử Thi (80CH)", isPrimary: true),
+            DialogueChoice(id: "gshop_sp", title: "★ +1 SP (60CH)", isPrimary: false)
+        ]
+        if !hasQilin {
+            choices.append(DialogueChoice(id: "gshop_qilin", title: "🐉 Kỳ Lân (240CH)", isPrimary: true))
+        } else {
+            choices.append(DialogueChoice(id: "open_guild", title: "◀ Quay Lại", isPrimary: false))
+        }
+        hud?.showDialogue(DialoguePayload(speaker: "Cửa Hàng Bang Hội (\(prog.guildContribution) CH)", portrait: .lyPhuc, text: text, choices: choices))
+    }
+
+    func openGuildFactionDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let lines = GuildFaction.allCases.map { "• \($0.displayName): \($0.motto)" }.joined(separator: "\n")
+        var choices: [DialogueChoice] = GuildFaction.allCases.map { f in
+            DialogueChoice(id: "set_faction_\(f.rawValue)",
+                           title: (prog.guildFaction == f ? "✔ " : "") + f.displayName,
+                           isPrimary: prog.guildFaction == f)
+        }
+        choices.append(DialogueChoice(id: "open_guild", title: "◀ Quay Lại", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "Chọn Bang Hội Gia Nhập", portrait: .nguyenNhac, text: lines, choices: choices))
+    }
+
+    // MARK: - Kết Thúc Cày Ải & Boss Bang Hội
+
+    func finishGrindTier(tier: Int, won: Bool) {
+        guard !battleFinished else { return }
+        battleFinished = true
+        isDialogueBlocking = true
+        AudioManager.shared.stopBGM()
+        AudioManager.shared.play(won ? .victory : .defeat, volume: 0.92)
+
+        let prog = GameProgress.shared
+        if won {
+            collectAllRemainingLootDrops()
+            prog.totalGrindClears += 1
+            if tier >= prog.highestGrindTier {
+                prog.highestGrindTier = tier + 1
+            }
+            let rewardSilver = 70 + tier * 35
+            let rewardEXP = 95 + tier * 40
+            let rewardTokens = 1 + (tier / 3)
+            prog.silver += rewardSilver
+            prog.guildTokens += rewardTokens
+            let lvls = prog.addHeroEXP(rewardEXP)
+            let drop = DroppedGearItem.generate(tier: tier + 1, forcedMinRarity: tier >= 3 ? .epic : .rare, guildLuckBonus: prog.guildLuckBonus + 10)
+            let equippedNow = prog.collectDroppedGear(drop)
+            syncHUDImmediately()
+
+            let lvlMsg = lvls > 0 ? " • ⬆ LÊN CẤP \(prog.heroLevel)!" : ""
+            let gearMsg = equippedNow ? "Đã tự mặc: \(drop.name)!" : "Nhặt vào túi: \(drop.name)!"
+            hud?.showDialogue(DialoguePayload(
+                speaker: "🔥 VƯỢT ẢI TẦNG \(tier) THÀNH CÔNG!",
+                portrait: .hero,
+                text: "Thưởng: +\(rewardSilver) Bạc · +\(rewardEXP) EXP\(lvlMsg) · +\(rewardTokens) Lệnh Bài Bang!\nRương Ải: \(gearMsg) (\(drop.statSummary))",
+                choices: [
+                    DialogueChoice(id: "start_grind_\(tier + 1)", title: "🔥 Cày Tiếp Tầng \(tier + 1)!", isPrimary: true),
+                    DialogueChoice(id: "start_grind_\(tier)", title: "⚔ Cày Lại Tầng \(tier)", isPrimary: false),
+                    DialogueChoice(id: "to_village", title: "🏡 Về Làng", isPrimary: false)
+                ]
+            ))
+        } else {
+            hud?.showDialogue(DialoguePayload(
+                speaker: "Thất Thủ Tại Tầng \(tier)",
+                portrait: .buiThiXuan,
+                text: "Quái Tầng \(tier) quá mạnh! Hãy trang bị thêm đồ rơi trong Túi 🎒, cưỡi Thú Cưỡi 🐴 hoặc cày lại tầng thấp hơn để lên cấp!",
+                choices: [
+                    DialogueChoice(id: "start_grind_\(max(1, tier - 1))", title: "⚔ Cày Tầng \(max(1, tier - 1))", isPrimary: true),
+                    DialogueChoice(id: "to_village", title: "🏡 Về Làng", isPrimary: false)
+                ]
+            ))
+        }
+    }
+
+    func finishGuildBoss(won: Bool) {
+        guard !battleFinished else { return }
+        battleFinished = true
+        isDialogueBlocking = true
+        AudioManager.shared.stopBGM()
+        AudioManager.shared.play(won ? .victory : .defeat, volume: 0.92)
+
+        let prog = GameProgress.shared
+        if won {
+            collectAllRemainingLootDrops()
+            let firstToday = !prog.hasClearedGuildBossToday
+            prog.hasClearedGuildBossToday = true
+            let contrib = firstToday ? (110 + prog.guildLevel * 20) : 35
+            let gExp = firstToday ? 95 : 25
+            let silverGain = firstToday ? (140 + prog.guildLevel * 30) : 50
+            let heroExpGain = firstToday ? (160 + prog.guildLevel * 35) : 60
+            prog.silver += silverGain
+            _ = prog.addHeroEXP(heroExpGain)
+            let gUp = prog.addGuildProgress(exp: gExp, contribution: contrib)
+            let rewardGear = DroppedGearItem.generate(tier: max(3, prog.guildLevel + 2),
+                                                      forcedMinRarity: firstToday ? .epic : .rare,
+                                                      guildLuckBonus: prog.guildLuckBonus + 18)
+            _ = prog.collectDroppedGear(rewardGear)
+            syncHUDImmediately()
+
+            let gNote = gUp ? " 🎉 BANG LÊN CẤP \(prog.guildLevel)!" : ""
+            hud?.showDialogue(DialoguePayload(
+                speaker: "🏯 DIỆT BOSS BANG HỘI!\(gNote)",
+                portrait: .nguyenNhac,
+                text: "Thưởng Bang: +\(contrib) Cống Hiến · +\(gExp) EXP Bang · +\(silverGain) Bạc · +\(heroExpGain) EXP!\nRương Boss Bang: \(rewardGear.name) (\(rewardGear.statSummary))",
+                choices: [
+                    DialogueChoice(id: "open_guild_shop", title: "🏪 Vào Shop Bang", isPrimary: true),
+                    DialogueChoice(id: "to_village", title: "🏡 Về Làng", isPrimary: false)
+                ]
+            ))
+        } else {
+            hud?.showDialogue(DialoguePayload(
+                speaker: "Boss Bang Hội Quá Mạnh",
+                portrait: .buiThiXuan,
+                text: "Hãy cày ải lên cấp, nâng trang bị và rủ đủ Tướng Đồng Hành rồi quay lại hạ Boss Bang Hội!",
+                choices: [
+                    DialogueChoice(id: "start_guild_boss", title: "⚔ Thử Lại Ngay", isPrimary: true),
+                    DialogueChoice(id: "to_village", title: "🏡 Về Làng", isPrimary: false)
+                ]
+            ))
         }
     }
 
@@ -609,6 +873,7 @@ extension World3DController {
         let st = BattleStage3D.stage(at: currentStageIndex)
 
         if won {
+            collectAllRemainingLootDrops()
             let firstClear = prog.stars(for: currentStageIndex) == 0
             let hpRatio = Double(heroHP) / Double(max(1, prog.maxPlayerHealth))
             let stars = (hpRatio >= 0.65 && battleMaxCombo >= 4) ? 3 : ((hpRatio >= 0.35 || battleMaxCombo >= 4) ? 2 : 1)
@@ -664,6 +929,65 @@ extension World3DController {
 
         if id.hasPrefix("battle_"), let idx = Int(id.replacingOccurrences(of: "battle_", with: "")) {
             enterMode(.battle(levelIndex: idx))
+            return
+        }
+
+        if id.hasPrefix("start_grind_"), let tier = Int(id.replacingOccurrences(of: "start_grind_", with: "")) {
+            enterMode(.grind(tier: tier))
+            return
+        }
+
+        if id.hasPrefix("mount_") && id != "mount_next_page" {
+            let raw = id.replacingOccurrences(of: "mount_", with: "")
+            if let mount = MountType(rawValue: raw) {
+                if prog.isMountUnlocked(mount) {
+                    prog.equippedMount = mount
+                    prog.isMounted = true
+                    heroRig?.applyMount(mount)
+                    heroHP = min(prog.maxPlayerHealth, heroHP + 25)
+                    AudioManager.shared.play(.dash, volume: 0.85)
+                    showFloating3D("🐎 Cưỡi \(mount.displayName)!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                } else if prog.heroLevel < mount.requiredLevel {
+                    showFloating3D("Cần Cấp \(mount.requiredLevel)!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+                } else if prog.silver >= mount.costSilver {
+                    prog.silver -= mount.costSilver
+                    prog.unlockMount(mount)
+                    prog.equippedMount = mount
+                    prog.isMounted = true
+                    heroRig?.applyMount(mount)
+                    heroHP = prog.maxPlayerHealth
+                    AudioManager.shared.play(.victory, volume: 0.88)
+                    spawn3DSparks(at: SCNVector3(heroX, 1.2, heroZ), color: StardewHUDScene.goldAccent, count: 14)
+                    showFloating3D("🎉 Thu Phục \(mount.displayName)!", at: SCNVector3(heroX, 2.3, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                } else {
+                    showFloating3D("Cần \(mount.costSilver) Bạc!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+                }
+                syncHUDImmediately()
+            }
+            openMountShopDialogue()
+            return
+        }
+
+        if id.hasPrefix("equip_bag_"), let idx = Int(id.replacingOccurrences(of: "equip_bag_", with: "")) {
+            if let eqItem = prog.equipGearFromBag(at: idx) {
+                heroHP = min(prog.maxPlayerHealth, heroHP + eqItem.bonusHP)
+                AudioManager.shared.play(.pickupGold, volume: 0.85)
+                showFloating3D("⚔ Mặc: \(eqItem.name)!", at: SCNVector3(heroX, 2.1, heroZ), color: eqItem.rarity.color, big: true)
+                syncHUDImmediately()
+            }
+            openLootBagDialogue()
+            return
+        }
+
+        if id.hasPrefix("set_faction_") {
+            let raw = id.replacingOccurrences(of: "set_faction_", with: "")
+            if let f = GuildFaction(rawValue: raw) {
+                prog.guildFaction = f
+                AudioManager.shared.play(.morningChime, volume: 0.85)
+                showFloating3D("⚑ Gia nhập \(f.displayName)!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            }
+            openGuildHubDialogue()
             return
         }
 
@@ -868,8 +1192,115 @@ extension World3DController {
             armorMenuPage += 1; openArmorMenuDialogue()
         case "bldg_next_page":
             buildingMenuPage += 1; openBuildingUpgradeDialogue()
+        case "open_rpg_hub":
+            openRPGHubDialogue()
+        case "open_mounts":
+            mountMenuPage = 0; openMountShopDialogue()
+        case "mount_next_page":
+            mountMenuPage += 1; openMountShopDialogue()
+        case "open_bag":
+            bagMenuPage = 0; openLootBagDialogue()
+        case "bag_next_page":
+            bagMenuPage += 1; openLootBagDialogue()
+        case "salvage_bag":
+            let res = prog.salvageAllBagGear()
+            if res.count > 0 {
+                AudioManager.shared.play(.pickupGold, volume: 0.90)
+                showFloating3D("♻ Bán \(res.count) món: +\(res.silver)B +\(res.essence) Tinh Thiết!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            }
+            syncHUDImmediately(); openLootBagDialogue()
+        case "drink_exp_elixir":
+            if prog.expElixirs > 0 {
+                prog.expElixirs -= 1
+                awardHeroEXP(250, at: SCNVector3(heroX, 2.1, heroZ))
+            }
+            openLootBagDialogue()
+        case "open_grind":
+            openGrindMenuDialogue()
+        case "open_guild":
+            openGuildHubDialogue()
+        case "open_guild_shop":
+            openGuildShopDialogue()
+        case "open_guild_faction":
+            openGuildFactionDialogue()
+        case "start_guild_boss":
+            enterMode(.guildBoss)
+        case "guild_donate_token":
+            if prog.guildTokens > 0 {
+                prog.guildTokens -= 1
+                let up = prog.addGuildProgress(exp: 45, contribution: 35)
+                AudioManager.shared.play(up ? .victory : .pickupGold, volume: 0.88)
+                showFloating3D(up ? "🎉 BANG LÊN CẤP \(prog.guildLevel)!" : "+35 Cống Hiến Bang!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            }
+            openGuildHubDialogue()
+        case "guild_donate_silver":
+            if prog.silver >= 50 {
+                prog.silver -= 50
+                let up = prog.addGuildProgress(exp: 28, contribution: 22)
+                AudioManager.shared.play(up ? .victory : .pickupGold, volume: 0.85)
+                showFloating3D(up ? "🎉 BANG LÊN CẤP \(prog.guildLevel)!" : "+22 Cống Hiến Bang!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            } else {
+                showFloating3D("Cần 50 Bạc!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
+            }
+            openGuildHubDialogue()
+        case "gshop_elixir":
+            if prog.guildContribution >= 40 {
+                prog.guildContribution -= 40
+                prog.expElixirs += 1
+                AudioManager.shared.play(.pickupGold, volume: 0.85)
+                showFloating3D("+1 Đan EXP (+250 EXP)!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            } else {
+                showFloating3D("Cần 40 Cống Hiến!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
+            }
+            openGuildShopDialogue()
+        case "gshop_chest":
+            if prog.guildContribution >= 80 {
+                prog.guildContribution -= 80
+                let item = DroppedGearItem.generate(tier: max(3, prog.guildLevel + 2), forcedMinRarity: .epic, guildLuckBonus: prog.guildLuckBonus + 20)
+                let eq = prog.collectDroppedGear(item)
+                AudioManager.shared.play(.victory, volume: 0.90)
+                showFloating3D((eq ? "⬆ MẶC: " : "🎁 ") + item.name, at: SCNVector3(heroX, 2.2, heroZ), color: item.rarity.color, big: true)
+                syncHUDImmediately()
+            } else {
+                showFloating3D("Cần 80 Cống Hiến!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
+            }
+            openGuildShopDialogue()
+        case "gshop_sp":
+            if prog.guildContribution >= 60 {
+                prog.guildContribution -= 60
+                prog.skillPoints += 1
+                AudioManager.shared.play(.morningChime, volume: 0.88)
+                showFloating3D("+1 ★ Điểm Kỹ Năng!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            } else {
+                showFloating3D("Cần 60 Cống Hiến!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
+            }
+            openGuildShopDialogue()
+        case "gshop_qilin":
+            if prog.guildContribution >= 240 {
+                prog.guildContribution -= 240
+                prog.unlockMount(.fireQilin)
+                prog.equippedMount = .fireQilin
+                prog.isMounted = true
+                heroRig?.applyMount(.fireQilin)
+                heroHP = prog.maxPlayerHealth
+                AudioManager.shared.play(.victory, volume: 0.95)
+                spawn3DSparks(at: SCNVector3(heroX, 1.4, heroZ), color: StardewHUDScene.goldAccent, count: 16)
+                showFloating3D("🐉 TRIỆU HỒI HỎA LONG KỲ LÂN!", at: SCNVector3(heroX, 2.4, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            } else {
+                showFloating3D("Cần 240 Cống Hiến!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
+            }
+            openGuildShopDialogue()
         case "retry_battle":
-            enterMode(.battle(levelIndex: currentStageIndex))
+            switch mode {
+            case .grind(let t): enterMode(.grind(tier: t))
+            case .guildBoss:    enterMode(.guildBoss)
+            default:            enterMode(.battle(levelIndex: currentStageIndex))
+            }
 
         case "claim_side_quest":
             if let claimed = prog.claimSideQuestReward() {

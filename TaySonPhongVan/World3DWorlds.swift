@@ -187,6 +187,28 @@ extension World3DController {
         worldRoot.addChildNode(gate)
         interactables.append(InteractiveSpot(id: "battle_gate", prompt: "⚔ Cổng Xuất Quân Tây Sơn (11 Chiến Trường 3D)", buttonTitle: "Xuất Quân", x: 14.2, z: -0.2, radius: 2.5))
 
+        // 14b. Tàu Ngựa Thú Cưỡi (Nam - Tây Nam, dưới khu ruộng lúa)
+        let stable = WorldProps3D.makeHorseStable()
+        stable.position = SCNVector3(-4.8, 0, 7.6)
+        worldRoot.addChildNode(stable)
+        obstacles.append(ObstacleCircle(x: -4.8, z: 7.6, radius: 1.7))
+        interactables.append(InteractiveSpot(id: "horse_stable", prompt: "🐴 Tàu Ngựa Thú Cưỡi (5 Thú Cưỡi 3D tới Hỏa Long Kỳ Lân)", buttonTitle: "Thú Cưỡi", x: -4.8, z: 6.0, radius: 2.2))
+
+        // 14c. Tụ Nghĩa Đường – Bang Hội Tây Sơn (Đông Nam gần sông)
+        let (guildHall, guildLanterns) = WorldProps3D.makeGuildHall()
+        guildHall.position = SCNVector3(7.8, 0, 7.6)
+        worldRoot.addChildNode(guildHall)
+        villageLanterns.append(contentsOf: guildLanterns)
+        obstacles.append(ObstacleCircle(x: 7.8, z: 7.6, radius: 2.0))
+        interactables.append(InteractiveSpot(id: "guild_hall", prompt: "🏯 Tụ Nghĩa Đường – \(prog.guildFaction.displayName) (Bang Hội C\(prog.guildLevel))", buttonTitle: "Bang Hội", x: 7.8, z: 5.8, radius: 2.2))
+
+        // 14d. Bia Đá Cày Ải Vô Tận (Đông Bắc gần đường chính)
+        let monolith = WorldProps3D.makeGrindMonolith()
+        monolith.position = SCNVector3(10.6, 0, -2.5)
+        worldRoot.addChildNode(monolith)
+        obstacles.append(ObstacleCircle(x: 10.6, z: -2.5, radius: 1.1))
+        interactables.append(InteractiveSpot(id: "grind_gate", prompt: "🔥 Bia Đá Cày Ải Vô Tận (Tầng \(prog.highestGrindTier) · Rơi Đồ & Cày Cấp)", buttonTitle: "Cày Ải", x: 10.6, z: -1.1, radius: 2.2))
+
         // 15. Cổng Đèn Lồng Lễ Hội 4 Mùa (Chỉ xuất hiện ngày 7 mỗi mùa!)
         if prog.isFestivalDay {
             let (arch, festLanterns) = WorldProps3D.makeFestivalArch()
@@ -208,7 +230,7 @@ extension World3DController {
             worldRoot.addChildNode(tree)
         }
         let bambooCoords: [(Float, Float)] = [
-            (-11.2, -8.0), (-4.0, -7.8), (15.8, -4.0), (15.8, 3.0), (-15.5, 8.2), (7.6, 8.4), (-4.5, 7.8)
+            (-11.2, -8.0), (-4.0, -7.8), (15.8, -4.0), (15.8, 3.0), (-15.5, 8.2), (14.4, 8.4), (-8.5, 8.2)
         ]
         for (bx, bz) in bambooCoords {
             let b = WorldProps3D.makeBambooCluster()
@@ -684,5 +706,136 @@ extension World3DController {
         heroHP = GameProgress.shared.maxPlayerHealth
         heroFury = max(heroFury, GameProgress.shared.startingBattleFury)
         hud?.updateBattleInfo(enemiesRemaining: enemies.count, combo: 0)
+    }
+
+    // MARK: - 4. Đấu Trường Cày Ải Vô Tận (3 Đợt Quái + Boss Ải Rơi Đồ Quý!)
+
+    func buildGrindWorld(tier: Int) {
+        clearWorld()
+        battleScore = 0
+        battleCombo = 0
+        battleMaxCombo = 0
+        comboDecayTimer = 0
+        battleFinished = false
+        selectedTool = .sword
+        worldBounds = CGRect(x: -13.0, y: -5.8, width: 26.0, height: 11.6)
+
+        // Luân phiên 3 khung cảnh đấu trường huyền bí theo Tầng Cày Ải
+        let theme = (tier - 1) % 3
+        if theme == 0 {
+            scene.background.contents = UIColor(red: 0.16, green: 0.10, blue: 0.24, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 0.84, green: 0.68, blue: 1.0, alpha: 1)
+            sunLightNode.light?.intensity = 960
+            ambientLightNode.light?.color = UIColor(red: 0.64, green: 0.50, blue: 0.88, alpha: 1)
+            ambientLightNode.light?.intensity = 520
+        } else if theme == 1 {
+            scene.background.contents = UIColor(red: 0.34, green: 0.12, blue: 0.10, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.62, blue: 0.30, alpha: 1)
+            sunLightNode.light?.intensity = 1040
+            ambientLightNode.light?.color = UIColor(red: 0.90, green: 0.48, blue: 0.34, alpha: 1)
+            ambientLightNode.light?.intensity = 520
+        } else {
+            scene.background.contents = UIColor(red: 0.12, green: 0.26, blue: 0.34, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 0.78, green: 0.94, blue: 1.0, alpha: 1)
+            sunLightNode.light?.intensity = 1000
+            ambientLightNode.light?.color = UIColor(red: 0.58, green: 0.80, blue: 0.90, alpha: 1)
+            ambientLightNode.light?.intensity = 540
+        }
+
+        let floorImg = theme == 0 ? ProceduralTextures3D.stoneCobble()
+            : (theme == 1 ? ProceduralTextures3D.scorchedEarth() : ProceduralTextures3D.palaceTile())
+        let arena = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+        arena.geometry?.firstMaterial = ProceduralTextures3D.material(image: floorImg, wrapScale: 14)
+        arena.position = SCNVector3(0, -0.2, 0)
+        worldRoot.addChildNode(arena)
+
+        for tx in [-11.0, 11.0] as [Float] {
+            let m = WorldProps3D.makeGrindMonolith(); m.position = SCNVector3(tx, 0, -7.2); worldRoot.addChildNode(m)
+            let br = WorldProps3D.makeBrazier3D(); br.position = SCNVector3(tx * 0.6, 0, 6.4); worldRoot.addChildNode(br)
+        }
+
+        spawnHero(atX: -10.0, z: 0)
+        heroFacing = Float.pi / 2
+        heroRig.root.eulerAngles.y = heroFacing
+        spawnCompanionsForBattle()
+
+        heroHP = GameProgress.shared.maxPlayerHealth
+        heroFury = max(heroFury, GameProgress.shared.startingBattleFury)
+        spawnGrindWave(tier: tier, wave: 1)
+        hud?.updateGrindZoneLabel(tier: tier, wave: 1)
+        hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: 0)
+    }
+
+    func spawnGrindWave(tier: Int, wave: Int) {
+        let scale: Float = 0.85 + Float(tier - 1) * 0.24
+        if wave == 1 {
+            spawnBattleEnemy(.soldier, name: "Quân Ải T\(tier)", x: -1.5, z: -2.0, hpScale: scale)
+            spawnBattleEnemy(.spearman, name: "Thương Binh T\(tier)", x: 1.8, z: 2.2, hpScale: scale)
+            spawnBattleEnemy(.archer, name: "Cung Thủ T\(tier)", x: 5.5, z: -3.6, hpScale: scale)
+            spawnBattleEnemy(.shield, name: "Khiên Binh T\(tier)", x: 6.4, z: 0.8, hpScale: scale)
+            spawnBattleEnemy(.elite, name: "Tinh Binh T\(tier)", x: 9.2, z: -0.6, hpScale: scale)
+        } else if wave == 2 {
+            spawnBattleEnemy(.shield, name: "Thiết Giáp T\(tier)", x: -1.0, z: 1.8, hpScale: scale * 1.05)
+            spawnBattleEnemy(.cavalry, name: "Kỵ Binh T\(tier)", x: 2.4, z: -2.4, hpScale: scale * 1.05)
+            spawnBattleEnemy(.archer, name: "Cung Thủ T\(tier)", x: 5.6, z: 3.6, hpScale: scale)
+            spawnBattleEnemy(.cannoneer, name: "Pháo Binh T\(tier)", x: 7.2, z: -3.5, hpScale: scale * 1.05)
+            spawnBattleEnemy(.elite, name: "Đội Trưởng T\(tier)", x: 9.8, z: 0.5, hpScale: scale * 1.1)
+        } else {
+            // Đợt 3: Boss Ải! Mỗi tầng chia hết cho 3 là Chiến Tượng Boss siêu ngầu!
+            spawnBattleEnemy(.elite, name: "Hộ Vệ Boss T\(tier)", x: 4.5, z: -2.4, hpScale: scale)
+            spawnBattleEnemy(.cavalry, name: "Kỵ Binh Hộ Vệ", x: 4.8, z: 2.6, hpScale: scale)
+            if tier % 3 == 0 {
+                spawnBattleEnemy(.elephant, name: "Chiến Tượng Vương – Tầng \(tier)", x: 10.6, z: 0, hpScale: scale * 1.15)
+            } else {
+                spawnBattleEnemy(.boss, name: "Trấn Ải Đại Tướng – Tầng \(tier)", x: 10.6, z: 0, hpScale: scale * 1.05)
+            }
+        }
+    }
+
+    // MARK: - 5. Đấu Trường Đột Kích Boss Bang Hội
+
+    func buildGuildBossWorld() {
+        clearWorld()
+        battleScore = 0
+        battleCombo = 0
+        battleMaxCombo = 0
+        comboDecayTimer = 0
+        battleFinished = false
+        selectedTool = .sword
+        worldBounds = CGRect(x: -13.0, y: -5.8, width: 26.0, height: 11.6)
+
+        let gLvl = GameProgress.shared.guildLevel
+        scene.background.contents = UIColor(red: 0.30, green: 0.08, blue: 0.14, alpha: 1)
+        sunLightNode.light?.color = UIColor(red: 1.0, green: 0.68, blue: 0.32, alpha: 1)
+        sunLightNode.light?.intensity = 1100
+        ambientLightNode.light?.color = UIColor(red: 0.90, green: 0.48, blue: 0.42, alpha: 1)
+        ambientLightNode.light?.intensity = 540
+
+        let arena = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+        arena.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.palaceTile(), wrapScale: 14)
+        arena.position = SCNVector3(0, -0.2, 0)
+        worldRoot.addChildNode(arena)
+
+        for tx in [-10.0, 0.0, 10.0] as [Float] {
+            let t = WorldProps3D.makeStoneTower3D(redBrick: true); t.position = SCNVector3(tx, 0, -7.6); worldRoot.addChildNode(t)
+        }
+        for bx in [-7.0, 7.0] as [Float] {
+            let br = WorldProps3D.makeBrazier3D(); br.position = SCNVector3(bx, 0, 6.2); worldRoot.addChildNode(br)
+        }
+
+        let hpScale = Float(1.1 + Double(gLvl - 1) * 0.22)
+        spawnBattleEnemy(.shield, name: "Hộ Pháp Địch", x: 1.0, z: -2.0, hpScale: hpScale * 0.9)
+        spawnBattleEnemy(.cannoneer, name: "Pháo Thủ Địch", x: 4.0, z: 3.4, hpScale: hpScale * 0.9)
+        spawnBattleEnemy(.cavalry, name: "Kỵ Binh Đột Kích", x: 5.2, z: -2.8, hpScale: hpScale * 0.95)
+        spawnBattleEnemy(.boss, name: "Đại Thống Soái (Boss Bang C\(gLvl))", x: 10.8, z: 0, hpScale: hpScale * 1.35)
+
+        spawnHero(atX: -10.2, z: 0)
+        heroFacing = Float.pi / 2
+        heroRig.root.eulerAngles.y = heroFacing
+        spawnCompanionsForBattle()
+
+        heroHP = GameProgress.shared.maxPlayerHealth
+        heroFury = max(heroFury, GameProgress.shared.startingBattleFury)
+        hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: 0)
     }
 }

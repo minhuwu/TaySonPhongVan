@@ -66,6 +66,29 @@ final class World3DController {
         }
     }
 
+    final class LootDrop3D {
+        enum Kind {
+            case silver(Int)
+            case healOrb(Int)
+            case guildToken
+            case essence(Int)
+            case gear(DroppedGearItem)
+        }
+        let node: SCNNode
+        let kind: Kind
+        var x: Float
+        var y: Float = 0.65
+        var z: Float
+        var vx: Float
+        var vy: Float = 4.2
+        var vz: Float
+        var life: Float = 30.0
+
+        init(node: SCNNode, kind: Kind, x: Float, z: Float, vx: Float, vz: Float) {
+            self.node = node; self.kind = kind; self.x = x; self.z = z; self.vx = vx; self.vz = vz
+        }
+    }
+
     final class Companion3D {
         let general: CompanionGeneral
         let rig: CharacterRig3D
@@ -229,13 +252,18 @@ final class World3DController {
     var armorMenuPage: Int = 0
     var buildingMenuPage: Int = 0
     var chroniclePage: Int = 0
+    var mountMenuPage: Int = 0
+    var bagMenuPage: Int = 0
 
-    // MARK: Chiến trường 3D, Tướng đồng hành & VFX tái sử dụng
+    // MARK: Chiến trường 3D, Cày Ải, Rơi Đồ, Tướng đồng hành & VFX tái sử dụng
     var currentStageIndex: Int = 0
+    var currentGrindTier: Int = 1
+    var currentGrindWave: Int = 1
     var companions: [Companion3D] = []
     var enemies: [Enemy3D] = []
     var projectiles: [Projectile3D] = []
     var shockwaves: [ShockwaveRing3D] = []
+    var lootDrops: [LootDrop3D] = []
     var transientVFX: [TransientVFX3D] = []
     var lastLitHour: Double = -1
 
@@ -370,11 +398,17 @@ final class World3DController {
                 self.openVillageMenuDialogue()
             case .expedition:
                 self.enterMode(.village)
-            case .battle:
+            case .battle, .grind, .guildBoss:
                 self.openBattlePauseDialogue()
             case .menu:
                 break
             }
+        }
+        hud.onToggleMount = { [weak self] in
+            self?.withSceneLock { self?.toggleHeroMount() }
+        }
+        hud.onOpenRPGHub = { [weak self] in
+            self?.openRPGHubDialogue()
         }
     }
 
@@ -431,6 +465,18 @@ final class World3DController {
             let st = BattleStage3D.stage(at: idx)
             AudioManager.shared.playBGM(st.bossName != nil && idx >= 5 ? .boss : .battle)
             hud?.showBanner(st.title, subtitle: st.subtitle)
+        case .grind(let tier):
+            currentGrindTier = max(1, tier)
+            currentGrindWave = 1
+            buildGrindWorld(tier: currentGrindTier)
+            AudioManager.shared.playBGM(.battle)
+            hud?.showBanner("🔥 Cày Ải Tầng \(currentGrindTier)",
+                            subtitle: "3 Đợt Quái + Boss Ải • Rơi Đồ Hiếm → Truyền Thuyết & Cày EXP!")
+        case .guildBoss:
+            buildGuildBossWorld()
+            AudioManager.shared.playBGM(.boss)
+            hud?.showBanner("🏯 Đột Kích Boss Bang Hội",
+                            subtitle: "\(prog.guildFaction.displayName) (Cấp \(prog.guildLevel)) — Diệt Boss nhận Cống Hiến & Rương Quý!")
         }
         syncHUDImmediately()
     }
@@ -450,19 +496,39 @@ final class World3DController {
         enemies.removeAll()
         projectiles.removeAll()
         shockwaves.removeAll()
+        lootDrops.removeAll()
         transientVFX.removeAll()
         activePromptSpot = nil
         highlightedPlotIndex = nil
     }
 
     func spawnHero(atX x: Float, z: Float) {
+        let prog = GameProgress.shared
         heroRig = CharacterRig3D(role: .hero)
-        heroRig.applyArmor(GameProgress.shared.equippedArmor)
-        heroRig.setHeldTool(selectedTool, swordLevel: GameProgress.shared.swordLevel)
+        heroRig.applyArmor(prog.equippedArmor)
+        heroRig.applyMount(prog.activeMount)
+        heroRig.setHeldTool(selectedTool, swordLevel: prog.swordLevel)
         heroX = x
         heroZ = z
         heroRig.root.position = SCNVector3(x, 0, z)
         worldRoot.addChildNode(heroRig.root)
+    }
+
+    func toggleHeroMount() {
+        guard mode != .menu && !isDialogueBlocking && heroHP > 0 else { return }
+        let prog = GameProgress.shared
+        prog.isMounted.toggle()
+        let active = prog.activeMount
+        heroRig?.applyMount(active)
+        heroHP = min(prog.maxPlayerHealth, heroHP + (active != nil ? 15 : 0))
+        AudioManager.shared.play(.dash, volume: 0.78)
+        spawn3DSparks(at: SCNVector3(heroX, 0.7, heroZ), color: StardewHUDScene.goldAccent, count: 10)
+        if let m = active {
+            showFloating3D("🐎 Cưỡi \(m.shortName)!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+        } else {
+            showFloating3D("🥾 Xuống Thú Cưỡi", at: SCNVector3(heroX, 1.9, heroZ), color: .white)
+        }
+        syncHUDImmediately()
     }
 
     func spawnCompanionsForBattle() {
@@ -599,11 +665,13 @@ final class World3DController {
             updateEnemies(dt: dt)
             updateProjectiles(dt: dt)
             updateShockwaves(dt: dt)
-        case .battle:
+            updateLootDrops(dt: dt)
+        case .battle, .grind, .guildBoss:
             updateCompanions(dt: dt)
             updateEnemies(dt: dt)
             updateProjectiles(dt: dt)
             updateShockwaves(dt: dt)
+            updateLootDrops(dt: dt)
         case .menu:
             break
         }
@@ -620,6 +688,7 @@ final class World3DController {
     private func updateHeroMovement(dt: Float) {
         let prog = GameProgress.shared
         var speed: Float = 6.2 * prog.equippedArmor.speedMultiplier
+        if let mount = prog.activeMount { speed *= mount.speedMultiplier }
         if emperorModeTimer > 0 { speed *= 1.25 }
         if speedBuffTimer > 0 { speed *= 1.22 }
 
@@ -1048,6 +1117,10 @@ final class World3DController {
         if targetIsBoss && prog.hasPassive(.thienTuong) { mult *= 1.25 }
         if emperorModeTimer > 0 { mult *= 1.45 }
         if fireSwordTimer > 0 && !isFire { mult *= 1.30 }
+        // Bạo kích từ Nhẫn/Bảo Ngọc/Bang Hội
+        if Int.random(in: 0..<100) < prog.totalCritChancePercent {
+            mult *= 1.45
+        }
         return max(1, Int(round(Double(base) * mult)))
     }
 
@@ -1691,17 +1764,224 @@ final class World3DController {
         enemy.rig.updateAnimation(dt: 0, speedRatio: 0, swingProgress: 0, isDead: true)
         battleScore += (enemy.kind == .boss ? 1000 : (enemy.kind == .elephant ? 600 : (enemy.kind == .elite ? 250 : 120)))
 
-        if case .expedition = mode {
+        let ex = enemy.rig.root.position.x
+        let ez = enemy.rig.root.position.z
+
+        // 1. Cộng EXP & kiểm tra Lên Cấp ngay tại trận!
+        let baseExp: Int
+        switch enemy.kind {
+        case .soldier:   baseExp = 24
+        case .spearman, .archer: baseExp = 30
+        case .shield:    baseExp = 38
+        case .elite, .cavalry, .cannoneer: baseExp = 58
+        case .elephant:  baseExp = 150
+        case .boss:      baseExp = 240
+        }
+        let tierMult: Double = {
+            if case .grind(let t) = mode { return 1.0 + Double(t - 1) * 0.18 }
+            if case .guildBoss = mode { return 1.4 }
+            return 1.0
+        }()
+        awardHeroEXP(Int(round(Double(baseExp) * tierMult)), at: SCNVector3(ex, 2.0, ez))
+
+        // 2. Rơi đồ 3D phát sáng ngay tại vị trí kẻ địch ngã xuống!
+        spawnCombatLoot(for: enemy)
+
+        switch mode {
+        case .expedition:
             GameProgress.shared.silver += 25
-            showFloating3D("+25 Bạc (Dẹp Sơn Tặc)", at: SCNVector3(enemy.rig.root.position.x, 1.8, enemy.rig.root.position.z), color: StardewHUDScene.goldAccent, big: true)
+            showFloating3D("+25 Bạc (Dẹp Sơn Tặc)", at: SCNVector3(ex, 1.8, ez), color: StardewHUDScene.goldAccent, big: true)
             hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
             syncHUDImmediately()
-        } else if case .battle = mode {
+        case .battle:
             hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
             if aliveEnemyCount == 0 {
                 finishBattle(won: true)
             }
+        case .grind(let tier):
+            hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
+            if aliveEnemyCount == 0 {
+                if currentGrindWave < 3 {
+                    currentGrindWave += 1
+                    let heal = Int(Double(GameProgress.shared.maxPlayerHealth) * 0.25)
+                    heroHP = min(GameProgress.shared.maxPlayerHealth, heroHP + heal)
+                    AudioManager.shared.play(.bossRoar, volume: 0.80)
+                    hud?.updateGrindZoneLabel(tier: tier, wave: currentGrindWave)
+                    hud?.showBanner("🔥 Cày Ải Tầng \(tier) — Đợt \(currentGrindWave)/3",
+                                    subtitle: currentGrindWave == 3 ? "Boss Ải xuất hiện! Diệt Boss rơi Đồ Quý!" : "Hồi +\(heal) HP • Đợt quân tiếp viện tràn tới!")
+                    spawnGrindWave(tier: tier, wave: currentGrindWave)
+                    hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
+                } else {
+                    finishGrindTier(tier: tier, won: true)
+                }
+            }
+        case .guildBoss:
+            hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
+            if aliveEnemyCount == 0 {
+                finishGuildBoss(won: true)
+            }
+        default:
+            break
         }
+    }
+
+    func awardHeroEXP(_ rawExp: Int, at pos: SCNVector3) {
+        let prog = GameProgress.shared
+        let gainedLevels = prog.addHeroEXP(rawExp)
+        if gainedLevels > 0 {
+            heroHP = prog.maxPlayerHealth
+            heroFury = min(100, heroFury + 50)
+            AudioManager.shared.play(.victory, volume: 0.90)
+            spawn3DSparks(at: SCNVector3(heroX, 1.4, heroZ), color: StardewHUDScene.goldAccent, count: 16)
+            spawnPlayerShockwave(x: heroX, z: heroZ, color: StardewHUDScene.goldAccent,
+                                 maxRadius: 4.8, speed: 9.0, damage: 22, breaksShield: true, slow: false, stun: true)
+            showFloating3D("⬆ LÊN CẤP \(prog.heroLevel)! (+12HP +3ATK +1SP)",
+                           at: SCNVector3(heroX, 2.5, heroZ), color: StardewHUDScene.goldAccent, big: true)
+        } else {
+            showFloating3D("+\(rawExp) EXP", at: SCNVector3(pos.x, pos.y + 0.35, pos.z),
+                           color: UIColor(red: 0.45, green: 0.85, blue: 1.0, alpha: 1))
+        }
+        syncHUDImmediately()
+    }
+
+    private func spawnCombatLoot(for enemy: Enemy3D) {
+        let prog = GameProgress.shared
+        let ex = enemy.rig.root.position.x
+        let ez = enemy.rig.root.position.z
+        let isBoss = (enemy.kind == .boss || enemy.kind == .elephant)
+        let isStrong = (enemy.kind == .elite || enemy.kind == .cavalry || enemy.kind == .cannoneer)
+        let lootTier: Int = {
+            switch mode {
+            case .grind(let t): return t + 1
+            case .guildBoss:    return max(3, prog.guildLevel + 1)
+            case .battle(let i): return max(1, (i / 2) + 1)
+            default:            return 1
+            }
+        }()
+
+        // 1. Luôn rơi Lượng Bạc
+        let silverAmt = (isBoss ? 48 : (isStrong ? 24 : 12)) + lootTier * 5
+        addLootDrop(.silver(silverAmt), color: StardewHUDScene.goldAccent, isGear: false, x: ex, z: ez)
+
+        // 2. Cơ hội rơi Ngọc Hồi Máu giữa trận
+        if isBoss || Int.random(in: 0..<100) < 34 {
+            addLootDrop(.healOrb(32), color: UIColor(red: 0.30, green: 0.96, blue: 0.48, alpha: 1), isGear: false, x: ex, z: ez)
+        }
+
+        // 3. Rơi Lệnh Bài Bang Hội & Tinh Thiết
+        if isBoss || (isStrong && Int.random(in: 0..<100) < 55) || Int.random(in: 0..<100) < 22 {
+            addLootDrop(.guildToken, color: UIColor(red: 1.0, green: 0.32, blue: 0.32, alpha: 1), isGear: false, x: ex, z: ez)
+        } else if Int.random(in: 0..<100) < 28 {
+            addLootDrop(.essence(1), color: UIColor(red: 0.50, green: 0.86, blue: 1.0, alpha: 1), isGear: false, x: ex, z: ez)
+        }
+
+        // 4. Rơi Trang Bị Phẩm Chất (Thường -> Hiếm -> Sử Thi -> Truyền Thuyết!)
+        let gearChance = isBoss ? 100 : (isStrong ? 52 : 24) + prog.guildLuckBonus
+        if Int.random(in: 0..<100) < gearChance {
+            let minR: LootRarity? = isBoss ? (lootTier >= 4 ? .epic : .rare) : nil
+            let item = DroppedGearItem.generate(tier: lootTier, forcedMinRarity: minR, guildLuckBonus: prog.guildLuckBonus)
+            addLootDrop(.gear(item), color: item.rarity.color, isGear: true, x: ex, z: ez)
+        }
+        // Boss Cày Ải / Bang Hội rơi thêm món thứ 2!
+        if isBoss, case .grind = mode {
+            let bonusItem = DroppedGearItem.generate(tier: lootTier + 1, forcedMinRarity: .rare, guildLuckBonus: prog.guildLuckBonus + 10)
+            addLootDrop(.gear(bonusItem), color: bonusItem.rarity.color, isGear: true, x: ex, z: ez)
+        }
+    }
+
+    private func addLootDrop(_ kind: LootDrop3D.Kind, color: UIColor, isGear: Bool, x: Float, z: Float) {
+        let node = WorldProps3D.makeLootDropNode(color: color, isGear: isGear)
+        node.position = SCNVector3(x, 0.65, z)
+        worldRoot.addChildNode(node)
+        let ang = Float.random(in: 0...(2 * .pi))
+        let spd = Float.random(in: 1.4...3.2)
+        lootDrops.append(LootDrop3D(node: node, kind: kind, x: x, z: z, vx: cos(ang) * spd, vz: sin(ang) * spd))
+    }
+
+    private func updateLootDrops(dt: Float) {
+        guard !lootDrops.isEmpty else { return }
+        var alive: [LootDrop3D] = []
+        let prog = GameProgress.shared
+
+        for drop in lootDrops {
+            drop.life -= dt
+            if drop.life <= 0 {
+                drop.node.removeFromParentNode()
+                continue
+            }
+
+            // Vật lý nảy xuống đất & xoay tròn phát sáng
+            if drop.y > 0.05 || drop.vy > 0 {
+                drop.vy -= 14.0 * dt
+                drop.y += drop.vy * dt
+                drop.x = min(max(drop.x + drop.vx * dt, Float(worldBounds.minX)), Float(worldBounds.maxX))
+                drop.z = min(max(drop.z + drop.vz * dt, Float(worldBounds.minY)), Float(worldBounds.maxY))
+                if drop.y <= 0.05 {
+                    drop.y = 0.05
+                    drop.vy = 0
+                    drop.vx = 0
+                    drop.vz = 0
+                }
+            }
+            drop.node.eulerAngles.y += dt * 2.8
+
+            // Tự động hút về phía Nguyễn Huệ trong phạm vi 3.4m!
+            let dx = heroX - drop.x
+            let dz = heroZ - drop.z
+            let dist = hypot(dx, dz)
+            if dist < 3.4 && dist > 0.01 {
+                let pull: Float = 9.5
+                drop.x += (dx / dist) * pull * dt
+                drop.z += (dz / dist) * pull * dt
+            }
+            drop.node.position = SCNVector3(drop.x, drop.y, drop.z)
+
+            if dist <= 1.25 {
+                collectLootDrop(drop, prog: prog)
+                drop.node.removeFromParentNode()
+            } else {
+                alive.append(drop)
+            }
+        }
+        lootDrops = alive
+    }
+
+    func collectAllRemainingLootDrops() {
+        let prog = GameProgress.shared
+        for drop in lootDrops {
+            collectLootDrop(drop, prog: prog)
+            drop.node.removeFromParentNode()
+        }
+        lootDrops.removeAll()
+    }
+
+    private func collectLootDrop(_ drop: LootDrop3D, prog: GameProgress) {
+        let pos = SCNVector3(heroX, 2.0, heroZ)
+        switch drop.kind {
+        case .silver(let amt):
+            prog.silver += amt
+            AudioManager.shared.play(.pickupGold, volume: 0.72)
+            showFloating3D("+\(amt) Bạc", at: pos, color: StardewHUDScene.goldAccent)
+        case .healOrb(let heal):
+            heroHP = min(prog.maxPlayerHealth, heroHP + heal)
+            heroFury = min(100, heroFury + 15)
+            AudioManager.shared.play(.pickupHeal, volume: 0.75)
+            showFloating3D("+\(heal) HP +15 Nộ", at: pos, color: UIColor(red: 0.36, green: 0.96, blue: 0.50, alpha: 1))
+        case .guildToken:
+            prog.guildTokens += 1
+            AudioManager.shared.play(.pickupGold, volume: 0.80)
+            showFloating3D("+1 Lệnh Bài Bang!", at: pos, color: UIColor(red: 1.0, green: 0.44, blue: 0.42, alpha: 1), big: true)
+        case .essence(let amt):
+            prog.essenceCount += amt
+            AudioManager.shared.play(.pickupGold, volume: 0.75)
+            showFloating3D("+\(amt) Tinh Thiết", at: pos, color: UIColor(red: 0.52, green: 0.88, blue: 1.0, alpha: 1))
+        case .gear(let item):
+            let equippedNow = prog.collectDroppedGear(item)
+            AudioManager.shared.play(item.rarity >= .epic ? .victory : .pickupGold, volume: 0.88)
+            let prefix = equippedNow ? "⬆ MẶC MỚI: " : "🎒 Nhặt: "
+            showFloating3D("\(prefix)\(item.name)", at: SCNVector3(heroX, 2.3, heroZ), color: item.rarity.color, big: true)
+        }
+        syncHUDImmediately()
     }
 
     private func damageHero(_ amount: Int, attacker: Enemy3D? = nil, isFire: Bool = false) {
@@ -1726,7 +2006,7 @@ final class World3DController {
         }
 
         let prog = GameProgress.shared
-        var reduction = prog.equippedArmor.damageReduction
+        var reduction = prog.equippedArmor.damageReduction + (prog.activeMount?.damageReduction ?? 0)
         if isFire && prog.equippedArmor == .fireCloud { reduction += 0.20 }
         if prog.hasPassive(.bachChien) && heroHP * 100 < prog.maxPlayerHealth * 40 { reduction += 0.30 }
         if emperorModeTimer > 0 { reduction += 0.25 }
@@ -1754,10 +2034,15 @@ final class World3DController {
                 syncHUDImmediately()
                 return
             }
-            if case .expedition = mode {
+            switch mode {
+            case .expedition:
                 showFloating3D("Rút về Làng Tây Sơn!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange, big: true)
                 enterMode(.village)
-            } else {
+            case .grind(let tier):
+                finishGrindTier(tier: tier, won: false)
+            case .guildBoss:
+                finishGuildBoss(won: false)
+            default:
                 finishBattle(won: false)
             }
         }
@@ -2007,6 +2292,8 @@ final class World3DController {
         case .keyboardK, .keyboardX, .keyboardLeftShift: _ = withSceneLock { performDash() }
         case .keyboardQ, .keyboardE, .keyboardU: _ = withSceneLock { performActiveSkill() }
         case .keyboardL, .keyboardC: _ = withSceneLock { performSkill() }
+        case .keyboardM: withSceneLock { toggleHeroMount() }
+        case .keyboardB: openRPGHubDialogue()
         case .keyboard1: withSceneLock { selectHotbar(.sword) }
         case .keyboard2: withSceneLock { selectHotbar(.hoe) }
         case .keyboard3: withSceneLock { selectHotbar(.wateringCan) }
@@ -2017,6 +2304,8 @@ final class World3DController {
             else if mode == .village { openVillageMenuDialogue() }
             else if mode == .expedition { enterMode(.village) }
             else if case .battle = mode { openBattlePauseDialogue() }
+            else if case .grind = mode { openBattlePauseDialogue() }
+            else if case .guildBoss = mode { openBattlePauseDialogue() }
         default: break
         }
     }

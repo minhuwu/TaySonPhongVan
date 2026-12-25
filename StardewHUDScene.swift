@@ -50,6 +50,8 @@ final class StardewHUDScene: SKScene {
     var onDialogueChoice: ((String) -> Void)?
     var onCloseDialogue: (() -> Void)?
     var onTogglePauseOrVillage: (() -> Void)?
+    var onToggleMount: (() -> Void)?
+    var onOpenRPGHub: (() -> Void)?
     var onMenuReturn: (() -> Void)?
 
     // MARK: Lớp UI chính
@@ -70,6 +72,8 @@ final class StardewHUDScene: SKScene {
     private let hpText = SKLabelNode(fontNamed: "AvenirNext-Bold")
     private let furyFill = SKSpriteNode(color: UIColor(red: 0.94, green: 0.62, blue: 0.14, alpha: 1), size: CGSize(width: 122, height: 8))
     private let furyText = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let expFill = SKSpriteNode(color: UIColor(red: 0.24, green: 0.72, blue: 0.98, alpha: 1), size: CGSize(width: 148, height: 5))
+    private let mountBtnLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
 
     private let dateLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     private let clockLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
@@ -275,63 +279,96 @@ final class StardewHUDScene: SKScene {
         let topMargin: CGFloat = 14
         let bottomMargin = max(14, safeInsets.bottom * 0.5 + 10)
 
-        // --- 1. Góc trên trái: Thẻ nhân vật gỗ + Chân dung + Máu & Nộ Khí ---
-        let heroCard = StardewHUDScene.makeStardewPanel(size: CGSize(width: 224, height: 64), cornerRadius: 10)
-        heroCard.position = CGPoint(x: leftMargin + 112, y: size.height - topMargin - 32)
+        // --- 1. Góc trên trái: Thẻ nhân vật gỗ + Chân dung + Máu, Nộ & Thanh EXP ---
+        let heroCard = StardewHUDScene.makeStardewPanel(size: CGSize(width: 224, height: 70), cornerRadius: 10)
+        heroCard.position = CGPoint(x: leftMargin + 112, y: size.height - topMargin - 35)
         gameplayLayer.addChild(heroCard)
 
         let portraitFrame = SKShapeNode(rectOf: CGSize(width: 44, height: 44), cornerRadius: 6)
         portraitFrame.fillColor = StardewHUDScene.oakDark
         portraitFrame.strokeColor = StardewHUDScene.goldAccent
         portraitFrame.lineWidth = 1.5
-        portraitFrame.position = CGPoint(x: -79, y: 0)
+        portraitFrame.position = CGPoint(x: -79, y: 2)
         heroCard.addChild(portraitFrame)
 
         let portraitSprite = SKSpriteNode(texture: ProceduralTextures3D.makePortraitTexture(for: .hero), size: CGSize(width: 38, height: 38))
         portraitFrame.addChild(portraitSprite)
 
-        heroNameLabel.text = "Nguyễn Huệ"
-        heroNameLabel.fontSize = 11.5
+        heroNameLabel.text = "Nguyễn Huệ • Lv.1"
+        heroNameLabel.fontSize = 11.0
         heroNameLabel.fontColor = StardewHUDScene.walnutText
         heroNameLabel.horizontalAlignmentMode = .left
-        heroNameLabel.position = CGPoint(x: -49, y: 14)
+        heroNameLabel.position = CGPoint(x: -49, y: 17)
         heroCard.addChild(heroNameLabel)
 
-        hpText.fontSize = 10.5
+        hpText.fontSize = 10.2
         hpText.fontColor = StardewHUDScene.crimson
         hpText.horizontalAlignmentMode = .right
-        hpText.position = CGPoint(x: 101, y: 14)
+        hpText.position = CGPoint(x: 101, y: 17)
         heroCard.addChild(hpText)
 
-        let hpBg = SKSpriteNode(color: StardewHUDScene.oakDark, size: CGSize(width: 150, height: 13))
+        let hpBg = SKSpriteNode(color: StardewHUDScene.oakDark, size: CGSize(width: 150, height: 12))
         hpBg.anchorPoint = CGPoint(x: 0, y: 0.5)
-        hpBg.position = CGPoint(x: -49, y: 1)
+        hpBg.position = CGPoint(x: -49, y: 5)
         heroCard.addChild(hpBg)
 
-        hpFill.size = CGSize(width: 148, height: 11)
+        hpFill.size = CGSize(width: 148, height: 10)
         hpFill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        hpFill.position = CGPoint(x: -48, y: 1)
+        hpFill.position = CGPoint(x: -48, y: 5)
         hpFill.zPosition = 2
         heroCard.addChild(hpFill)
 
         let furyBg = SKSpriteNode(color: StardewHUDScene.oakDark, size: CGSize(width: 150, height: 10))
         furyBg.anchorPoint = CGPoint(x: 0, y: 0.5)
-        furyBg.position = CGPoint(x: -49, y: -14)
+        furyBg.position = CGPoint(x: -49, y: -9)
         heroCard.addChild(furyBg)
 
         furyFill.size = CGSize(width: 148, height: 8)
         furyFill.anchorPoint = CGPoint(x: 0, y: 0.5)
-        furyFill.position = CGPoint(x: -48, y: -14)
+        furyFill.position = CGPoint(x: -48, y: -9)
         furyFill.zPosition = 2
         heroCard.addChild(furyFill)
 
-        furyText.fontSize = 8.5
+        furyText.fontSize = 8.2
         furyText.fontColor = .white
         furyText.horizontalAlignmentMode = .right
         furyText.verticalAlignmentMode = .center
-        furyText.position = CGPoint(x: 98, y: -14)
+        furyText.position = CGPoint(x: 98, y: -9)
         furyText.zPosition = 3
         heroCard.addChild(furyText)
+
+        let expBg = SKSpriteNode(color: StardewHUDScene.oakDark, size: CGSize(width: 150, height: 6))
+        expBg.anchorPoint = CGPoint(x: 0, y: 0.5)
+        expBg.position = CGPoint(x: -49, y: -21)
+        heroCard.addChild(expBg)
+
+        expFill.size = CGSize(width: 148, height: 4)
+        expFill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        expFill.position = CGPoint(x: -48, y: -21)
+        expFill.zPosition = 2
+        heroCard.addChild(expFill)
+
+        // 2 nút nhanh bên phải thẻ nhân vật: Lên/Xuống Thú Cưỡi & Trung tâm RPG (Túi Đồ / Cày Ải / Bang Hội)
+        let mountPos = CGPoint(x: leftMargin + 244, y: size.height - topMargin - 18)
+        let mountBtn = StardewHUDScene.makeStardewPanel(size: CGSize(width: 34, height: 34), cornerRadius: 8)
+        mountBtn.position = mountPos
+        mountBtnLabel.text = "🐴"
+        mountBtnLabel.fontSize = 15
+        mountBtnLabel.verticalAlignmentMode = .center
+        mountBtn.addChild(mountBtnLabel)
+        gameplayLayer.addChild(mountBtn)
+        topButtons.append((name: "top_mount", center: mountPos, hitRadius: 24))
+
+        let rpgPos = CGPoint(x: leftMargin + 244, y: size.height - topMargin - 54)
+        let rpgBtn = StardewHUDScene.makeStardewPanel(size: CGSize(width: 34, height: 34), cornerRadius: 8)
+        rpgBtn.position = rpgPos
+        let rpgLbl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        rpgLbl.text = "🎒"
+        rpgLbl.fontSize = 15
+        rpgLbl.verticalAlignmentMode = .center
+        rpgBtn.addChild(rpgLbl)
+        gameplayLayer.addChild(rpgBtn)
+        topButtons.append((name: "top_rpg", center: rpgPos, hitRadius: 24))
 
         // --- 2. Góc trên phải: Hộp Đồng Hồ, Mùa, Thời Tiết, Lòng Dân, Lượng Bạc & Lúa ---
         let clockW: CGFloat = 208
@@ -663,7 +700,35 @@ final class StardewHUDScene: SKScene {
             highlightHotbar(slot: .sword)
             refreshHotbarCounts()
             refreshPrimaryLabel(contextOverride: nil)
+        case .grind(let tier):
+            titleLayer.isHidden = true
+            gameplayLayer.isHidden = false
+            zoneLabel.text = "🔥 Cày Ải Tầng \(tier) • Đợt 1/3"
+            topNavLabel.text = "⌂"
+            enemyCountLabel.isHidden = false
+            questPillNode.isHidden = true
+            bossBarNode.isHidden = true
+            selectedSlot = .sword
+            highlightHotbar(slot: .sword)
+            refreshHotbarCounts()
+            refreshPrimaryLabel(contextOverride: nil)
+        case .guildBoss:
+            titleLayer.isHidden = true
+            gameplayLayer.isHidden = false
+            zoneLabel.text = "🏯 Đột Kích Boss Bang Hội"
+            topNavLabel.text = "⌂"
+            enemyCountLabel.isHidden = false
+            questPillNode.isHidden = true
+            bossBarNode.isHidden = true
+            selectedSlot = .sword
+            highlightHotbar(slot: .sword)
+            refreshHotbarCounts()
+            refreshPrimaryLabel(contextOverride: nil)
         }
+    }
+
+    func updateGrindZoneLabel(tier: Int, wave: Int) {
+        zoneLabel.text = "🔥 Cày Ải Tầng \(tier) • Đợt \(wave)/3"
     }
 
     func updateHeroStats(hp: Int, maxHP: Int, fury: Int, maxFury: Int, dashReady: Bool, activeCooldown: Float = 0) {
@@ -680,10 +745,10 @@ final class StardewHUDScene: SKScene {
         furyText.text = fury >= maxFury ? "TỐI ĐA" : (canSkill ? "SẴN SÀNG" : "NỘ \(fury)")
 
         let prog = GameProgress.shared
-        heroNameLabel.text = "Nguyễn Huệ (C\(prog.swordLevel)•\(prog.equippedArmor.displayName.replacingOccurrences(of: "Giáp ", with: "")))"
-        if heroNameLabel.frame.width > 95 {
-            heroNameLabel.text = "Nguyễn Huệ (C\(prog.swordLevel))"
-        }
+        heroNameLabel.text = "Nguyễn Huệ • Lv.\(prog.heroLevel)"
+        let expRatio = max(0, min(1, CGFloat(prog.heroEXP) / CGFloat(max(1, prog.expToNextLevel))))
+        expFill.xScale = expRatio
+        mountBtnLabel.text = prog.isMounted ? "🐎" : "🐴"
 
         dashSpec?.node.alpha = dashReady ? 0.90 : 0.40
         skillSpec?.node.alpha = canSkill ? 0.96 : 0.42
@@ -996,7 +1061,7 @@ final class StardewHUDScene: SKScene {
                 continue
             }
 
-            // 3. Nút góc trên phải
+            // 3. Nút góc trên (Menu, Âm thanh, Thú cưỡi & Trung tâm RPG)
             if let top = topButtons.first(where: { hypot(p.x - $0.center.x, p.y - $0.center.y) <= $0.hitRadius }) {
                 AudioManager.shared.play(.buttonTap)
                 lightHaptic.impactOccurred()
@@ -1005,6 +1070,10 @@ final class StardewHUDScene: SKScene {
                     refreshSoundLabels()
                 } else if top.name == "top_nav" {
                     onTogglePauseOrVillage?()
+                } else if top.name == "top_mount" {
+                    onToggleMount?()
+                } else if top.name == "top_rpg" {
+                    onOpenRPGHub?()
                 }
                 continue
             }
@@ -1130,7 +1199,7 @@ final class StardewHUDScene: SKScene {
         showDialogue(DialoguePayload(
             speaker: "Bí Kíp Tây Sơn 3D",
             portrait: .doNghia,
-            text: "• Cốt truyện 9 Chương & Lòng Dân: Mở Menu ☰ để xem Nhiệm Vụ, Sử Ký, học Võ Kỹ / Bị Động / Tuyệt Kỹ bằng điểm ★SP.\n• Làng 10 Khu Vực: Trồng 12 ô lúa, câu cá Bến Nước, rèn 6 Bộ Giáp (Lò Rèn), nâng 6 Công Trình (Ba Mộc), vào Rừng Thượng Đạo phía Bắc hái thảo dược & thiền Am Cổ!\n• 11 Chiến Trường: Chọn Tướng đồng hành ở Kỳ Đài, dùng Combo + Lướt + Võ Kỹ + 4 Tuyệt Kỹ Nộ!",
+            text: "• Nút 🐴 Lên/Xuống Thú Cưỡi 3D (5 loài tới Hỏa Long Kỳ Lân!) • Nút 🎒 Mở nhanh Túi Đồ Rơi, Thú Cưỡi, Cày Ải & Bang Hội.\n• Đánh quái rơi đồ phát sáng 3D (Thường → Truyền Thuyết) + EXP Lên Cấp + Lệnh Bài Bang Hội.\n• Vào Bia Đá Cày Ải cày tầng vô tận, Tụ Nghĩa Đường cống hiến & săn Boss Bang Hội!",
             choices: [DialogueChoice(id: "close", title: "Đã Hiểu!", isPrimary: true)]
         ))
     }

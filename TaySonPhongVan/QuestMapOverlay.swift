@@ -65,7 +65,10 @@ final class QuestMapOverlay: SKNode {
         VillagePin(id: "cong_tran", icon: "🚩", name: "Cổng Trận", detail: "Cổng Xuất Quân Tây Sơn — Ra 15 Chiến Trường Lịch Sử", worldX: 15.4, worldZ: -0.2, travelX: 13.8, travelZ: -0.2, color: UIColor(red: 0.88, green: 0.18, blue: 0.14, alpha: 1)),
         VillagePin(id: "ky_dai", icon: "🛡", name: "Kỳ Đài", detail: "Chọn Tướng Đồng Hành (Bùi Thị Xuân, Trần Quang Diệu, Võ Văn Dũng...)", worldX: 4.6, worldZ: 2.4, travelX: 4.6, travelZ: 1.0, color: UIColor(red: 0.22, green: 0.46, blue: 0.72, alpha: 1)),
         VillagePin(id: "bep_huong", icon: "🍙", name: "Bếp Hương", detail: "Bà Hương — Gói Bánh Tét, Bánh Ít & Cháo Gà tiếp lương", worldX: 9.6, worldZ: 4.6, travelX: 8.8, travelZ: 4.4, color: UIColor(red: 0.84, green: 0.44, blue: 0.16, alpha: 1)),
-        VillagePin(id: "ben_song", icon: "🎣", name: "Bến Sông", detail: "Bác Năm Lưới — Câu cá kiếm Bạc & nướng cá hồi đầy HP", worldX: 2.6, worldZ: 7.8, travelX: 2.6, travelZ: 7.2, color: UIColor(red: 0.16, green: 0.56, blue: 0.78, alpha: 1))
+        VillagePin(id: "ben_song", icon: "🎣", name: "Bến Sông", detail: "Bác Năm Lưới — Câu cá kiếm Bạc & nướng cá hồi đầy HP", worldX: 2.6, worldZ: 7.8, travelX: 2.6, travelZ: 7.2, color: UIColor(red: 0.16, green: 0.56, blue: 0.78, alpha: 1)),
+        VillagePin(id: "nui_da", icon: "⛰", name: "Cổng Núi Đá", detail: "Cột Chuyển Khu phía Tây — Đi thẳng sang Núi Đá Tây Sơn đào Quặng & săn Sơn Tặc!", worldX: -15.5, worldZ: -0.2, travelX: -13.0, travelZ: -0.2, color: UIColor(red: 0.88, green: 0.56, blue: 0.18, alpha: 1)),
+        VillagePin(id: "ben_song_co", icon: "🌊", name: "Cổng Sông Cổ", detail: "Cột Chuyển Khu phía Nam — Sang Bến Sông Cổ hái Thảo Dược & săn Thủy Phỉ!", worldX: 0.4, worldZ: 8.2, travelX: 0.4, travelZ: 6.2, color: UIColor(red: 0.16, green: 0.72, blue: 0.88, alpha: 1)),
+        VillagePin(id: "thung_lung", icon: "🌾", name: "Cổng Thung Lũng", detail: "Cột Chuyển Khu Đông Nam — Sang Thung Lũng Lúa Vàng cày EXP & săn Mini-Boss!", worldX: 14.2, worldZ: 6.0, travelX: 11.8, travelZ: 5.4, color: UIColor(red: 0.88, green: 0.72, blue: 0.18, alpha: 1))
     ]
 
     // Tọa độ tương đối 15 Chiến Trường trên bản đồ chiến dịch Đại Việt (Trung Bộ -> Nam Bộ -> Bắc Bộ & Biển Đông)

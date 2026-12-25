@@ -25,6 +25,17 @@ final class World3DController {
         let radius: Float
     }
 
+    struct MapPortalSpot {
+        let id: String
+        let label: String
+        let x: Float
+        let z: Float
+        let color: UIColor
+        let targetMode: GameWorldMode
+        let spawnX: Float
+        let spawnZ: Float
+    }
+
     final class ResourceSpot3D {
         enum Kind { case herb, ore }
         let id: String
@@ -204,6 +215,12 @@ final class World3DController {
     var villageWindows: [SCNNode] = []
     var obstacles: [ObstacleCircle] = []
     var interactables: [InteractiveSpot] = []
+    var mapPortals: [MapPortalSpot] = []
+    var villageNPCTags: [(name: String, x: Float, z: Float, color: UIColor)] = []
+    var pendingSpawnOverride: (x: Float, z: Float)?
+    var portalTransitionCooldown: Float = 0
+    var freeRoamRespawnTimer: Float = 0
+    var footstepDustTimer: Float = 0
     var resourceSpots: [ResourceSpot3D] = []
     var weatherParticles: [WeatherParticle3D] = []
     var weatherMode: WeatherType = .sunny
@@ -467,8 +484,8 @@ final class World3DController {
             switch self.mode {
             case .village:
                 self.openVillageMenuDialogue()
-            case .expedition:
-                self.enterMode(.village)
+            case .expedition, .freeRoam:
+                self.openFreeRoamMenuDialogue()
             case .battle, .grind, .guildBoss:
                 self.openBattlePauseDialogue()
             case .menu:
@@ -479,7 +496,35 @@ final class World3DController {
             self?.withSceneLock { self?.toggleHeroMount() }
         }
         hud.onOpenRPGHub = { [weak self] in
-            self?.openRPGHubDialogue()
+            self?.openAnimatedInventory()
+        }
+        hud.onCloseInventory = { [weak self] in
+            self?.isDialogueBlocking = false
+        }
+        hud.onInvEquipBagIndex = { [weak self] idx in
+            self?.withSceneLock { self?.equipBagItemFromInventory(idx) }
+        }
+        hud.onInvSalvageAll = { [weak self] in
+            self?.withSceneLock { self?.salvageAllFromInventory() }
+        }
+        hud.onInvEnhanceSlot = { [weak self] slot in
+            self?.withSceneLock { self?.enhanceSlotFromInventory(slot) }
+        }
+        hud.onInvUseConsumable = { [weak self] key in
+            self?.withSceneLock { self?.useConsumableFromInventory(key) }
+        }
+        hud.onInvOpenMounts = { [weak self] in
+            self?.hud?.hideInventory()
+            self?.mountMenuPage = 0
+            self?.openMountShopDialogue()
+        }
+        hud.onInvOpenGrind = { [weak self] in
+            self?.hud?.hideInventory()
+            self?.openGrindMenuDialogue()
+        }
+        hud.onInvOpenGuild = { [weak self] in
+            self?.hud?.hideInventory()
+            self?.openGuildHubDialogue()
         }
         hud.onCloseQuestMap = { [weak self] in
             self?.isDialogueBlocking = false
@@ -548,8 +593,13 @@ final class World3DController {
             buildExpeditionWorld()
             heroHP = max(heroHP, prog.maxPlayerHealth)
             AudioManager.shared.playBGM(.village)
-            hud?.showBanner("Rừng Tre Thượng Đạo & Am Cổ",
-                            subtitle: "Hái thảo dược, khai thác quặng sắt, đánh sơn tặc hoặc thiền định cùng Vị Sư Già!")
+            hud?.showBanner("🌲 Rừng Tre Thượng Đạo & Am Cổ",
+                            subtitle: "Hái thảo dược, khai thác quặng, săn sơn tặc (quái tự hồi sinh) hoặc đi qua Cột Chuyển Khu!")
+        case .freeRoam(let zone):
+            buildFreeRoamWorld(zone: zone)
+            heroHP = max(heroHP, prog.maxPlayerHealth)
+            AudioManager.shared.playBGM(.village)
+            hud?.showBanner(zone.displayName, subtitle: zone.subtitle)
         case .battle(let idx):
             currentStageIndex = idx
             buildBattleWorld(stageIndex: idx)
@@ -579,6 +629,8 @@ final class World3DController {
         worldRoot.childNodes.forEach { $0.removeFromParentNode() }
         obstacles.removeAll()
         interactables.removeAll()
+        mapPortals.removeAll()
+        villageNPCTags.removeAll()
         resourceSpots.removeAll()
         weatherParticles.removeAll()
         farmPlotNodes.removeAll()
@@ -594,6 +646,7 @@ final class World3DController {
         transientVFX.removeAll()
         activePromptSpot = nil
         highlightedPlotIndex = nil
+        freeRoamRespawnTimer = 0
     }
 
     func spawnHero(atX x: Float, z: Float) {
@@ -602,9 +655,12 @@ final class World3DController {
         heroRig.applyArmor(prog.equippedArmor)
         heroRig.applyMount(prog.activeMount)
         heroRig.setHeldTool(selectedTool, swordLevel: prog.swordLevel)
-        heroX = x
-        heroZ = z
-        heroRig.root.position = SCNVector3(x, 0, z)
+        let finalX = pendingSpawnOverride?.x ?? x
+        let finalZ = pendingSpawnOverride?.z ?? z
+        pendingSpawnOverride = nil
+        heroX = finalX
+        heroZ = finalZ
+        heroRig.root.position = SCNVector3(finalX, 0, finalZ)
         worldRoot.addChildNode(heroRig.root)
     }
 
@@ -738,6 +794,7 @@ final class World3DController {
         invulnTimer = max(0, invulnTimer - dt)
         comboWindow = max(0, comboWindow - dt)
         speedBuffTimer = max(0, speedBuffTimer - dt)
+        portalTransitionCooldown = max(0, portalTransitionCooldown - dt)
 
         if parryTimer > 0 {
             parryTimer = max(0, parryTimer - dt)
@@ -774,12 +831,15 @@ final class World3DController {
         case .village:
             updateVillageCycleAndFarm(dt: dt)
             updateVillageInteractables()
-        case .expedition:
+            if !isDialogueBlocking { checkMapPortals(dt: dt) }
+        case .expedition, .freeRoam:
             updateExpeditionInteractables()
             updateEnemies(dt: dt)
             updateProjectiles(dt: dt)
             updateShockwaves(dt: dt)
             updateLootDrops(dt: dt)
+            updateFreeRoamRespawn(dt: dt)
+            if !isDialogueBlocking { checkMapPortals(dt: dt) }
         case .battle, .grind, .guildBoss:
             updateCompanions(dt: dt)
             updateEnemies(dt: dt)
@@ -791,6 +851,7 @@ final class World3DController {
         }
 
         updateCamera(dt: dt)
+        syncOverheadWorldTags()
 
         hudSyncTimer += dt
         if hudSyncTimer >= 0.08 {
@@ -832,6 +893,15 @@ final class World3DController {
         }
 
         heroRig.bodyPivot.opacity = (invulnTimer > 0 && Int(invulnTimer * 18) % 2 == 0) ? 0.55 : 1.0
+        heroRig.setKiAuraActive(heroFury >= 40, superMode: heroFury >= 100 || emperorModeTimer > 0)
+
+        if speedRatio > 0.45 && dashTimer <= 0 {
+            footstepDustTimer -= dt
+            if footstepDustTimer <= 0 {
+                footstepDustTimer = 0.19
+                spawnFootstepDust()
+            }
+        }
 
         let swingProgress: Float = swingTimer > 0 ? (1.0 - swingTimer / max(0.01, swingDuration)) : 0
         heroRig.updateAnimation(dt: dt, speedRatio: speedRatio, swingProgress: swingProgress, isDead: heroHP <= 0,
@@ -1141,7 +1211,7 @@ final class World3DController {
             if let plotIdx = highlightedPlotIndex {
                 return interactWithFarmPlot(plotIdx)
             }
-        } else if mode == .expedition {
+        } else if mode == .expedition || { if case .freeRoam = mode { return true }; return false }() {
             if let spot = activePromptSpot {
                 openInteraction(spot.id)
                 return true
@@ -2151,6 +2221,12 @@ final class World3DController {
             showFloating3D("+25 Bạc (Dẹp Sơn Tặc)", at: SCNVector3(ex, 1.8, ez), color: StardewHUDScene.goldAccent, big: true)
             hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
             syncHUDImmediately()
+        case .freeRoam(let zone):
+            let silverBonus = (zone == .goldenValley) ? 42 : ((zone == .ancientRiverbank) ? 34 : 30)
+            GameProgress.shared.silver += silverBonus
+            showFloating3D("+\(silverBonus) Bạc (Săn Dã Ngoại)", at: SCNVector3(ex, 1.8, ez), color: StardewHUDScene.goldAccent, big: true)
+            hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
+            syncHUDImmediately()
         case .battle:
             hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
             if aliveEnemyCount == 0 {
@@ -2402,7 +2478,7 @@ final class World3DController {
                 return
             }
             switch mode {
-            case .expedition:
+            case .expedition, .freeRoam:
                 showFloating3D("Rút về Làng Tây Sơn!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange, big: true)
                 enterMode(.village)
             case .grind(let tier):
@@ -2661,9 +2737,10 @@ final class World3DController {
         }
     }
 
-    func showFloating3D(_ text: String, at pos: SCNVector3, color: UIColor, big: Bool = false) {
-        guard let view = scnView, let hud = hud else { return }
+    func projectToHUD(_ pos: SCNVector3) -> CGPoint? {
+        guard let view = scnView, let hud = hud else { return nil }
         let projected = view.projectPoint(pos)
+        guard projected.z > 0 && projected.z < 1.0 else { return nil }
         let bw = max(1, view.bounds.width)
         let bh = max(1, view.bounds.height)
         let scale = max(bw / hud.size.width, bh / hud.size.height)
@@ -2671,7 +2748,229 @@ final class World3DController {
         let oy = (bh - hud.size.height * scale) / 2
         let sx = (CGFloat(projected.x) - ox) / scale
         let sy = hud.size.height - (CGFloat(projected.y) - oy) / scale
-        hud.spawnFloatingText(at: CGPoint(x: sx, y: sy), text: text, color: color, isBig: big)
+        return CGPoint(x: sx, y: sy)
+    }
+
+    func showFloating3D(_ text: String, at pos: SCNVector3, color: UIColor, big: Bool = false) {
+        guard let pt = projectToHUD(pos) else { return }
+        hud?.spawnFloatingText(at: pt, text: text, color: color, isBig: big)
+    }
+
+    func spawnFootstepDust() {
+        let dustMat = cachedEmissiveMaterial(key: "footstep_dust",
+                                             color: UIColor(red: 0.88, green: 0.82, blue: 0.70, alpha: 0.65),
+                                             emission: UIColor(white: 0.12, alpha: 1))
+        let geo = SCNSphere(radius: 0.14)
+        geo.firstMaterial = dustMat
+        let puff = SCNNode(geometry: geo)
+        let bx = heroX - sin(heroFacing) * 0.25 + Float.random(in: -0.14...0.14)
+        let bz = heroZ - cos(heroFacing) * 0.25 + Float.random(in: -0.14...0.14)
+        puff.position = SCNVector3(bx, 0.12, bz)
+        worldRoot.addChildNode(puff)
+        transientVFX.append(TransientVFX3D(node: puff, vx: -sin(heroFacing) * 0.6, vy: 0.65, vz: -cos(heroFacing) * 0.6,
+                                           scaleEnd: 2.1, life: 0.34))
+    }
+
+    func checkMapPortals(dt: Float) {
+        guard portalTransitionCooldown <= 0 && !mapPortals.isEmpty else { return }
+        for portal in mapPortals {
+            let d = hypot(heroX - portal.x, heroZ - portal.z)
+            if d <= 1.50 {
+                AudioManager.shared.play(.dash, volume: 0.88)
+                portalTransitionCooldown = 1.6
+                pendingSpawnOverride = (x: portal.spawnX, z: portal.spawnZ)
+                enterMode(portal.targetMode)
+                return
+            }
+        }
+    }
+
+    func updateFreeRoamRespawn(dt: Float) {
+        guard aliveEnemyCount <= 1 else {
+            freeRoamRespawnTimer = 0
+            return
+        }
+        freeRoamRespawnTimer += dt
+        if freeRoamRespawnTimer >= 10.0 {
+            freeRoamRespawnTimer = 0
+            if mode == .expedition {
+                spawnExpeditionMobs()
+            } else if case .freeRoam(let zone) = mode {
+                spawnFreeRoamMobs(for: zone)
+            }
+            for res in resourceSpots where res.harvested {
+                res.harvested = false
+                res.node.isHidden = false
+            }
+            AudioManager.shared.play(.morningChime, volume: 0.72)
+            showFloating3D("⚡ Quái & Tài Nguyên Đã Hồi Sinh!", at: SCNVector3(heroX, 2.3, heroZ),
+                           color: UIColor(red: 0.45, green: 0.95, blue: 1.0, alpha: 1), big: true)
+            hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
+        }
+    }
+
+    func syncOverheadWorldTags() {
+        guard let hud = hud else { return }
+        var tags: [OverheadTagData] = []
+        tags.reserveCapacity(26)
+
+        // 1. Bảng tên nhân vật chính Nguyễn Huệ (kiểu Ninja School / Ngọc Rồng Online!)
+        let prog = GameProgress.shared
+        let heroY: Float = prog.isMounted ? 2.55 : 2.15
+        if let hp = projectToHUD(SCNVector3(heroX, heroY, heroZ)) {
+            let tagColor = (heroFury >= 100) ? StardewHUDScene.goldAccent : UIColor(red: 0.56, green: 1.0, blue: 0.62, alpha: 1)
+            tags.append(OverheadTagData(screenPoint: hp, title: "Nguyễn Huệ • Lv.\(prog.heroLevel)", color: tagColor, hpRatio: nil, isBoss: false))
+        }
+
+        // 2. Bảng tên các Cột Chuyển Khu Phát Sáng (tối đa 4)
+        for portal in mapPortals {
+            if tags.count >= 26 { break }
+            if let pp = projectToHUD(SCNVector3(portal.x, 2.85, portal.z)) {
+                tags.append(OverheadTagData(screenPoint: pp, title: "➜ \(portal.label)", color: portal.color, hpRatio: nil, isBoss: false))
+            }
+        }
+
+        // 3. Bảng tên & thanh máu nổi của Quái vật / Boss đang sống
+        for enemy in enemies where !enemy.isDead {
+            if tags.count >= 26 { break }
+            let isBoss = (enemy.kind == .boss || enemy.kind == .elephant)
+            let ey: Float = isBoss ? 2.85 : 2.10
+            let pos = SCNVector3(enemy.rig.root.position.x, ey, enemy.rig.root.position.z)
+            if let ep = projectToHUD(pos) {
+                let ratio = CGFloat(enemy.hp) / CGFloat(max(1, enemy.maxHP))
+                let col: UIColor = isBoss
+                    ? UIColor(red: 1.0, green: 0.74, blue: 0.24, alpha: 1)
+                    : UIColor(red: 1.0, green: 0.88, blue: 0.82, alpha: 1)
+                tags.append(OverheadTagData(screenPoint: ep, title: enemy.name, color: col, hpRatio: ratio, isBoss: isBoss))
+            }
+        }
+
+        // 4. Bảng tên NPC gần nhân vật (trong bán kính 11m để cảnh thoáng sạch!)
+        for npc in villageNPCTags {
+            if tags.count >= 26 { break }
+            if hypot(heroX - npc.x, heroZ - npc.z) <= 11.5,
+               let np = projectToHUD(SCNVector3(npc.x, 2.10, npc.z)) {
+                tags.append(OverheadTagData(screenPoint: np, title: npc.name, color: npc.color, hpRatio: nil, isBoss: false))
+            }
+        }
+
+        hud.updateOverheadTags(tags)
+    }
+
+    // MARK: - Hành Trang Hoạt Họa & Menu Dã Ngoại
+
+    func openAnimatedInventory() {
+        isDialogueBlocking = true
+        hud?.showInventory()
+    }
+
+    func openFreeRoamMenuDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let zoneTitle: String = {
+            if case .freeRoam(let z) = mode { return z.displayName }
+            return "🌲 Rừng Tre Thượng Đạo"
+        }()
+        hud?.showDialogue(DialoguePayload(
+            speaker: "\(zoneTitle) • Dã Ngoại Mở",
+            portrait: .hero,
+            text: "Đi thẳng vào các Cột Ánh Sáng Xoay để chuyển khu liên thông 5 bản đồ! Quái vật & tài nguyên dã ngoại tự động hồi sinh sau 10 giây.",
+            choices: [
+                DialogueChoice(id: "to_village", title: "🏡 Về Làng Tây Sơn", isPrimary: true),
+                DialogueChoice(id: "open_quest_map", title: "🗺 Bản Đồ & NV", isPrimary: true),
+                DialogueChoice(id: "open_skills_active", title: "⚔ Kỹ Năng (\(prog.skillPoints)SP)", isPrimary: false),
+                DialogueChoice(id: "close", title: "Tiếp Tục", isPrimary: false)
+            ]
+        ))
+    }
+
+    private func equipBagItemFromInventory(_ idx: Int) {
+        let prog = GameProgress.shared
+        let oldMax = max(1, prog.maxPlayerHealth)
+        let hpRatio = Double(heroHP) / Double(oldMax)
+        if let eqItem = prog.equipGearFromBag(at: idx) {
+            heroHP = min(prog.maxPlayerHealth, max(1, Int(round(hpRatio * Double(prog.maxPlayerHealth)))))
+            AudioManager.shared.play(.pickupGold, volume: 0.85)
+            showFloating3D("⚔ Mặc: \(eqItem.name)!", at: SCNVector3(heroX, 2.1, heroZ), color: eqItem.rarity.color, big: true)
+            syncHUDImmediately()
+            hud?.refreshInventoryIfVisible()
+        }
+    }
+
+    private func salvageAllFromInventory() {
+        let prog = GameProgress.shared
+        let res = prog.salvageAllBagGear()
+        if res.count > 0 {
+            AudioManager.shared.play(.pickupGold, volume: 0.90)
+            showFloating3D("♻ Bán \(res.count) món: +\(res.silver)B +\(res.essence) Tinh Thiết!",
+                           at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            syncHUDImmediately()
+            hud?.refreshInventoryIfVisible()
+        }
+    }
+
+    private func enhanceSlotFromInventory(_ slot: GearSlot) {
+        let prog = GameProgress.shared
+        if prog.enhanceGearSlot(slot) {
+            AudioManager.shared.play(.forgeHammer, volume: 0.94)
+            spawn3DSparks(at: SCNVector3(heroX, 1.3, heroZ), color: StardewHUDScene.goldAccent, count: 14)
+            showFloating3D("✨ \(slot.title) lên +\(prog.gearEnhanceLevel(for: slot))!",
+                           at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            syncHUDImmediately()
+            hud?.refreshInventoryIfVisible()
+        } else {
+            let c = prog.enhanceCost(for: slot)
+            showFloating3D("Cần \(c.essence) Tinh Thiết & \(c.silver) Bạc!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+        }
+    }
+
+    private func useConsumableFromInventory(_ key: String) {
+        let prog = GameProgress.shared
+        switch key {
+        case "banhTet":
+            _ = eatBanhTet()
+        case "banhIt":
+            if prog.banhItCount > 0 {
+                prog.banhItCount -= 1
+                heroHP = min(prog.maxPlayerHealth, heroHP + 35)
+                speedBuffTimer = 25.0
+                AudioManager.shared.play(.eatCrunch, volume: 0.85)
+                showFloating3D("+35 HP & Tăng Tốc 25s!", at: SCNVector3(heroX, 2.0, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            }
+        case "chaoGa":
+            if prog.chaoGaCount > 0 {
+                prog.chaoGaCount -= 1
+                heroHP = prog.maxPlayerHealth
+                heroFury = min(100, heroFury + 50)
+                AudioManager.shared.play(.eatCrunch, volume: 0.90)
+                showFloating3D("Cháo Gà: Đầy HP & +50 Nộ!", at: SCNVector3(heroX, 2.0, heroZ), color: UIColor(red: 0.42, green: 0.98, blue: 0.56, alpha: 1), big: true)
+            }
+        case "potion":
+            if prog.potionCount > 0 {
+                prog.potionCount -= 1
+                let heal = Int(Double(prog.maxPlayerHealth) * 0.60) + (prog.buildingLevel(.apothecary) - 1) * 15
+                heroHP = min(prog.maxPlayerHealth, heroHP + heal)
+                invulnTimer = max(invulnTimer, 3.0)
+                AudioManager.shared.play(.pickupHeal, volume: 0.90)
+                showFloating3D("+\(heal) HP & Khiên 3s!", at: SCNVector3(heroX, 2.0, heroZ), color: UIColor(red: 0.35, green: 0.98, blue: 0.58, alpha: 1), big: true)
+            }
+        case "expElixir":
+            if prog.expElixirs > 0 {
+                prog.expElixirs -= 1
+                awardHeroEXP(250, at: SCNVector3(heroX, 2.1, heroZ))
+            }
+        case "fish":
+            if prog.fishCount > 0 {
+                prog.fishCount -= 1
+                heroHP = prog.maxPlayerHealth
+                AudioManager.shared.play(.eatCrunch, volume: 0.85)
+                showFloating3D("Cá Nướng: Đầy Máu!", at: SCNVector3(heroX, 2.0, heroZ), color: UIColor(red: 0.42, green: 0.96, blue: 0.50, alpha: 1), big: true)
+            }
+        default:
+            break
+        }
+        syncHUDImmediately()
+        hud?.refreshInventoryIfVisible()
     }
 
     func performSleepToNextDay(auto: Bool) {
@@ -2695,6 +2994,7 @@ final class World3DController {
         isDialogueBlocking = false
         hud?.hideDialogue()
         hud?.hideQuestMap()
+        hud?.hideInventory()
     }
 
     func openQuestMap(tab: QuestMapOverlay.MapTab? = nil) {
@@ -2739,7 +3039,7 @@ final class World3DController {
         case .keyboardQ, .keyboardE, .keyboardU: _ = withSceneLock { performActiveSkill() }
         case .keyboardL, .keyboardC: _ = withSceneLock { performSkill() }
         case .keyboardM: withSceneLock { toggleHeroMount() }
-        case .keyboardB: openRPGHubDialogue()
+        case .keyboardB: openAnimatedInventory()
         case .keyboardTab: openQuestMap()
         case .keyboard1: withSceneLock { selectHotbar(.sword) }
         case .keyboard2: withSceneLock { selectHotbar(.hoe) }
@@ -2749,7 +3049,8 @@ final class World3DController {
         case .keyboardEscape, .keyboardP:
             if isDialogueBlocking { closeDialogue() }
             else if mode == .village { openVillageMenuDialogue() }
-            else if mode == .expedition { enterMode(.village) }
+            else if mode == .expedition { openFreeRoamMenuDialogue() }
+            else if case .freeRoam = mode { openFreeRoamMenuDialogue() }
             else if case .battle = mode { openBattlePauseDialogue() }
             else if case .grind = mode { openBattlePauseDialogue() }
             else if case .guildBoss = mode { openBattlePauseDialogue() }

@@ -1,12 +1,35 @@
 import Foundation
 import UIKit
 
-// MARK: - Chế độ chơi & Công cụ thanh Hotbar kiểu Stardew Valley
+// MARK: - Chế độ chơi & 5 Khu Vực Mở Tự Do Liên Thông (Kiểu Ninja School / Ngọc Rồng Online)
+
+enum FreeRoamZone: String, CaseIterable {
+    case rockyHighlands    // Núi Đá & Hẻm Quặng Tây Sơn (Tây Làng)
+    case ancientRiverbank  // Bến Sông Cổ & Rừng Dừa (Nam Làng)
+    case goldenValley      // Thung Lũng Lúa Vàng & Đồi Doanh Trại (Đông Nam Làng)
+
+    var displayName: String {
+        switch self {
+        case .rockyHighlands:   return "⛰ Núi Đá Tây Sơn"
+        case .ancientRiverbank: return "🌊 Bến Sông Cổ"
+        case .goldenValley:     return "🌾 Thung Lũng Lúa Vàng"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .rockyHighlands:   return "Khai thác Quặng Sắt hiếm, săn Sơn Tặc & Thủ Lĩnh Sơn Tặc (Quái tự hồi sinh!)"
+        case .ancientRiverbank: return "Bến sông cổ, hái Thảo Dược & săn Thủy Phỉ rơi đồ quý (Quái tự hồi sinh!)"
+        case .goldenValley:     return "Đồng lúa vàng rộng lớn, luyện cấp & săn Tướng Tuần Tiễu rơi đồ Sử Thi!"
+        }
+    }
+}
 
 enum GameWorldMode: Equatable {
     case menu
     case village
     case expedition      // Rừng Tre Thượng Đạo & Am Cổ khám phá tự do
+    case freeRoam(zone: FreeRoamZone) // 3 khu dã ngoại mở liên thông cổng dịch chuyển 3D!
     case battle(levelIndex: Int)
     case grind(tier: Int) // Cày Ải vô tận 3 đợt quái + Boss Ải rơi đồ quý!
     case guildBoss        // Đột Kích Boss Bang Hội thưởng điểm Cống Hiến & Rương Truyền Thuyết!

@@ -33,6 +33,8 @@ final class CharacterRig3D {
     private var windupRingNode: SCNNode?
     private var auraRingNode: SCNNode?
     private var auraSubRings: [SCNNode] = []
+    private var kiAuraNode: SCNNode?
+    private var kiAuraSuper: Bool = false
     private var parryShieldNode: SCNNode?
     private var fireBladeOverlay: SCNNode?
     private var mountLegPivots: [SCNNode] = []
@@ -742,6 +744,39 @@ final class CharacterRig3D {
         }
     }
 
+    /// Hào quang Nội Lực / Ki dưới chân nhân vật kiểu Ngọc Rồng / Ninja School (vàng lam khi Nộ ≥ 40, bùng cháy khi Nộ 100!).
+    func setKiAuraActive(_ active: Bool, superMode: Bool) {
+        if active {
+            if kiAuraNode == nil || kiAuraSuper != superMode {
+                kiAuraNode?.removeFromParentNode()
+                kiAuraSuper = superMode
+                let holder = SCNNode()
+                holder.position = SCNVector3(0, 0.08, 0)
+
+                let col = superMode
+                    ? UIColor(red: 1.0, green: 0.72, blue: 0.14, alpha: 1)
+                    : UIColor(red: 0.36, green: 0.88, blue: 1.0, alpha: 1)
+                let ring = SCNNode(geometry: SCNTorus(ringRadius: superMode ? 0.66 : 0.56, pipeRadius: superMode ? 0.048 : 0.032))
+                ring.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(col, intensity: superMode ? 0.90 : 0.65)
+                holder.addChildNode(ring)
+
+                let streakCount = superMode ? 6 : 3
+                for i in 0..<streakCount {
+                    let a = Float(i) * (2.0 * .pi / Float(streakCount))
+                    let streak = SCNNode(geometry: SCNCone(topRadius: 0.008, bottomRadius: 0.045, height: superMode ? 0.92 : 0.55))
+                    streak.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(col, intensity: superMode ? 0.85 : 0.55)
+                    streak.position = SCNVector3(cos(a) * 0.48, superMode ? 0.45 : 0.28, sin(a) * 0.48)
+                    holder.addChildNode(streak)
+                }
+                root.addChildNode(holder)
+                kiAuraNode = holder
+            }
+            kiAuraNode?.isHidden = false
+        } else {
+            kiAuraNode?.isHidden = true
+        }
+    }
+
     func setParryShieldActive(_ active: Bool) {
         if active {
             if parryShieldNode == nil {
@@ -1050,6 +1085,12 @@ final class CharacterRig3D {
             for (i, sub) in auraSubRings.enumerated() {
                 sub.eulerAngles.y += dt * (i == 0 ? 5.6 : -6.2)
             }
+        }
+
+        if let ki = kiAuraNode, !ki.isHidden {
+            ki.eulerAngles.y += dt * (kiAuraSuper ? 5.2 : 2.8)
+            let p = 1.0 + sin(walkPhase * 3.2) * (kiAuraSuper ? 0.09 : 0.05)
+            ki.scale = SCNVector3(p, 1.0, p)
         }
 
         if let shield = parryShieldNode, !shield.isHidden {
@@ -2359,6 +2400,73 @@ enum WorldProps3D {
             mtn.geometry?.firstMaterial = farMat
             mtn.position = SCNVector3(px, Float(h * 0.44), pz)
             root.addChildNode(mtn)
+        }
+        return root
+    }
+
+    /// Cột Chuyển Khu Phát Sáng 3D kiểu Ninja School / Chú Bé Rồng (đi thẳng vào để chuyển map mượt mà!).
+    static func makeMapPortal3D(color: UIColor = UIColor(red: 0.24, green: 0.90, blue: 1.0, alpha: 1)) -> SCNNode {
+        let root = SCNNode()
+        let glowMat = VFX3DFactory.additiveMaterial(color, intensity: 0.92)
+        let coreMat = VFX3DFactory.additiveMaterial(.white, intensity: 0.98)
+
+        // Vòng sáng nền mặt đất xoay tròn
+        let baseRing = SCNNode(geometry: SCNTorus(ringRadius: 0.95, pipeRadius: 0.07))
+        baseRing.geometry?.firstMaterial = glowMat
+        baseRing.position = SCNVector3(0, 0.10, 0)
+        baseRing.runAction(.repeatForever(.rotateBy(x: 0, y: 2.8, z: 0, duration: 1.6)))
+        root.addChildNode(baseRing)
+
+        // Vòng xoáy thứ 2 xoay ngược nghiêng
+        let swirlRing = SCNNode(geometry: SCNTorus(ringRadius: 0.72, pipeRadius: 0.045))
+        swirlRing.geometry?.firstMaterial = coreMat
+        swirlRing.position = SCNVector3(0, 0.95, 0)
+        swirlRing.eulerAngles.x = 0.55
+        swirlRing.runAction(.repeatForever(.rotateBy(x: 0, y: -3.2, z: 0, duration: 1.4)))
+        root.addChildNode(swirlRing)
+
+        // Cột ánh sáng chuyển khu vươn lên trời
+        let beam = SCNNode(geometry: SCNCylinder(radius: 0.48, height: 3.4))
+        beam.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(color, intensity: 0.36)
+        beam.position = SCNVector3(0, 1.75, 0)
+        root.addChildNode(beam)
+
+        // Tinh thể chỉ đường bay lên xuống ở đỉnh cột
+        let crystal = SCNNode(geometry: SCNBox(width: 0.34, height: 0.34, length: 0.34, chamferRadius: 0.05))
+        crystal.geometry?.firstMaterial = coreMat
+        crystal.position = SCNVector3(0, 2.35, 0)
+        crystal.runAction(.repeatForever(.group([
+            .rotateBy(x: 0.7, y: 2.4, z: 0.5, duration: 1.5),
+            .sequence([.moveBy(x: 0, y: 0.25, z: 0, duration: 0.75), .moveBy(x: 0, y: -0.25, z: 0, duration: 0.75)])
+        ])))
+        root.addChildNode(crystal)
+        return root
+    }
+
+    /// Đám mây bông 3D trôi lững lờ trên nền trời cao (tạo bầu không khí phiêu lưu Ninja School / Ngọc Rồng!).
+    static func makeSkyClouds() -> SCNNode {
+        let root = SCNNode()
+        let cloudMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 1.0, green: 0.99, blue: 0.96, alpha: 0.88),
+                                                metalness: 0.0, roughness: 0.95,
+                                                emission: UIColor(white: 0.28, alpha: 1))
+        let cloudCenters: [(Float, Float, Float, Float)] = [
+            (-16, 11.5, -16, 1.2), (-3, 12.6, -18, 1.45), (11, 11.8, -15, 1.3), (22, 12.2, -17, 1.1)
+        ]
+        for (cx, cy, cz, s) in cloudCenters {
+            let cNode = SCNNode()
+            cNode.position = SCNVector3(cx, cy, cz)
+            for (ox, oy, r) in [(-1.1, 0.0, CGFloat(1.0)), (0.0, 0.35, CGFloat(1.35)), (1.2, -0.05, CGFloat(0.95))] as [(Float, Float, CGFloat)] {
+                let puff = SCNNode(geometry: SCNSphere(radius: r))
+                puff.scale = SCNVector3(1.3 * s, 0.65 * s, 0.85 * s)
+                puff.geometry?.firstMaterial = cloudMat
+                puff.position = SCNVector3(ox * s, oy * s, 0)
+                cNode.addChildNode(puff)
+            }
+            cNode.runAction(.repeatForever(.sequence([
+                .moveBy(x: 4.5, y: 0, z: 0, duration: 14.0),
+                .moveBy(x: -4.5, y: 0, z: 0, duration: 14.0)
+            ])))
+            root.addChildNode(cNode)
         }
         return root
     }

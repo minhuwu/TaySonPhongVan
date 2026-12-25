@@ -655,6 +655,218 @@ enum ProceduralTextures3D {
         return tex
     }
 
+    // MARK: - Biểu Tượng Đồ Trong Túi Đồ & Trang Bị Phong Cách MMORPG (Ninja School / Ngọc Rồng)
+
+    enum BagIconKind: String {
+        case sword1, sword2, sword3, sword4
+        case jadeCharm, warRing, battleCloak
+        case banhTet, banhIt, chaoGa, potion, expElixir
+        case essence, guildToken, herb, ore, fish
+    }
+
+    static func makeBagItemTexture(_ kind: BagIconKind, rarity: LootRarity? = nil) -> SKTexture {
+        let rRaw = rarity?.rawValue ?? -1
+        let key = "bag_icon_\(kind.rawValue)_r\(rRaw)"
+        let img = cached(key, size: CGSize(width: 128, height: 128)) { g, sz in
+            // Nền tròn ánh sáng mềm theo phẩm chất (để khi animate xoay/nhịp nổi bật như đồ phát sáng NSO/NRO!)
+            let auraCol: UIColor
+            if let r = rarity {
+                auraCol = r.color
+            } else {
+                switch kind {
+                case .sword4, .expElixir: auraCol = UIColor(red: 1.0, green: 0.78, blue: 0.18, alpha: 1)
+                case .sword3, .guildToken: auraCol = UIColor(red: 1.0, green: 0.44, blue: 0.16, alpha: 1)
+                case .sword2, .essence, .fish: auraCol = UIColor(red: 0.36, green: 0.84, blue: 1.0, alpha: 1)
+                case .banhTet, .potion, .herb: auraCol = UIColor(red: 0.34, green: 0.90, blue: 0.48, alpha: 1)
+                default: auraCol = UIColor(red: 0.96, green: 0.84, blue: 0.48, alpha: 1)
+                }
+            }
+            auraCol.withAlphaComponent(0.24).setFill()
+            g.fillEllipse(in: CGRect(x: 10, y: 10, width: 108, height: 108))
+            auraCol.withAlphaComponent(0.18).setFill()
+            g.fillEllipse(in: CGRect(x: 24, y: 24, width: 80, height: 80))
+
+            let darkStroke = UIColor(red: 0.14, green: 0.08, blue: 0.04, alpha: 1)
+            let gold = UIColor(red: 1.0, green: 0.84, blue: 0.28, alpha: 1)
+
+            switch kind {
+            case .sword1, .sword2, .sword3, .sword4:
+                // Đao/Kiếm Tây Sơn cong sắc bén phát sáng theo cấp!
+                let bladeCol: UIColor = (kind == .sword1) ? UIColor(red: 0.88, green: 0.93, blue: 0.99, alpha: 1)
+                    : (kind == .sword2 ? UIColor(red: 0.44, green: 0.90, blue: 1.0, alpha: 1)
+                    : (kind == .sword3 ? UIColor(red: 1.0, green: 0.86, blue: 0.30, alpha: 1)
+                    : UIColor(red: 1.0, green: 0.46, blue: 0.16, alpha: 1)))
+                let blade = UIBezierPath()
+                blade.move(to: CGPoint(x: 34, y: 92))
+                blade.addQuadCurve(to: CGPoint(x: 106, y: 20), controlPoint: CGPoint(x: 84, y: 66))
+                blade.addQuadCurve(to: CGPoint(x: 92, y: 18), controlPoint: CGPoint(x: 104, y: 14))
+                blade.addQuadCurve(to: CGPoint(x: 26, y: 84), controlPoint: CGPoint(x: 64, y: 48))
+                blade.close()
+                bladeCol.setFill(); blade.fill()
+                darkStroke.setStroke(); blade.lineWidth = 3.5; blade.stroke()
+                // Sống sáng giữa lưỡi kiếm
+                UIColor.white.withAlphaComponent(0.85).setStroke()
+                let glint = UIBezierPath()
+                glint.move(to: CGPoint(x: 42, y: 78)); glint.addQuadCurve(to: CGPoint(x: 98, y: 24), controlPoint: CGPoint(x: 76, y: 54))
+                glint.lineWidth = 3; glint.lineCapStyle = .round; glint.stroke()
+                // Chắn tay vàng + cán gỗ + tua đỏ
+                let hilt = UIBezierPath()
+                hilt.move(to: CGPoint(x: 22, y: 72)); hilt.addLine(to: CGPoint(x: 50, y: 100))
+                gold.setStroke(); hilt.lineWidth = 10; hilt.lineCapStyle = .round; hilt.stroke()
+                let grip = UIBezierPath()
+                grip.move(to: CGPoint(x: 34, y: 88)); grip.addLine(to: CGPoint(x: 18, y: 106))
+                UIColor(red: 0.46, green: 0.16, blue: 0.10, alpha: 1).setStroke()
+                grip.lineWidth = 11; grip.lineCapStyle = .round; grip.stroke()
+                UIColor(red: 0.90, green: 0.16, blue: 0.14, alpha: 1).setFill()
+                g.fillEllipse(in: CGRect(x: 10, y: 100, width: 16, height: 16))
+
+            case .jadeCharm:
+                // Bội Ngọc tròn chạm khắc + dây tua lụa đỏ!
+                let outer = UIBezierPath(ovalIn: CGRect(x: 30, y: 20, width: 68, height: 68))
+                auraCol.setFill(); outer.fill()
+                gold.setStroke(); outer.lineWidth = 6; outer.stroke()
+                let hole = UIBezierPath(ovalIn: CGRect(x: 52, y: 42, width: 24, height: 24))
+                darkStroke.withAlphaComponent(0.75).setFill(); hole.fill()
+                gold.setStroke(); hole.lineWidth = 3.5; hole.stroke()
+                // Ánh sáng ngọc
+                UIColor.white.withAlphaComponent(0.85).setFill()
+                g.fillEllipse(in: CGRect(x: 40, y: 28, width: 14, height: 10))
+                // Tua đỏ phía dưới
+                let tassel = UIBezierPath()
+                tassel.move(to: CGPoint(x: 64, y: 88)); tassel.addLine(to: CGPoint(x: 52, y: 114))
+                tassel.move(to: CGPoint(x: 64, y: 88)); tassel.addLine(to: CGPoint(x: 64, y: 116))
+                tassel.move(to: CGPoint(x: 64, y: 88)); tassel.addLine(to: CGPoint(x: 76, y: 114))
+                UIColor(red: 0.92, green: 0.16, blue: 0.14, alpha: 1).setStroke()
+                tassel.lineWidth = 5; tassel.lineCapStyle = .round; tassel.stroke()
+
+            case .warRing:
+                // Nhẫn Võ Tướng vòng vàng đính bảo ngọc tỏa sáng!
+                let band = UIBezierPath(ovalIn: CGRect(x: 26, y: 42, width: 76, height: 66))
+                gold.setStroke(); band.lineWidth = 14; band.stroke()
+                darkStroke.setStroke(); band.lineWidth = 3; band.stroke()
+                let gem = UIBezierPath()
+                gem.move(to: CGPoint(x: 64, y: 14))
+                gem.addLine(to: CGPoint(x: 84, y: 34))
+                gem.addLine(to: CGPoint(x: 64, y: 54))
+                gem.addLine(to: CGPoint(x: 44, y: 34))
+                gem.close()
+                auraCol.setFill(); gem.fill()
+                UIColor.white.setStroke(); gem.lineWidth = 3; gem.stroke()
+                UIColor.white.withAlphaComponent(0.9).setFill()
+                g.fillEllipse(in: CGRect(x: 56, y: 24, width: 10, height: 10))
+
+            case .battleCloak:
+                // Phi Phong Chiến Bào phấp phới viền kim tuyến!
+                let cloak = UIBezierPath()
+                cloak.move(to: CGPoint(x: 40, y: 22))
+                cloak.addLine(to: CGPoint(x: 88, y: 22))
+                cloak.addQuadCurve(to: CGPoint(x: 108, y: 108), controlPoint: CGPoint(x: 104, y: 66))
+                cloak.addQuadCurve(to: CGPoint(x: 20, y: 108), controlPoint: CGPoint(x: 64, y: 94))
+                cloak.addQuadCurve(to: CGPoint(x: 40, y: 22), controlPoint: CGPoint(x: 24, y: 66))
+                cloak.close()
+                auraCol.setFill(); cloak.fill()
+                gold.setStroke(); cloak.lineWidth = 5; cloak.stroke()
+                // Khóa vai vàng đôi
+                gold.setFill()
+                g.fillEllipse(in: CGRect(x: 34, y: 18, width: 16, height: 16))
+                g.fillEllipse(in: CGRect(x: 78, y: 18, width: 16, height: 16))
+                let chain = UIBezierPath()
+                chain.move(to: CGPoint(x: 46, y: 28)); chain.addQuadCurve(to: CGPoint(x: 82, y: 28), controlPoint: CGPoint(x: 64, y: 40))
+                gold.setStroke(); chain.lineWidth = 4; chain.stroke()
+
+            case .banhTet:
+                let cake = UIBezierPath(roundedRect: CGRect(x: 20, y: 40, width: 88, height: 48), cornerRadius: 20)
+                UIColor(red: 0.22, green: 0.64, blue: 0.28, alpha: 1).setFill(); cake.fill()
+                darkStroke.setStroke(); cake.lineWidth = 4; cake.stroke()
+                gold.setStroke(); g.setLineWidth(5)
+                for x in [44, 64, 84] as [CGFloat] {
+                    g.move(to: CGPoint(x: x, y: 40)); g.addLine(to: CGPoint(x: x, y: 88)); g.strokePath()
+                }
+
+            case .banhIt:
+                let tri = UIBezierPath()
+                tri.move(to: CGPoint(x: 64, y: 20)); tri.addLine(to: CGPoint(x: 104, y: 96)); tri.addLine(to: CGPoint(x: 24, y: 96)); tri.close()
+                UIColor(red: 0.30, green: 0.72, blue: 0.34, alpha: 1).setFill(); tri.fill()
+                gold.setStroke(); tri.lineWidth = 4; tri.stroke()
+
+            case .chaoGa:
+                let bowl = UIBezierPath(roundedRect: CGRect(x: 22, y: 54, width: 84, height: 46), byRoundingCorners: [.bottomLeft, .bottomRight], cornerRadii: CGSize(width: 34, height: 34))
+                UIColor(red: 0.86, green: 0.24, blue: 0.18, alpha: 1).setFill(); bowl.fill()
+                gold.setStroke(); bowl.lineWidth = 4; bowl.stroke()
+                UIColor(red: 0.99, green: 0.92, blue: 0.70, alpha: 1).setFill()
+                g.fillEllipse(in: CGRect(x: 26, y: 44, width: 76, height: 22))
+                // Khói nóng
+                UIColor.white.withAlphaComponent(0.8).setStroke(); g.setLineWidth(3.5)
+                for x in [46, 64, 82] as [CGFloat] {
+                    g.move(to: CGPoint(x: x, y: 38)); g.addQuadCurve(to: CGPoint(x: x + 4, y: 18), controlPoint: CGPoint(x: x - 6, y: 28)); g.strokePath()
+                }
+
+            case .potion, .expElixir:
+                let liquid = (kind == .potion) ? UIColor(red: 0.22, green: 0.88, blue: 0.46, alpha: 1) : UIColor(red: 1.0, green: 0.78, blue: 0.16, alpha: 1)
+                let bottle = UIBezierPath(ovalIn: CGRect(x: 30, y: 42, width: 68, height: 68))
+                liquid.setFill(); bottle.fill()
+                UIColor.white.setStroke(); bottle.lineWidth = 4; bottle.stroke()
+                let neck = UIBezierPath(roundedRect: CGRect(x: 50, y: 22, width: 28, height: 24), cornerRadius: 5)
+                UIColor(red: 0.86, green: 0.92, blue: 0.98, alpha: 0.9).setFill(); neck.fill()
+                let cork = UIBezierPath(roundedRect: CGRect(x: 52, y: 12, width: 24, height: 14), cornerRadius: 4)
+                UIColor(red: 0.62, green: 0.38, blue: 0.18, alpha: 1).setFill(); cork.fill()
+                UIColor.white.withAlphaComponent(0.85).setFill()
+                g.fillEllipse(in: CGRect(x: 42, y: 54, width: 16, height: 14))
+
+            case .essence:
+                // Tinh Thiết phát sáng xanh lam dạng tinh thể pha lê
+                let cry = UIBezierPath()
+                cry.move(to: CGPoint(x: 64, y: 14)); cry.addLine(to: CGPoint(x: 98, y: 56))
+                cry.addLine(to: CGPoint(x: 64, y: 112)); cry.addLine(to: CGPoint(x: 30, y: 56)); cry.close()
+                UIColor(red: 0.32, green: 0.82, blue: 1.0, alpha: 1).setFill(); cry.fill()
+                UIColor.white.setStroke(); cry.lineWidth = 4; cry.stroke()
+                let inner = UIBezierPath()
+                inner.move(to: CGPoint(x: 64, y: 28)); inner.addLine(to: CGPoint(x: 82, y: 56))
+                inner.addLine(to: CGPoint(x: 64, y: 92)); inner.addLine(to: CGPoint(x: 46, y: 56)); inner.close()
+                UIColor.white.withAlphaComponent(0.55).setFill(); inner.fill()
+
+            case .guildToken:
+                let plaque = UIBezierPath(roundedRect: CGRect(x: 34, y: 18, width: 60, height: 92), cornerRadius: 12)
+                UIColor(red: 0.82, green: 0.14, blue: 0.14, alpha: 1).setFill(); plaque.fill()
+                gold.setStroke(); plaque.lineWidth = 5; plaque.stroke()
+                gold.setFill(); g.fillEllipse(in: CGRect(x: 48, y: 48, width: 32, height: 32))
+
+            case .herb:
+                let leafCol = UIColor(red: 0.24, green: 0.82, blue: 0.44, alpha: 1)
+                for (dx, rot) in [(-18, -0.4), (18, 0.4), (0, 0.0)] as [(CGFloat, CGFloat)] {
+                    g.saveGState()
+                    g.translateBy(x: 64 + dx, y: 66)
+                    g.rotate(by: rot)
+                    leafCol.setFill()
+                    g.fillEllipse(in: CGRect(x: -14, y: -32, width: 28, height: 54))
+                    g.restoreGState()
+                }
+                gold.setFill(); g.fillEllipse(in: CGRect(x: 54, y: 24, width: 20, height: 20))
+
+            case .ore:
+                let rock = UIBezierPath(roundedRect: CGRect(x: 24, y: 34, width: 80, height: 64), cornerRadius: 18)
+                UIColor(red: 0.40, green: 0.44, blue: 0.50, alpha: 1).setFill(); rock.fill()
+                darkStroke.setStroke(); rock.lineWidth = 4; rock.stroke()
+                UIColor(red: 0.78, green: 0.90, blue: 1.0, alpha: 1).setFill()
+                g.fill(CGRect(x: 40, y: 46, width: 18, height: 16))
+                g.fill(CGRect(x: 68, y: 58, width: 20, height: 16))
+
+            case .fish:
+                let body = UIBezierPath(ovalIn: CGRect(x: 26, y: 42, width: 64, height: 42))
+                UIColor(red: 0.30, green: 0.72, blue: 0.96, alpha: 1).setFill(); body.fill()
+                darkStroke.setStroke(); body.lineWidth = 3.5; body.stroke()
+                let tail = UIBezierPath()
+                tail.move(to: CGPoint(x: 86, y: 63)); tail.addLine(to: CGPoint(x: 110, y: 42)); tail.addLine(to: CGPoint(x: 110, y: 84)); tail.close()
+                UIColor(red: 0.24, green: 0.62, blue: 0.88, alpha: 1).setFill(); tail.fill()
+                UIColor.white.setFill(); g.fillEllipse(in: CGRect(x: 38, y: 54, width: 10, height: 10))
+                UIColor.black.setFill(); g.fillEllipse(in: CGRect(x: 40, y: 56, width: 5, height: 5))
+            }
+        }
+        let tex = SKTexture(image: img)
+        tex.filteringMode = .linear
+        return tex
+    }
+
     static func material(image: UIImage, wrapScale: Float = 1.0, roughness: CGFloat = 0.85) -> SCNMaterial {
         let mat = SCNMaterial()
         mat.diffuse.contents = image

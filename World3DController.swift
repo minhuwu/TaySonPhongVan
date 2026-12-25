@@ -428,6 +428,18 @@ final class World3DController {
         hud.onOpenRPGHub = { [weak self] in
             self?.openRPGHubDialogue()
         }
+        hud.onCloseQuestMap = { [weak self] in
+            self?.isDialogueBlocking = false
+        }
+        hud.onMapFastTravel = { [weak self] x, z, name in
+            self?.withSceneLock { self?.fastTravelInVillage(toX: x, z: z, label: name) }
+        }
+        hud.onMapLaunchBattle = { [weak self] idx in
+            self?.enterMode(.battle(levelIndex: idx))
+        }
+        hud.onMapClaimSideQuest = { [weak self] in
+            self?.withSceneLock { self?.claimSideQuestFromMap() }
+        }
     }
 
     // MARK: - Chuyển cảnh: Menu 3D / Làng Tây Sơn / Rừng Thượng Đạo / Chiến Trường 3D
@@ -2434,6 +2446,34 @@ final class World3DController {
     func closeDialogue() {
         isDialogueBlocking = false
         hud?.hideDialogue()
+        hud?.hideQuestMap()
+    }
+
+    func openQuestMap(tab: QuestMapOverlay.MapTab? = nil) {
+        isDialogueBlocking = true
+        hud?.showQuestMap(heroX: heroX, heroZ: heroZ, isInVillage: mode == .village, initialTab: tab)
+    }
+
+    func fastTravelInVillage(toX x: Float, z: Float, label: String) {
+        isDialogueBlocking = false
+        guard mode == .village else { return }
+        heroX = min(max(x, Float(worldBounds.minX)), Float(worldBounds.maxX))
+        heroZ = min(max(z, Float(worldBounds.minY)), Float(worldBounds.maxY))
+        heroRig?.root.position = SCNVector3(heroX, 0, heroZ)
+        AudioManager.shared.play(.dash, volume: 0.85)
+        spawn3DSparks(at: SCNVector3(heroX, 1.0, heroZ), color: StardewHUDScene.goldAccent, count: 12)
+        showFloating3D("🧭 Đến \(label)!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+        syncHUDImmediately()
+    }
+
+    func claimSideQuestFromMap() {
+        let prog = GameProgress.shared
+        if let claimed = prog.claimSideQuestReward() {
+            AudioManager.shared.play(.victory, volume: 0.85)
+            showFloating3D("+\(claimed.rewardSilver)B +\(claimed.rewardRice)L +\(claimed.rewardSP)SP!",
+                           at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            syncHUDImmediately()
+        }
     }
 
     // MARK: - Hỗ trợ Bàn phím (Simulator / iPad)
@@ -2450,6 +2490,7 @@ final class World3DController {
         case .keyboardL, .keyboardC: _ = withSceneLock { performSkill() }
         case .keyboardM: withSceneLock { toggleHeroMount() }
         case .keyboardB: openRPGHubDialogue()
+        case .keyboardTab: openQuestMap()
         case .keyboard1: withSceneLock { selectHotbar(.sword) }
         case .keyboard2: withSceneLock { selectHotbar(.hoe) }
         case .keyboard3: withSceneLock { selectHotbar(.wateringCan) }

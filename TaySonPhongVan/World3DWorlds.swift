@@ -22,7 +22,7 @@ extension World3DController {
         ground.position = SCNVector3(0, -0.2, 0)
         worldRoot.addChildNode(ground)
 
-        // 2. Đường đất vàng ấm nối 10 khu vực trong làng
+        // 2. Đường đất vàng ấm + Quảng trường lát đá cuội trước Đình Làng & Kỳ Đài
         let dirtMat = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 6)
         let mainRoad = SCNNode(geometry: SCNBox(width: 34, height: 0.04, length: 2.5, chamferRadius: 0.02))
         mainRoad.geometry?.firstMaterial = dirtMat
@@ -33,6 +33,24 @@ extension World3DController {
         northSouthRoad.geometry?.firstMaterial = dirtMat
         northSouthRoad.position = SCNVector3(0.2, 0.02, 0.4)
         worldRoot.addChildNode(northSouthRoad)
+
+        let plazaMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 3.5)
+        let dinhPlaza = SCNNode(geometry: SCNBox(width: 7.4, height: 0.05, length: 3.6, chamferRadius: 0.04))
+        dinhPlaza.geometry?.firstMaterial = plazaMat
+        dinhPlaza.position = SCNVector3(0.4, 0.025, -4.6)
+        worldRoot.addChildNode(dinhPlaza)
+
+        let centerPlaza = SCNNode(geometry: SCNCylinder(radius: 2.4, height: 0.05))
+        centerPlaza.geometry?.firstMaterial = plazaMat
+        centerPlaza.position = SCNVector3(0.2, 0.025, -0.2)
+        worldRoot.addChildNode(centerPlaza)
+
+        // Dãy núi non trùng điệp mờ sương phía chân trời Bắc tạo chiều sâu hùng vĩ!
+        let mtnColor: UIColor = (season == .winter)
+            ? UIColor(red: 0.56, green: 0.66, blue: 0.76, alpha: 1)
+            : (season == .autumn ? UIColor(red: 0.42, green: 0.46, blue: 0.52, alpha: 1)
+                                 : UIColor(red: 0.28, green: 0.46, blue: 0.42, alpha: 1))
+        worldRoot.addChildNode(WorldProps3D.makeDistantMountainRing(color: mtnColor, mistColor: UIColor(red: 0.14, green: 0.20, blue: 0.26, alpha: 1)))
 
         // 3. Khu 1: Đình Làng Tây Sơn (Bắc - Giữa) + Nguyễn Nhạc + Ba Mộc
         let (dinhNode, lanterns) = WorldProps3D.makeDinhLang()
@@ -86,30 +104,38 @@ extension World3DController {
 
         // 7. Khu 5: Chợ Quê Lý Phúc (Đông Bắc)
         let market = WorldProps3D.makeMarketStall()
-        market.position = SCNVector3(7.4, 0, -5.6)
+        market.position = SCNVector3(6.8, 0, -6.0)
         worldRoot.addChildNode(market)
-        obstacles.append(ObstacleCircle(x: 7.4, z: -5.6, radius: 1.6))
+        obstacles.append(ObstacleCircle(x: 6.8, z: -6.0, radius: 1.5))
 
-        placeVillageNPC(role: .npcLyPhuc, id: "npc_lyphuc", x: 7.4, z: -3.5, yaw: -0.2,
+        placeVillageNPC(role: .npcLyPhuc, id: "npc_lyphuc", x: 6.8, z: -3.9, yaw: -0.2,
                         prompt: "💰 Lý Phúc (Chợ Quê · Bán Cá/Quặng & Mua Lúa)", buttonTitle: "Chợ")
+
+        // 7b. Tụ Nghĩa Đình – Bang Hội Tây Sơn (Chuyển lên Đông Bắc gọn thoáng, tuyệt đối KHÔNG che camera!)
+        let (guildHall, guildLanterns) = WorldProps3D.makeGuildHall()
+        guildHall.position = SCNVector3(10.6, 0, -6.6)
+        worldRoot.addChildNode(guildHall)
+        villageLanterns.append(contentsOf: guildLanterns)
+        obstacles.append(ObstacleCircle(x: 10.6, z: -6.6, radius: 1.55))
+        interactables.append(InteractiveSpot(id: "guild_hall", prompt: "🏯 Tụ Nghĩa Đình – \(prog.guildFaction.displayName) (Bang C\(prog.guildLevel))", buttonTitle: "Bang Hội", x: 10.6, z: -4.4, radius: 2.2))
 
         // 8. Khu 6: Nhà Thuốc Mai (Đông Bắc xa — mái ngói xanh rêu!)
         let (apothecary, winApoth) = WorldProps3D.makeVillageCottage(accentRed: false, greenRoof: true)
-        apothecary.position = SCNVector3(12.8, 0, -6.4)
+        apothecary.position = SCNVector3(14.5, 0, -6.2)
         worldRoot.addChildNode(apothecary)
         villageWindows.append(winApoth)
-        obstacles.append(ObstacleCircle(x: 12.8, z: -6.4, radius: 1.9))
+        obstacles.append(ObstacleCircle(x: 14.5, z: -6.2, radius: 1.85))
 
-        placeVillageNPC(role: .npcMai, id: "npc_mai", x: 11.8, z: -3.8, yaw: -0.4,
+        placeVillageNPC(role: .npcMai, id: "npc_mai", x: 14.0, z: -3.9, yaw: -0.4,
                         prompt: "🌿 Mai (Nhà Thuốc · Sắc Thuốc Thảo Dược)", buttonTitle: "Thuốc")
 
-        // 9. Nhà Nghỉ Mái Tranh (Tây Nam) -> Qua Ngày Mới
+        // 9. Nhà Nghỉ Mái Tranh (Tây Nam) -> Qua Ngày Mới (điểm chạm phía Đông nhà để luôn thấy rõ nhân vật!)
         let (sleepHut, winSleep) = WorldProps3D.makeVillageCottage(accentRed: false)
-        sleepHut.position = SCNVector3(-13.4, 0, 6.4)
+        sleepHut.position = SCNVector3(-13.4, 0, 6.2)
         worldRoot.addChildNode(sleepHut)
         villageWindows.append(winSleep)
-        obstacles.append(ObstacleCircle(x: -13.4, z: 6.4, radius: 1.9))
-        interactables.append(InteractiveSpot(id: "sleep_hut", prompt: "🛏 Nhà Nghỉ Doanh Trại (Ngủ qua Ngày mới)", buttonTitle: "Ngủ", x: -11.4, z: 5.2, radius: 2.2))
+        obstacles.append(ObstacleCircle(x: -13.4, z: 6.2, radius: 1.85))
+        interactables.append(InteractiveSpot(id: "sleep_hut", prompt: "🛏 Nhà Nghỉ Doanh Trại (Ngủ qua Ngày mới)", buttonTitle: "Ngủ", x: -10.8, z: 6.2, radius: 2.2))
 
         // 10. Khu 7: 12 Ô Ruộng Lúa Tây Sơn (Nam - Tây Nam) + Ông Tư Điền
         let plotOriginX: Float = -7.6
@@ -166,17 +192,31 @@ extension World3DController {
         placeVillageNPC(role: .npcBaHuong, id: "npc_bahuong", x: 9.2, z: 4.6, yaw: -0.4,
                         prompt: "🍙 Bà Hương (Nấu Bánh Tét · Bánh Ít · Cháo Gà)", buttonTitle: "Bếp")
 
-        // 13. Khu 10: Dòng Sông Xanh Biếc, Cầu Gỗ & Bến Nước Năm Lưới (Phía Nam)
-        let river = SCNNode(geometry: SCNBox(width: 58, height: 0.12, length: 4.6, chamferRadius: 0))
-        river.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.riverWater(), wrapScale: 12)
+        // 13. Khu 10: Dòng Sông Lấp Lánh PBR, Cầu Gỗ Cong, Sen Hồng & Bến Nước Năm Lưới (Phía Nam thoáng tầm mắt!)
+        let river = SCNNode(geometry: SCNBox(width: 58, height: 0.14, length: 4.8, chamferRadius: 0))
+        river.geometry?.firstMaterial = ProceduralTextures3D.waterMaterial(wrapScale: 12)
         river.position = SCNVector3(0, -0.02, 10.8)
         worldRoot.addChildNode(river)
         waterNodes.append(river)
 
-        let bridge = SCNNode(geometry: SCNBox(width: 3.2, height: 0.18, length: 4.8, chamferRadius: 0.04))
-        bridge.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 2)
-        bridge.position = SCNVector3(0.4, 0.10, 10.6)
+        let (bridge, bridgeLanterns) = WorldProps3D.makeArchedBridge()
+        bridge.position = SCNVector3(0.4, 0.0, 10.6)
         worldRoot.addChildNode(bridge)
+        villageLanterns.append(contentsOf: bridgeLanterns)
+
+        // Cụm sen hồng & đá rêu ven bờ sông thơ mộng!
+        for (lx, lz) in [(-7.5, 10.2), (-3.8, 11.2), (4.8, 10.1), (8.6, 11.1), (12.8, 10.3), (-11.2, 10.8)] as [(Float, Float)] {
+            let lotus = WorldProps3D.makeLotusCluster()
+            lotus.position = SCNVector3(lx, 0.03, lz)
+            lotus.eulerAngles.y = Float.random(in: 0...6.28)
+            worldRoot.addChildNode(lotus)
+        }
+        for (rx, rz) in [(-8.6, 8.6), (-2.2, 8.6), (4.2, 8.6), (8.4, 8.5), (13.2, 8.6), (-4.2, -8.5), (9.2, -8.6)] as [(Float, Float)] {
+            let rock = WorldProps3D.makeScenicRock()
+            rock.position = SCNVector3(rx, 0, rz)
+            rock.eulerAngles.y = Float.random(in: 0...6.28)
+            worldRoot.addChildNode(rock)
+        }
 
         placeVillageNPC(role: .npcNamLuoi, id: "npc_namluoi", x: 2.6, z: 7.8, yaw: -0.6,
                         prompt: "🎣 Năm Lưới (Bến Nước · Câu Cá & Nướng Cá)", buttonTitle: "Câu Cá")
@@ -187,27 +227,41 @@ extension World3DController {
         worldRoot.addChildNode(gate)
         interactables.append(InteractiveSpot(id: "battle_gate", prompt: "⚔ Cổng Xuất Quân Tây Sơn (11 Chiến Trường 3D)", buttonTitle: "Xuất Quân", x: 14.2, z: -0.2, radius: 2.5))
 
-        // 14b. Tàu Ngựa Thú Cưỡi (Nam - Tây Nam, dưới khu ruộng lúa)
+        // 14b. Tàu Ngựa Thú Cưỡi (Đặt phía Tây giữa Trường & Lò Rèn — hoàn toàn thoáng mặt Nam!)
         let stable = WorldProps3D.makeHorseStable()
-        stable.position = SCNVector3(-4.8, 0, 7.6)
+        stable.position = SCNVector3(-13.4, 0, -2.4)
         worldRoot.addChildNode(stable)
-        obstacles.append(ObstacleCircle(x: -4.8, z: 7.6, radius: 1.7))
-        interactables.append(InteractiveSpot(id: "horse_stable", prompt: "🐴 Tàu Ngựa Thú Cưỡi (5 Thú Cưỡi 3D tới Hỏa Long Kỳ Lân)", buttonTitle: "Thú Cưỡi", x: -4.8, z: 6.0, radius: 2.2))
-
-        // 14c. Tụ Nghĩa Đường – Bang Hội Tây Sơn (Đông Nam gần sông)
-        let (guildHall, guildLanterns) = WorldProps3D.makeGuildHall()
-        guildHall.position = SCNVector3(7.8, 0, 7.6)
-        worldRoot.addChildNode(guildHall)
-        villageLanterns.append(contentsOf: guildLanterns)
-        obstacles.append(ObstacleCircle(x: 7.8, z: 7.6, radius: 2.0))
-        interactables.append(InteractiveSpot(id: "guild_hall", prompt: "🏯 Tụ Nghĩa Đường – \(prog.guildFaction.displayName) (Bang Hội C\(prog.guildLevel))", buttonTitle: "Bang Hội", x: 7.8, z: 5.8, radius: 2.2))
+        obstacles.append(ObstacleCircle(x: -13.4, z: -2.4, radius: 1.65))
+        interactables.append(InteractiveSpot(id: "horse_stable", prompt: "🐴 Tàu Ngựa Thú Cưỡi (5 Thú Cưỡi 3D tới Hỏa Long Kỳ Lân)", buttonTitle: "Thú Cưỡi", x: -11.0, z: -2.4, radius: 2.2))
 
         // 14d. Bia Đá Cày Ải Vô Tận (Đông Bắc gần đường chính)
         let monolith = WorldProps3D.makeGrindMonolith()
         monolith.position = SCNVector3(10.6, 0, -2.5)
         worldRoot.addChildNode(monolith)
-        obstacles.append(ObstacleCircle(x: 10.6, z: -2.5, radius: 1.1))
+        obstacles.append(ObstacleCircle(x: 10.6, z: -2.5, radius: 1.05))
         interactables.append(InteractiveSpot(id: "grind_gate", prompt: "🔥 Bia Đá Cày Ải Vô Tận (Tầng \(prog.highestGrindTier) · Rơi Đồ & Cày Cấp)", buttonTitle: "Cày Ải", x: 10.6, z: -1.1, radius: 2.2))
+
+        // 14e. Cột đèn lồng gỗ & bụi hoa dại bốn mùa tô điểm dọc đường làng!
+        let lanternCoords: [(Float, Float, Float)] = [
+            (-4.2, -1.8, 0), (3.8, -1.8, Float.pi), (-8.8, -1.8, 0),
+            (8.2, -1.8, Float.pi), (-1.4, 5.2, 0), (1.9, 5.2, Float.pi)
+        ]
+        for (lx, lz, yaw) in lanternCoords {
+            let (post, orb) = WorldProps3D.makeRoadLanternPost()
+            post.position = SCNVector3(lx, 0, lz)
+            post.eulerAngles.y = yaw
+            worldRoot.addChildNode(post)
+            villageLanterns.append(orb)
+        }
+        let flowerCoords: [(Float, Float)] = [
+            (-5.4, -4.6), (-2.6, -2.0), (5.0, -2.0), (8.8, -4.8), (12.4, -2.0),
+            (-9.6, 5.2), (-3.0, 7.6), (6.8, 7.2), (9.8, 7.2), (-6.8, 7.4)
+        ]
+        for (fx, fz) in flowerCoords {
+            let patch = WorldProps3D.makeFlowerPatch(season: season)
+            patch.position = SCNVector3(fx, 0, fz)
+            worldRoot.addChildNode(patch)
+        }
 
         // 15. Cổng Đèn Lồng Lễ Hội 4 Mùa (Chỉ xuất hiện ngày 7 mỗi mùa!)
         if prog.isFestivalDay {
@@ -319,6 +373,11 @@ extension World3DController {
         trail.position = SCNVector3(-0.5, 0.02, 0)
         worldRoot.addChildNode(trail)
 
+        worldRoot.addChildNode(WorldProps3D.makeDistantMountainRing(
+            color: UIColor(red: 0.22, green: 0.42, blue: 0.36, alpha: 1),
+            mistColor: UIColor(red: 0.16, green: 0.28, blue: 0.26, alpha: 1)
+        ))
+
         // Rừng tre dày & cây cổ thụ
         for x in stride(from: Float(-12), through: Float(12), by: 3.6) {
             let b1 = WorldProps3D.makeBambooCluster(); b1.position = SCNVector3(x, 0, -7.8); worldRoot.addChildNode(b1)
@@ -366,6 +425,12 @@ extension World3DController {
         backGate.position = SCNVector3(-13.6, 0, 0)
         worldRoot.addChildNode(backGate)
         interactables.append(InteractiveSpot(id: "south_gate", prompt: "🏡 Quay Về Làng Căn Cứ Tây Sơn", buttonTitle: "Về Làng", x: -12.0, z: 0, radius: 2.2))
+
+        // Dãy núi non chiến trường hùng vĩ phía chân trời Bắc!
+        worldRoot.addChildNode(WorldProps3D.makeDistantMountainRing(
+            color: UIColor(red: 0.30, green: 0.34, blue: 0.40, alpha: 1),
+            mistColor: UIColor(red: 0.14, green: 0.16, blue: 0.22, alpha: 1)
+        ))
 
         spawnHero(atX: -10.5, z: 0)
         heroFacing = Float.pi / 2
@@ -525,7 +590,7 @@ extension World3DController {
             ambientLightNode.light?.intensity = 540
 
             let water = SCNNode(geometry: SCNBox(width: 50, height: 0.2, length: 34, chamferRadius: 0))
-            water.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.riverWater(), wrapScale: 16)
+            water.geometry?.firstMaterial = ProceduralTextures3D.waterMaterial(wrapScale: 16)
             water.position = SCNVector3(0, -0.25, 0)
             worldRoot.addChildNode(water)
             waterNodes.append(water)
@@ -555,7 +620,7 @@ extension World3DController {
             ambientLightNode.light?.intensity = 580
 
             let water = SCNNode(geometry: SCNBox(width: 50, height: 0.2, length: 34, chamferRadius: 0))
-            water.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.riverWater(), wrapScale: 16)
+            water.geometry?.firstMaterial = ProceduralTextures3D.waterMaterial(wrapScale: 16)
             water.position = SCNVector3(0, -0.25, 0)
             worldRoot.addChildNode(water)
             waterNodes.append(water)
@@ -697,6 +762,12 @@ extension World3DController {
             spawnBattleEnemy(.boss, name: st.bossName, x: 11.2, z: 0, hpScale: 1.48)
             setupWeatherParticles(for: .blossom)
         }
+
+        // Dãy núi non chiến trường hùng vĩ phía chân trời Bắc!
+        worldRoot.addChildNode(WorldProps3D.makeDistantMountainRing(
+            color: UIColor(red: 0.30, green: 0.34, blue: 0.40, alpha: 1),
+            mistColor: UIColor(red: 0.14, green: 0.16, blue: 0.22, alpha: 1)
+        ))
 
         spawnHero(atX: -10.5, z: 0)
         heroFacing = Float.pi / 2

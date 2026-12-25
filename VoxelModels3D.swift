@@ -1274,57 +1274,97 @@ final class CharacterRig3D {
 
 enum WorldProps3D {
 
-    /// Đình Làng Tây Sơn mái ngói đỏ cong 2 tầng kèm đèn lồng phát sáng về đêm.
+    /// Đình Làng Tây Sơn mái ngói đỏ cong 2 tầng có bậc tam cấp, đầu đao cong mạ vàng & đèn lồng tỏa sáng.
     static func makeDinhLang() -> (node: SCNNode, lanterns: [SCNNode]) {
         let root = SCNNode()
         var lanterns: [SCNNode] = []
+        let stoneMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
+        let goldMat  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1), metalness: 0.84, roughness: 0.22)
+        let pillarMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.68, green: 0.12, blue: 0.10, alpha: 1), metalness: 0.18, roughness: 0.36)
 
-        let base = SCNNode(geometry: SCNBox(width: 5.4, height: 0.36, length: 3.8, chamferRadius: 0.04))
-        base.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
-        base.position = SCNVector3(0, 0.18, 0)
+        let base = SCNNode(geometry: SCNBox(width: 5.5, height: 0.40, length: 3.9, chamferRadius: 0.05))
+        base.geometry?.firstMaterial = stoneMat
+        base.position = SCNVector3(0, 0.20, 0)
         root.addChildNode(base)
 
-        let wall = SCNNode(geometry: SCNBox(width: 4.4, height: 2.0, length: 2.8, chamferRadius: 0.04))
-        wall.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.96, green: 0.90, blue: 0.74, alpha: 1))
-        wall.position = SCNVector3(0, 1.36, -0.1)
+        // Bậc tam cấp đá dẫn vào sân đình
+        for i in 0..<2 {
+            let step = SCNNode(geometry: SCNBox(width: 2.2 + CGFloat(i) * 0.3, height: 0.14, length: 0.42, chamferRadius: 0.03))
+            step.geometry?.firstMaterial = stoneMat
+            step.position = SCNVector3(0, 0.24 - Float(i) * 0.12, 2.02 + Float(i) * 0.34)
+            root.addChildNode(step)
+        }
+
+        let wall = SCNNode(geometry: SCNBox(width: 4.4, height: 2.0, length: 2.8, chamferRadius: 0.05))
+        wall.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.97, green: 0.91, blue: 0.76, alpha: 1))
+        wall.position = SCNVector3(0, 1.40, -0.1)
         wall.castsShadow = true
         root.addChildNode(wall)
 
-        let door = SCNNode(geometry: SCNBox(width: 1.2, height: 1.45, length: 0.08, chamferRadius: 0.02))
-        door.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.48, green: 0.14, blue: 0.10, alpha: 1))
-        door.position = SCNVector3(0, 1.08, 1.32)
+        // Cửa gỗ chạm son thếp vàng + hoành phi phía trên
+        let door = SCNNode(geometry: SCNBox(width: 1.32, height: 1.48, length: 0.10, chamferRadius: 0.02))
+        door.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.46, green: 0.13, blue: 0.09, alpha: 1), metalness: 0.15, roughness: 0.45)
+        door.position = SCNVector3(0, 1.14, 1.32)
         root.addChildNode(door)
 
-        let pillarMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.64, green: 0.14, blue: 0.12, alpha: 1))
+        let lintel = SCNNode(geometry: SCNBox(width: 1.75, height: 0.32, length: 0.12, chamferRadius: 0.03))
+        lintel.geometry?.firstMaterial = goldMat
+        lintel.position = SCNVector3(0, 2.05, 1.35)
+        root.addChildNode(lintel)
+
         for px in [-2.1, -0.9, 0.9, 2.1] as [Float] {
-            let p = SCNNode(geometry: SCNCylinder(radius: 0.11, height: 2.05))
+            let plinth = SCNNode(geometry: SCNCylinder(radius: 0.18, height: 0.16))
+            plinth.geometry?.firstMaterial = stoneMat
+            plinth.position = SCNVector3(px, 0.46, 1.56)
+            root.addChildNode(plinth)
+
+            let p = SCNNode(geometry: SCNCylinder(radius: 0.115, height: 2.02))
             p.geometry?.firstMaterial = pillarMat
-            p.position = SCNVector3(px, 1.38, 1.55)
+            p.position = SCNVector3(px, 1.44, 1.56)
             p.castsShadow = true
             root.addChildNode(p)
         }
 
-        let roofMat = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2.5)
-        let roof1 = SCNNode(geometry: SCNPyramid(width: 6.2, height: 1.25, length: 4.6))
+        let roofMat = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2.6)
+        let roof1 = SCNNode(geometry: SCNPyramid(width: 6.3, height: 1.25, length: 4.7))
         roof1.geometry?.firstMaterial = roofMat
-        roof1.position = SCNVector3(0, 2.35, 0.15)
+        roof1.position = SCNVector3(0, 2.40, 0.15)
         roof1.castsShadow = true
         root.addChildNode(roof1)
 
-        let roof2 = SCNNode(geometry: SCNPyramid(width: 4.2, height: 1.15, length: 3.1))
+        // 4 đầu đao cong mạ vàng vút lên ở góc mái Đình Làng!
+        for (ex, ez) in [(-3.05, -2.10), (3.05, -2.10), (-3.05, 2.40), (3.05, 2.40)] as [(Float, Float)] {
+            let eave = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.14, height: 0.62))
+            eave.geometry?.firstMaterial = goldMat
+            eave.position = SCNVector3(ex, 2.52, ez)
+            eave.eulerAngles = SCNVector3(ez > 0 ? 0.55 : -0.55, 0, ex > 0 ? -0.55 : 0.55)
+            root.addChildNode(eave)
+        }
+
+        let roof2 = SCNNode(geometry: SCNPyramid(width: 4.3, height: 1.15, length: 3.2))
         roof2.geometry?.firstMaterial = roofMat
-        roof2.position = SCNVector3(0, 3.15, 0.15)
+        roof2.position = SCNVector3(0, 3.22, 0.15)
         roof2.castsShadow = true
         root.addChildNode(roof2)
 
-        let ridge = SCNNode(geometry: SCNBox(width: 2.4, height: 0.16, length: 0.16, chamferRadius: 0.04))
-        ridge.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1))
-        ridge.position = SCNVector3(0, 4.18, 0.15)
+        let ridge = SCNNode(geometry: SCNBox(width: 2.5, height: 0.16, length: 0.18, chamferRadius: 0.05))
+        ridge.geometry?.firstMaterial = goldMat
+        ridge.position = SCNVector3(0, 4.26, 0.15)
         root.addChildNode(ridge)
+
+        // Nhật Nguyệt cầu vàng trên đỉnh mái đình
+        let pearl = SCNNode(geometry: SCNSphere(radius: 0.20))
+        pearl.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(
+            color: UIColor(red: 1.0, green: 0.86, blue: 0.28, alpha: 1),
+            metalness: 0.90, roughness: 0.15,
+            emission: UIColor(red: 0.38, green: 0.20, blue: 0.02, alpha: 1)
+        )
+        pearl.position = SCNVector3(0, 4.50, 0.15)
+        root.addChildNode(pearl)
 
         for lx in [-1.5, 1.5] as [Float] {
             let lantern = makeLanternOrb()
-            lantern.position = SCNVector3(lx, 2.12, 1.62)
+            lantern.position = SCNVector3(lx, 2.16, 1.64)
             root.addChildNode(lantern)
             lanterns.append(lantern)
         }
@@ -1332,43 +1372,89 @@ enum WorldProps3D {
         return (root, lanterns)
     }
 
-    /// Nhà mái tranh / mái ngói ấm cúng (Võ đường / Nhà nghỉ / Trường học / Nhà thuốc).
+    /// Nhà mái tranh / mái ngói cổ truyền ấm cúng có hiên gỗ, cột biên, cửa sổ nan gỗ & chum nước quê!
     static func makeVillageCottage(accentRed: Bool = false, greenRoof: Bool = false) -> (node: SCNNode, windowNode: SCNNode) {
         let root = SCNNode()
+        let stoneMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
+        let woodMat  = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks())
 
-        let wall = SCNNode(geometry: SCNBox(width: 3.2, height: 1.65, length: 2.6, chamferRadius: 0.05))
+        let plinth = SCNNode(geometry: SCNBox(width: 3.55, height: 0.22, length: 2.95, chamferRadius: 0.04))
+        plinth.geometry?.firstMaterial = stoneMat
+        plinth.position = SCNVector3(0, 0.11, 0)
+        root.addChildNode(plinth)
+
+        let wall = SCNNode(geometry: SCNBox(width: 3.2, height: 1.60, length: 2.55, chamferRadius: 0.05))
         wall.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            accentRed ? UIColor(red: 0.94, green: 0.84, blue: 0.72, alpha: 1)
-                      : UIColor(red: 0.95, green: 0.89, blue: 0.76, alpha: 1)
+            accentRed ? UIColor(red: 0.95, green: 0.86, blue: 0.74, alpha: 1)
+                      : UIColor(red: 0.96, green: 0.91, blue: 0.78, alpha: 1)
         )
-        wall.position = SCNVector3(0, 0.82, 0)
+        wall.position = SCNVector3(0, 1.00, 0)
         wall.castsShadow = true
         root.addChildNode(wall)
 
-        let door = SCNNode(geometry: SCNBox(width: 0.78, height: 1.18, length: 0.08, chamferRadius: 0.02))
-        door.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks())
-        door.position = SCNVector3(-0.45, 0.60, 1.30)
+        // 4 cột gỗ góc tường tạo khối kiến trúc thật hơn
+        let beamMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.44, green: 0.24, blue: 0.12, alpha: 1), metalness: 0.08, roughness: 0.65)
+        for (bx, bz) in [(-1.58, -1.26), (1.58, -1.26), (-1.58, 1.26), (1.58, 1.26)] as [(Float, Float)] {
+            let col = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 1.65))
+            col.geometry?.firstMaterial = beamMat
+            col.position = SCNVector3(bx, 1.02, bz)
+            root.addChildNode(col)
+        }
+
+        let door = SCNNode(geometry: SCNBox(width: 0.82, height: 1.18, length: 0.09, chamferRadius: 0.02))
+        door.geometry?.firstMaterial = woodMat
+        door.position = SCNVector3(-0.48, 0.78, 1.28)
         root.addChildNode(door)
 
-        let win = SCNNode(geometry: SCNBox(width: 0.68, height: 0.62, length: 0.08, chamferRadius: 0.02))
+        // Mái hiên nhỏ che cửa + chum nước gốm nâu trước hiên
+        let awning = SCNNode(geometry: SCNBox(width: 1.28, height: 0.08, length: 0.54, chamferRadius: 0.02))
+        awning.geometry?.firstMaterial = woodMat
+        awning.position = SCNVector3(-0.48, 1.48, 1.50)
+        awning.eulerAngles.x = 0.24
+        root.addChildNode(awning)
+
+        let jar = SCNNode(geometry: SCNSphere(radius: 0.21))
+        jar.scale = SCNVector3(0.95, 1.15, 0.95)
+        jar.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.56, green: 0.28, blue: 0.16, alpha: 1), metalness: 0.12, roughness: 0.38)
+        jar.position = SCNVector3(-1.32, 0.40, 1.45)
+        root.addChildNode(jar)
+
+        let win = SCNNode(geometry: SCNBox(width: 0.72, height: 0.64, length: 0.08, chamferRadius: 0.02))
         win.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 1.0, green: 0.86, blue: 0.45, alpha: 1),
-            emission: UIColor(red: 0.65, green: 0.42, blue: 0.10, alpha: 1)
+            UIColor(red: 1.0, green: 0.88, blue: 0.48, alpha: 1),
+            emission: UIColor(red: 0.68, green: 0.44, blue: 0.10, alpha: 1)
         )
-        win.position = SCNVector3(0.75, 0.92, 1.30)
+        win.position = SCNVector3(0.75, 1.08, 1.28)
         root.addChildNode(win)
 
-        let roof = SCNNode(geometry: SCNPyramid(width: 4.0, height: 1.45, length: 3.4))
+        // Khung nan gỗ cửa sổ
+        let frameV = SCNNode(geometry: SCNBox(width: 0.05, height: 0.66, length: 0.11, chamferRadius: 0.01))
+        frameV.geometry?.firstMaterial = beamMat
+        frameV.position = SCNVector3(0.75, 1.08, 1.29)
+        root.addChildNode(frameV)
+        let frameH = SCNNode(geometry: SCNBox(width: 0.74, height: 0.05, length: 0.11, chamferRadius: 0.01))
+        frameH.geometry?.firstMaterial = beamMat
+        frameH.position = SCNVector3(0.75, 1.08, 1.29)
+        root.addChildNode(frameH)
+
+        let roof = SCNNode(geometry: SCNPyramid(width: 4.15, height: 1.42, length: 3.45))
         if greenRoof {
-            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.greenRoofTiles(), wrapScale: 2)
+            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.greenRoofTiles(), wrapScale: 2.2)
         } else if accentRed {
-            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2)
+            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2.2)
         } else {
-            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof(), wrapScale: 2)
+            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof(), wrapScale: 2.2)
         }
-        roof.position = SCNVector3(0, 1.62, 0)
+        roof.position = SCNVector3(0, 1.78, 0)
         roof.castsShadow = true
         root.addChildNode(roof)
+
+        let ridge = SCNNode(geometry: SCNBox(width: 1.55, height: 0.10, length: 0.12, chamferRadius: 0.03))
+        ridge.geometry?.firstMaterial = (accentRed || greenRoof)
+            ? VFX3DFactory.pbrMaterial(color: UIColor(red: 0.96, green: 0.78, blue: 0.26, alpha: 1), metalness: 0.75, roughness: 0.28)
+            : beamMat
+        ridge.position = SCNVector3(0, 3.16, 0)
+        root.addChildNode(ridge)
 
         return (root, win)
     }
@@ -1770,108 +1856,152 @@ enum WorldProps3D {
         return root
     }
 
-    /// Cây tán tròn ấm áp kiểu Stardew Valley (có hoa đào/mai rực rỡ mùa Xuân!).
+    /// Cây tán tròn điêu khắc nhiều tầng lá sinh động có gốc rễ, cành nghiêng, hoa mùa xuân & đung đưa nhẹ theo gió!
     static func makeCozyTree(season: GameSeason = .spring, blossom: Bool = false) -> SCNNode {
         let root = SCNNode()
-        let trunk = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 1.35))
-        trunk.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.48, green: 0.30, blue: 0.16, alpha: 1))
-        trunk.position = SCNVector3(0, 0.67, 0)
+        let barkMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.44, green: 0.27, blue: 0.15, alpha: 1), metalness: 0.04, roughness: 0.84)
+
+        let trunk = SCNNode(geometry: SCNCone(topRadius: 0.14, bottomRadius: 0.27, height: 1.48))
+        trunk.geometry?.firstMaterial = barkMat
+        trunk.position = SCNVector3(0, 0.72, 0)
         trunk.castsShadow = true
         root.addChildNode(trunk)
 
+        // Cành vươn mềm mại 2 bên
+        for (bx, rz) in [(-0.26, Float(0.45)), (0.28, Float(-0.42))] {
+            let branch = SCNNode(geometry: SCNCylinder(radius: 0.075, height: 0.72))
+            branch.geometry?.firstMaterial = barkMat
+            branch.position = SCNVector3(bx, 1.24, 0.04)
+            branch.eulerAngles.z = rz
+            root.addChildNode(branch)
+        }
+
         let leafColors: [UIColor]
         if blossom && season == .spring {
-            leafColors = [UIColor(red: 0.96, green: 0.56, blue: 0.68, alpha: 1),
-                          UIColor(red: 1.00, green: 0.72, blue: 0.80, alpha: 1),
-                          UIColor(red: 1.00, green: 0.86, blue: 0.42, alpha: 1)]
+            leafColors = [UIColor(red: 0.94, green: 0.50, blue: 0.65, alpha: 1),
+                          UIColor(red: 1.00, green: 0.70, blue: 0.80, alpha: 1),
+                          UIColor(red: 1.00, green: 0.88, blue: 0.46, alpha: 1)]
         } else {
             switch season {
             case .spring:
-                leafColors = [UIColor(red: 0.26, green: 0.58, blue: 0.22, alpha: 1),
-                              UIColor(red: 0.36, green: 0.68, blue: 0.26, alpha: 1),
-                              UIColor(red: 0.48, green: 0.76, blue: 0.30, alpha: 1)]
+                leafColors = [UIColor(red: 0.22, green: 0.54, blue: 0.20, alpha: 1),
+                              UIColor(red: 0.34, green: 0.68, blue: 0.25, alpha: 1),
+                              UIColor(red: 0.50, green: 0.80, blue: 0.30, alpha: 1)]
             case .summer:
-                leafColors = [UIColor(red: 0.18, green: 0.52, blue: 0.20, alpha: 1),
+                leafColors = [UIColor(red: 0.16, green: 0.48, blue: 0.18, alpha: 1),
                               UIColor(red: 0.26, green: 0.62, blue: 0.24, alpha: 1),
-                              UIColor(red: 0.38, green: 0.72, blue: 0.28, alpha: 1)]
+                              UIColor(red: 0.40, green: 0.74, blue: 0.28, alpha: 1)]
             case .autumn:
-                leafColors = [UIColor(red: 0.80, green: 0.34, blue: 0.14, alpha: 1),
-                              UIColor(red: 0.92, green: 0.54, blue: 0.16, alpha: 1),
-                              UIColor(red: 0.98, green: 0.74, blue: 0.22, alpha: 1)]
+                leafColors = [UIColor(red: 0.76, green: 0.28, blue: 0.12, alpha: 1),
+                              UIColor(red: 0.92, green: 0.52, blue: 0.16, alpha: 1),
+                              UIColor(red: 1.00, green: 0.78, blue: 0.24, alpha: 1)]
             case .winter:
-                leafColors = [UIColor(red: 0.32, green: 0.48, blue: 0.44, alpha: 1),
+                leafColors = [UIColor(red: 0.28, green: 0.46, blue: 0.44, alpha: 1),
                               UIColor(red: 0.78, green: 0.88, blue: 0.94, alpha: 1),
-                              UIColor(red: 0.92, green: 0.96, blue: 0.99, alpha: 1)]
+                              UIColor(red: 0.94, green: 0.98, blue: 1.00, alpha: 1)]
             }
         }
 
-        let blobs: [(Float, Float, Float, CGFloat, Int)] = [
-            (0.0, 1.75, 0.0, 0.92, 0),
-            (-0.46, 1.55, 0.25, 0.64, 1),
-            (0.46, 1.58, -0.22, 0.66, 1),
-            (0.0, 2.28, 0.08, 0.62, 2)
+        let canopy = SCNNode()
+        let blobs: [(Float, Float, Float, CGFloat, Int, Float)] = [
+            (0.0, 1.76, 0.0, 0.86, 0, 0.84),
+            (-0.52, 1.56, 0.24, 0.64, 1, 0.80),
+            (0.54, 1.60, -0.20, 0.66, 1, 0.82),
+            (-0.18, 1.64, -0.44, 0.58, 0, 0.84),
+            (0.26, 1.62, 0.42, 0.56, 1, 0.82),
+            (0.02, 2.30, 0.06, 0.60, 2, 0.85)
         ]
-        for (x, y, z, r, ci) in blobs {
+        for (x, y, z, r, ci, sy) in blobs {
             let crown = SCNNode(geometry: SCNSphere(radius: r))
-            crown.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(leafColors[ci])
+            crown.scale = SCNVector3(1.08, sy, 1.04)
+            crown.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: leafColors[ci], metalness: 0.02, roughness: 0.76)
             crown.position = SCNVector3(x, y, z)
             crown.castsShadow = true
-            root.addChildNode(crown)
+            canopy.addChildNode(crown)
         }
+        canopy.runAction(.repeatForever(.sequence([
+            .rotateBy(x: 0, y: 0, z: 0.035, duration: 1.8),
+            .rotateBy(x: 0, y: 0, z: -0.035, duration: 1.8)
+        ])))
+        root.addChildNode(canopy)
         return root
     }
 
-    /// Khóm tre làng Việt Nam 3D.
+    /// Khóm tre làng Việt Nam 5 thân đốt tre thanh mảnh nghiêng tự nhiên & tán lá rung rinh!
     static func makeBambooCluster() -> SCNNode {
         let root = SCNNode()
-        let stalkMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.30, green: 0.64, blue: 0.24, alpha: 1))
-        let leafMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.42, green: 0.76, blue: 0.28, alpha: 1))
+        let stalkMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.28, green: 0.64, blue: 0.22, alpha: 1), metalness: 0.06, roughness: 0.48)
+        let nodeRingMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.58, green: 0.78, blue: 0.34, alpha: 1), metalness: 0.04, roughness: 0.55)
+        let leafMat  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.42, green: 0.78, blue: 0.28, alpha: 1), metalness: 0.02, roughness: 0.72)
 
-        let offsets: [(Float, Float, CGFloat)] = [(-0.22, -0.14, 2.7), (0.18, -0.06, 3.1), (0.0, 0.20, 2.3)]
-        for (ox, oz, h) in offsets {
-            let stalk = SCNNode(geometry: SCNCylinder(radius: 0.075, height: h))
+        let offsets: [(Float, Float, CGFloat, Float)] = [
+            (-0.26, -0.14, 2.8, 0.06), (0.22, -0.08, 3.2, -0.07),
+            (0.0, 0.22, 2.4, 0.04), (-0.12, 0.14, 2.9, -0.05), (0.26, 0.18, 2.2, 0.08)
+        ]
+        for (ox, oz, h, lean) in offsets {
+            let stalk = SCNNode(geometry: SCNCylinder(radius: 0.062, height: h))
             stalk.geometry?.firstMaterial = stalkMat
             stalk.position = SCNVector3(ox, Float(h / 2), oz)
+            stalk.eulerAngles.z = lean
             stalk.castsShadow = true
+            for ringY in [-0.55, 0.0, 0.55] as [Float] {
+                let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.068, pipeRadius: 0.014))
+                ring.geometry?.firstMaterial = nodeRingMat
+                ring.position = SCNVector3(0, ringY, 0)
+                stalk.addChildNode(ring)
+            }
             root.addChildNode(stalk)
 
-            let top = SCNNode(geometry: SCNSphere(radius: 0.34))
+            let top = SCNNode(geometry: SCNSphere(radius: 0.32))
             top.geometry?.firstMaterial = leafMat
-            top.scale = SCNVector3(1.2, 0.7, 1.2)
-            top.position = SCNVector3(ox, Float(h) - 0.15, oz)
+            top.scale = SCNVector3(1.35, 0.58, 1.20)
+            top.position = SCNVector3(ox - sin(lean) * Float(h) * 0.45, Float(h) - 0.12, oz)
             root.addChildNode(top)
         }
         return root
     }
 
-    /// Chậu lửa chiến trường nhấp nháy.
+    /// Chậu lửa chiến trường với ngọn lửa ánh sáng cộng 2 lớp rực cháy sinh động!
     static func makeBrazier3D() -> SCNNode {
         let root = SCNNode()
-        let stand = SCNNode(geometry: SCNCylinder(radius: 0.26, height: 0.56))
-        stand.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.28, green: 0.26, blue: 0.28, alpha: 1))
-        stand.position = SCNVector3(0, 0.28, 0)
+        let ironMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.22, green: 0.22, blue: 0.25, alpha: 1), metalness: 0.75, roughness: 0.38)
+        let stand = SCNNode(geometry: SCNCylinder(radius: 0.20, height: 0.48))
+        stand.geometry?.firstMaterial = ironMat
+        stand.position = SCNVector3(0, 0.24, 0)
         root.addChildNode(stand)
 
-        let flame = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.24, height: 0.46))
-        flame.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 1.0, green: 0.58, blue: 0.14, alpha: 1),
-            emission: UIColor(red: 1.0, green: 0.45, blue: 0.08, alpha: 1)
-        )
-        flame.position = SCNVector3(0, 0.74, 0)
+        let bowl = SCNNode(geometry: SCNCone(topRadius: 0.32, bottomRadius: 0.18, height: 0.22))
+        bowl.geometry?.firstMaterial = ironMat
+        bowl.position = SCNVector3(0, 0.54, 0)
+        root.addChildNode(bowl)
+
+        let flame = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.24, height: 0.56))
+        flame.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.45, blue: 0.08, alpha: 1), intensity: 0.92)
+        flame.position = SCNVector3(0, 0.86, 0)
+
+        let core = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.12, height: 0.38))
+        core.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.94, blue: 0.52, alpha: 1), intensity: 1.0)
+        core.position = SCNVector3(0, -0.06, 0)
+        flame.addChildNode(core)
+
         flame.runAction(.repeatForever(.sequence([
-            .scale(to: 1.18, duration: 0.18),
-            .scale(to: 0.88, duration: 0.20)
+            .scale(to: 1.20, duration: 0.16),
+            .scale(to: 0.88, duration: 0.19)
         ])))
         root.addChildNode(flame)
         return root
     }
 
     static func makeLanternOrb() -> SCNNode {
-        let orb = SCNNode(geometry: SCNSphere(radius: 0.16))
+        let orb = SCNNode(geometry: SCNSphere(radius: 0.15))
+        orb.scale = SCNVector3(1.0, 1.18, 1.0)
         orb.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 1.0, green: 0.36, blue: 0.18, alpha: 1),
-            emission: UIColor(red: 0.95, green: 0.45, blue: 0.14, alpha: 1)
+            UIColor(red: 1.0, green: 0.34, blue: 0.16, alpha: 1),
+            emission: UIColor(red: 0.98, green: 0.48, blue: 0.14, alpha: 1)
         )
+        let halo = SCNNode(geometry: SCNSphere(radius: 0.25))
+        halo.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.58, blue: 0.18, alpha: 1), intensity: 0.32)
+        orb.addChildNode(halo)
         return orb
     }
 
@@ -1927,111 +2057,309 @@ enum WorldProps3D {
         return root
     }
 
-    /// Tụ Nghĩa Đường (Bang Hội Tây Sơn) mái ngói son 2 tầng + đôi cờ Bang + đèn lồng.
+    /// Tụ Nghĩa Đình (Bang Hội Tây Sơn) dáng đình mở thanh thoát, gọn thấp không chắn tầm nhìn camera!
     static func makeGuildHall() -> (node: SCNNode, lanterns: [SCNNode]) {
         let root = SCNNode()
         var lanterns: [SCNNode] = []
+        let stoneMat  = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
+        let pillarMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.74, green: 0.14, blue: 0.12, alpha: 1), metalness: 0.22, roughness: 0.34)
+        let goldMat   = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1), metalness: 0.85, roughness: 0.20)
 
-        let base = SCNNode(geometry: SCNBox(width: 4.8, height: 0.34, length: 3.4, chamferRadius: 0.05))
-        base.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
-        base.position = SCNVector3(0, 0.17, 0)
+        // Bệ đá gọn 3.4 x 2.5
+        let base = SCNNode(geometry: SCNBox(width: 3.4, height: 0.24, length: 2.5, chamferRadius: 0.05))
+        base.geometry?.firstMaterial = stoneMat
+        base.position = SCNVector3(0, 0.12, 0)
         root.addChildNode(base)
 
-        let wall = SCNNode(geometry: SCNBox(width: 3.9, height: 1.9, length: 2.6, chamferRadius: 0.04))
-        wall.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.82, green: 0.22, blue: 0.16, alpha: 1))
-        wall.position = SCNVector3(0, 1.28, -0.05)
-        wall.castsShadow = true
-        root.addChildNode(wall)
+        // 4 cột sơn son mở thoáng nhìn xuyên được (không còn khối tường đặc che màn hình!)
+        for (px, pz) in [(-1.32, -0.92), (1.32, -0.92), (-1.32, 0.92), (1.32, 0.92)] as [(Float, Float)] {
+            let post = SCNNode(geometry: SCNCylinder(radius: 0.10, height: 1.56))
+            post.geometry?.firstMaterial = pillarMat
+            post.position = SCNVector3(px, 1.00, pz)
+            post.castsShadow = true
+            root.addChildNode(post)
+        }
 
-        let plaque = SCNNode(geometry: SCNBox(width: 1.7, height: 0.42, length: 0.10, chamferRadius: 0.03))
-        plaque.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 0.98, green: 0.82, blue: 0.24, alpha: 1),
-            emission: UIColor(red: 0.32, green: 0.22, blue: 0.04, alpha: 1)
+        // Lan can gỗ thấp 3 mặt sau-trái-phải + bàn sa bàn quân sự ánh vàng ở giữa đình
+        let railBack = SCNNode(geometry: SCNBox(width: 2.65, height: 0.34, length: 0.08, chamferRadius: 0.02))
+        railBack.geometry?.firstMaterial = pillarMat
+        railBack.position = SCNVector3(0, 0.42, -0.92)
+        root.addChildNode(railBack)
+
+        let warTable = SCNNode(geometry: SCNCylinder(radius: 0.46, height: 0.50))
+        warTable.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.46, green: 0.24, blue: 0.12, alpha: 1), metalness: 0.12, roughness: 0.55)
+        warTable.position = SCNVector3(0, 0.48, 0)
+        root.addChildNode(warTable)
+
+        let tableGlow = SCNNode(geometry: SCNCylinder(radius: 0.36, height: 0.04))
+        tableGlow.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(
+            color: UIColor(red: 0.98, green: 0.84, blue: 0.32, alpha: 1),
+            metalness: 0.78, roughness: 0.22,
+            emission: UIColor(red: 0.34, green: 0.22, blue: 0.04, alpha: 1)
         )
-        plaque.position = SCNVector3(0, 1.95, 1.32)
+        tableGlow.position = SCNVector3(0, 0.75, 0)
+        root.addChildNode(tableGlow)
+
+        // Biển hoành phi vàng kim Tụ Nghĩa
+        let plaque = SCNNode(geometry: SCNBox(width: 1.45, height: 0.30, length: 0.09, chamferRadius: 0.03))
+        plaque.geometry?.firstMaterial = goldMat
+        plaque.position = SCNVector3(0, 1.66, 0.98)
         root.addChildNode(plaque)
 
-        let roof = SCNNode(geometry: SCNPyramid(width: 5.4, height: 1.45, length: 4.2))
-        roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2.5)
-        roof.position = SCNVector3(0, 2.25, 0)
+        // Mái đình ngói son cong nhẹ gọn gàng (tổng cao chỉ ~2.6m)
+        let roof = SCNNode(geometry: SCNPyramid(width: 3.95, height: 0.92, length: 3.05))
+        roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2.4)
+        roof.position = SCNVector3(0, 1.74, 0)
         roof.castsShadow = true
         root.addChildNode(roof)
 
-        for lx in [-1.5, 1.5] as [Float] {
+        for (ex, ez) in [(-1.90, -1.44), (1.90, -1.44), (-1.90, 1.44), (1.90, 1.44)] as [(Float, Float)] {
+            let tip = SCNNode(geometry: SCNCone(topRadius: 0.015, bottomRadius: 0.09, height: 0.36))
+            tip.geometry?.firstMaterial = goldMat
+            tip.position = SCNVector3(ex, 1.82, ez)
+            tip.eulerAngles = SCNVector3(ez > 0 ? 0.55 : -0.55, 0, ex > 0 ? -0.55 : 0.55)
+            root.addChildNode(tip)
+        }
+
+        let finial = SCNNode(geometry: SCNSphere(radius: 0.14))
+        finial.geometry?.firstMaterial = goldMat
+        finial.position = SCNVector3(0, 2.72, 0)
+        root.addChildNode(finial)
+
+        for lx in [-1.05, 1.05] as [Float] {
             let orb = makeLanternOrb()
-            orb.position = SCNVector3(lx, 1.95, 1.38)
+            orb.position = SCNVector3(lx, 1.56, 1.04)
             root.addChildNode(orb)
             lanterns.append(orb)
         }
         return (root, lanterns)
     }
 
-    /// Tàu Ngựa Thú Cưỡi mái gỗ có rơm vàng & chú ngựa nghỉ ngơi bên trong.
+    /// Tàu Ngựa Thú Cưỡi mái thoáng thấp gọn có rơm vàng & chú ngựa nghỉ ngơi bên trong.
     static func makeHorseStable() -> SCNNode {
         let root = SCNNode()
         let woodMat = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 2)
         let hayMat  = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof(), wrapScale: 2)
 
-        for (px, pz) in [(-1.5, -1.0), (1.5, -1.0), (-1.5, 1.0), (1.5, 1.0)] as [(Float, Float)] {
-            let post = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 2.0))
+        for (px, pz) in [(-1.35, -0.90), (1.35, -0.90), (-1.35, 0.90), (1.35, 0.90)] as [(Float, Float)] {
+            let post = SCNNode(geometry: SCNCylinder(radius: 0.08, height: 1.72))
             post.geometry?.firstMaterial = woodMat
-            post.position = SCNVector3(px, 1.0, pz)
+            post.position = SCNVector3(px, 0.86, pz)
             root.addChildNode(post)
         }
-        let roof = SCNNode(geometry: SCNBox(width: 3.6, height: 0.20, length: 2.6, chamferRadius: 0.04))
+        let roof = SCNNode(geometry: SCNBox(width: 3.2, height: 0.16, length: 2.25, chamferRadius: 0.04))
         roof.geometry?.firstMaterial = hayMat
-        roof.position = SCNVector3(0, 2.05, 0)
-        roof.eulerAngles.x = 0.12
+        roof.position = SCNVector3(0, 1.76, 0)
+        roof.eulerAngles.x = 0.10
         roof.castsShadow = true
         root.addChildNode(roof)
 
-        let hayBale = SCNNode(geometry: SCNBox(width: 1.0, height: 0.56, length: 0.82, chamferRadius: 0.06))
+        let hayBale = SCNNode(geometry: SCNBox(width: 0.92, height: 0.50, length: 0.74, chamferRadius: 0.06))
         hayBale.geometry?.firstMaterial = hayMat
-        hayBale.position = SCNVector3(-0.75, 0.28, -0.3)
+        hayBale.position = SCNVector3(-0.68, 0.25, -0.25)
         root.addChildNode(hayBale)
 
-        // Hình chú ngựa nhỏ đứng ăn cỏ trong tàu ngựa
-        let horseBody = SCNNode(geometry: SCNBox(width: 0.52, height: 0.44, length: 1.05, chamferRadius: 0.08))
-        horseBody.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.50, green: 0.28, blue: 0.14, alpha: 1))
-        horseBody.position = SCNVector3(0.58, 0.52, 0.05)
+        let horseMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.50, green: 0.27, blue: 0.13, alpha: 1), metalness: 0.06, roughness: 0.62)
+        let horseBody = SCNNode(geometry: SCNBox(width: 0.48, height: 0.40, length: 0.96, chamferRadius: 0.10))
+        horseBody.geometry?.firstMaterial = horseMat
+        horseBody.position = SCNVector3(0.52, 0.48, 0.05)
         root.addChildNode(horseBody)
-        let horseHead = SCNNode(geometry: SCNBox(width: 0.26, height: 0.34, length: 0.42, chamferRadius: 0.05))
-        horseHead.geometry?.firstMaterial = horseBody.geometry?.firstMaterial
-        horseHead.position = SCNVector3(0.58, 0.84, 0.58)
+        let horseHead = SCNNode(geometry: SCNBox(width: 0.24, height: 0.30, length: 0.38, chamferRadius: 0.06))
+        horseHead.geometry?.firstMaterial = horseMat
+        horseHead.position = SCNVector3(0.52, 0.78, 0.54)
         root.addChildNode(horseHead)
         return root
     }
 
-    /// Bia Đá Cày Ải (Tháp Trấn Ma / Đại Trận Tây Sơn) phát sáng tím-vàng xoay tròn!
+    /// Bia Đá Cày Ải (Tháp Trấn Ma / Đại Trận Tây Sơn) có 2 vòng phù văn ánh sáng cộng xoay tròn!
     static func makeGrindMonolith() -> SCNNode {
         let root = SCNNode()
         let stoneMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble())
-        let glowMat = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 0.78, green: 0.38, blue: 1.0, alpha: 1),
-            emission: UIColor(red: 0.68, green: 0.22, blue: 0.96, alpha: 1)
-        )
+        let glowMat = VFX3DFactory.additiveMaterial(UIColor(red: 0.78, green: 0.38, blue: 1.0, alpha: 1), intensity: 0.95)
+        let goldGlow = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.84, blue: 0.30, alpha: 1), intensity: 0.92)
 
-        let base = SCNNode(geometry: SCNBox(width: 2.0, height: 0.36, length: 2.0, chamferRadius: 0.06))
+        let base = SCNNode(geometry: SCNBox(width: 1.9, height: 0.32, length: 1.9, chamferRadius: 0.06))
         base.geometry?.firstMaterial = stoneMat
-        base.position = SCNVector3(0, 0.18, 0)
+        base.position = SCNVector3(0, 0.16, 0)
         root.addChildNode(base)
 
-        let pillar = SCNNode(geometry: SCNBox(width: 0.92, height: 2.4, length: 0.62, chamferRadius: 0.06))
+        let pillar = SCNNode(geometry: SCNBox(width: 0.86, height: 2.25, length: 0.58, chamferRadius: 0.06))
         pillar.geometry?.firstMaterial = stoneMat
-        pillar.position = SCNVector3(0, 1.5, 0)
+        pillar.position = SCNVector3(0, 1.40, 0)
         pillar.castsShadow = true
         root.addChildNode(pillar)
 
-        let rune = SCNNode(geometry: SCNBox(width: 0.28, height: 1.5, length: 0.66, chamferRadius: 0.03))
+        let rune = SCNNode(geometry: SCNBox(width: 0.24, height: 1.45, length: 0.62, chamferRadius: 0.03))
         rune.geometry?.firstMaterial = glowMat
-        rune.position = SCNVector3(0, 1.55, 0)
+        rune.position = SCNVector3(0, 1.45, 0)
         root.addChildNode(rune)
 
-        let orb = SCNNode(geometry: SCNBox(width: 0.46, height: 0.46, length: 0.46, chamferRadius: 0.06))
+        let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.85, pipeRadius: 0.03))
+        ring.geometry?.firstMaterial = goldGlow
+        ring.position = SCNVector3(0, 1.55, 0)
+        ring.eulerAngles.x = 0.45
+        ring.runAction(.repeatForever(.rotateBy(x: 0, y: 2.4, z: 0, duration: 1.8)))
+        root.addChildNode(ring)
+
+        let orb = SCNNode(geometry: SCNBox(width: 0.42, height: 0.42, length: 0.42, chamferRadius: 0.06))
         orb.geometry?.firstMaterial = glowMat
-        orb.position = SCNVector3(0, 3.2, 0)
+        orb.position = SCNVector3(0, 2.95, 0)
         orb.runAction(.repeatForever(.rotateBy(x: 0.8, y: 2.2, z: 0.5, duration: 1.4)))
         root.addChildNode(orb)
+        return root
+    }
+
+    // MARK: - Cảnh Vật Thiên Nhiên & Kiến Trúc Trang Trí Mới (Cầu Cong, Sen Hồng, Đèn Đường, Hoa Cỏ & Dãy Núi Mờ Sương)
+
+    /// Cầu gỗ cong kiểu làng quê Việt Nam có lan can son & 4 đèn lồng đầu cầu!
+    static func makeArchedBridge() -> (node: SCNNode, lanterns: [SCNNode]) {
+        let root = SCNNode()
+        var lanterns: [SCNNode] = []
+        let deckMat = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 2)
+        let redMat  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.68, green: 0.16, blue: 0.12, alpha: 1), metalness: 0.14, roughness: 0.46)
+
+        // 5 nhịp ván cầu uốn cong nhẹ bắc qua sông
+        let segs: [(Float, Float, Float)] = [
+            (-1.95, 0.16, -0.22), (-1.00, 0.36, -0.11), (0.0, 0.44, 0.0), (1.00, 0.36, 0.11), (1.95, 0.16, 0.22)
+        ]
+        for (sz, sy, pitch) in segs {
+            let plank = SCNNode(geometry: SCNBox(width: 3.1, height: 0.16, length: 1.10, chamferRadius: 0.03))
+            plank.geometry?.firstMaterial = deckMat
+            plank.position = SCNVector3(0, sy, sz)
+            plank.eulerAngles.x = pitch
+            plank.castsShadow = true
+            root.addChildNode(plank)
+        }
+
+        // Lan can 2 bên + trụ đầu cầu gắn đèn lồng
+        for sideX in [-1.46, 1.46] as [Float] {
+            for (pz, py) in [(-2.15, 0.46), (-0.95, 0.72), (0.95, 0.72), (2.15, 0.46)] as [(Float, Float)] {
+                let post = SCNNode(geometry: SCNCylinder(radius: 0.08, height: 0.72))
+                post.geometry?.firstMaterial = redMat
+                post.position = SCNVector3(sideX, py, pz)
+                root.addChildNode(post)
+                if abs(pz) > 1.8 {
+                    let orb = makeLanternOrb()
+                    orb.scale = SCNVector3(0.75, 0.85, 0.75)
+                    orb.position = SCNVector3(sideX, py + 0.46, pz)
+                    root.addChildNode(orb)
+                    lanterns.append(orb)
+                }
+            }
+            let rail = SCNNode(geometry: SCNBox(width: 0.10, height: 0.09, length: 4.4, chamferRadius: 0.02))
+            rail.geometry?.firstMaterial = redMat
+            rail.position = SCNVector3(sideX, 0.92, 0)
+            root.addChildNode(rail)
+        }
+        return (root, lanterns)
+    }
+
+    /// Cụm lá sen xanh & búp sen hồng nổi bồng bềnh trên mặt sông!
+    static func makeLotusCluster() -> SCNNode {
+        let root = SCNNode()
+        let padMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.18, green: 0.58, blue: 0.24, alpha: 1), metalness: 0.04, roughness: 0.62)
+        let pinkMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 1.0, green: 0.56, blue: 0.72, alpha: 1), metalness: 0.02, roughness: 0.55,
+                                               emission: UIColor(red: 0.20, green: 0.06, blue: 0.10, alpha: 1))
+        for (px, pz, r) in [(-0.35, 0.12, CGFloat(0.32)), (0.28, -0.18, CGFloat(0.28)), (0.05, 0.34, CGFloat(0.24))] {
+            let pad = SCNNode(geometry: SCNCylinder(radius: r, height: 0.03))
+            pad.geometry?.firstMaterial = padMat
+            pad.position = SCNVector3(px, 0.04, pz)
+            root.addChildNode(pad)
+        }
+        let flower = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.16, height: 0.22))
+        flower.geometry?.firstMaterial = pinkMat
+        flower.position = SCNVector3(-0.32, 0.16, 0.12)
+        root.addChildNode(flower)
+        return root
+    }
+
+    /// Cột đèn lồng gỗ ven đường làng tỏa sáng lung linh khi hoàng hôn và ban đêm!
+    static func makeRoadLanternPost() -> (node: SCNNode, lantern: SCNNode) {
+        let root = SCNNode()
+        let woodMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.42, green: 0.22, blue: 0.10, alpha: 1), metalness: 0.08, roughness: 0.62)
+        let post = SCNNode(geometry: SCNCylinder(radius: 0.07, height: 2.15))
+        post.geometry?.firstMaterial = woodMat
+        post.position = SCNVector3(0, 1.08, 0)
+        root.addChildNode(post)
+
+        let arm = SCNNode(geometry: SCNBox(width: 0.46, height: 0.07, length: 0.07, chamferRadius: 0.02))
+        arm.geometry?.firstMaterial = woodMat
+        arm.position = SCNVector3(0.20, 2.08, 0)
+        root.addChildNode(arm)
+
+        let orb = makeLanternOrb()
+        orb.position = SCNVector3(0.38, 1.88, 0)
+        root.addChildNode(orb)
+        return (root, orb)
+    }
+
+    /// Tảng đá rêu phong & bụi hoa dại ven đường/bờ sông.
+    static func makeScenicRock() -> SCNNode {
+        let root = SCNNode()
+        let rockMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.46, green: 0.49, blue: 0.50, alpha: 1), metalness: 0.06, roughness: 0.85)
+        let mossMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.28, green: 0.56, blue: 0.24, alpha: 1), metalness: 0.02, roughness: 0.88)
+        let main = SCNNode(geometry: SCNSphere(radius: 0.46))
+        main.scale = SCNVector3(1.25, 0.72, 1.05)
+        main.geometry?.firstMaterial = rockMat
+        main.position = SCNVector3(0, 0.22, 0)
+        root.addChildNode(main)
+        let side = SCNNode(geometry: SCNSphere(radius: 0.28))
+        side.scale = SCNVector3(1.15, 0.68, 1.0)
+        side.geometry?.firstMaterial = rockMat
+        side.position = SCNVector3(0.42, 0.14, 0.18)
+        root.addChildNode(side)
+        let moss = SCNNode(geometry: SCNSphere(radius: 0.30))
+        moss.scale = SCNVector3(1.15, 0.35, 0.95)
+        moss.geometry?.firstMaterial = mossMat
+        moss.position = SCNVector3(-0.05, 0.42, -0.02)
+        root.addChildNode(moss)
+        return root
+    }
+
+    static func makeFlowerPatch(season: GameSeason) -> SCNNode {
+        let root = SCNNode()
+        let bushMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.28, green: 0.64, blue: 0.24, alpha: 1), metalness: 0.02, roughness: 0.80)
+        let colA: UIColor
+        let colB: UIColor
+        switch season {
+        case .spring: colA = UIColor(red: 1.0, green: 0.86, blue: 0.26, alpha: 1); colB = UIColor(red: 1.0, green: 0.62, blue: 0.76, alpha: 1)
+        case .summer: colA = UIColor(red: 1.0, green: 0.78, blue: 0.18, alpha: 1); colB = UIColor(red: 0.98, green: 0.96, blue: 0.86, alpha: 1)
+        case .autumn: colA = UIColor(red: 0.96, green: 0.46, blue: 0.16, alpha: 1); colB = UIColor(red: 1.0, green: 0.82, blue: 0.28, alpha: 1)
+        case .winter: colA = UIColor(red: 0.88, green: 0.96, blue: 1.0, alpha: 1); colB = UIColor(red: 0.66, green: 0.84, blue: 0.98, alpha: 1)
+        }
+        let matA = VFX3DFactory.pbrMaterial(color: colA, metalness: 0.0, roughness: 0.60, emission: colA.withAlphaComponent(0.18))
+        let matB = VFX3DFactory.pbrMaterial(color: colB, metalness: 0.0, roughness: 0.60, emission: colB.withAlphaComponent(0.18))
+        let pts: [(Float, Float)] = [(-0.28, 0.10), (0.24, -0.12), (0.0, 0.22)]
+        for (i, (fx, fz)) in pts.enumerated() {
+            let tuft = SCNNode(geometry: SCNSphere(radius: 0.22))
+            tuft.scale = SCNVector3(1.15, 0.55, 1.15)
+            tuft.geometry?.firstMaterial = bushMat
+            tuft.position = SCNVector3(fx, 0.10, fz)
+            root.addChildNode(tuft)
+
+            let blossom = SCNNode(geometry: SCNSphere(radius: 0.09))
+            blossom.geometry?.firstMaterial = (i % 2 == 0) ? matA : matB
+            blossom.position = SCNVector3(fx, 0.22, fz)
+            root.addChildNode(blossom)
+        }
+        return root
+    }
+
+    /// Dãy núi non trùng điệp mờ sương phía chân trời Bắc & Đông-Tây (không bao giờ che camera phía Nam!).
+    static func makeDistantMountainRing(color: UIColor, mistColor: UIColor? = nil) -> SCNNode {
+        let root = SCNNode()
+        let farMat = VFX3DFactory.pbrMaterial(color: color, metalness: 0.02, roughness: 0.92, emission: mistColor)
+        let peaks: [(Float, Float, CGFloat, CGFloat)] = [
+            (-26, -18, 9.5, 11.0), (-16, -20, 12.0, 14.5), (-5, -21, 10.5, 13.0),
+            (6, -21, 13.5, 15.5), (17, -20, 11.5, 13.5), (27, -17, 9.0, 10.5),
+            (-28, -8, 8.0, 9.0), (28, -7, 8.2, 9.2)
+        ]
+        for (px, pz, r, h) in peaks {
+            let mtn = SCNNode(geometry: SCNCone(topRadius: r * 0.14, bottomRadius: r, height: h))
+            mtn.geometry?.firstMaterial = farMat
+            mtn.position = SCNVector3(px, Float(h * 0.44), pz)
+            root.addChildNode(mtn)
+        }
         return root
     }
 

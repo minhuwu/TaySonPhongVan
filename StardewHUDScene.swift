@@ -52,12 +52,17 @@ final class StardewHUDScene: SKScene {
     var onTogglePauseOrVillage: (() -> Void)?
     var onToggleMount: (() -> Void)?
     var onOpenRPGHub: (() -> Void)?
+    var onMapFastTravel: ((Float, Float, String) -> Void)?
+    var onMapLaunchBattle: ((Int) -> Void)?
+    var onMapClaimSideQuest: (() -> Void)?
+    var onCloseQuestMap: (() -> Void)?
     var onMenuReturn: (() -> Void)?
 
     // MARK: Lớp UI chính
     private let titleLayer = SKNode()
     private let gameplayLayer = SKNode()
     private let dialogueLayer = SKNode()
+    private let questMapOverlay = QuestMapOverlay()
     private let floatingLayer = SKNode()
 
     // MARK: Thành phần HUD Gameplay (Gọn nhẹ, trong suốt hiện đại)
@@ -105,6 +110,7 @@ final class StardewHUDScene: SKScene {
     private var currentMode: GameWorldMode = .menu
     private var dialogueChoicesBounds: [(id: String, frame: CGRect)] = []
     private var isDialogueOpen: Bool { !dialogueLayer.isHidden }
+    private var isQuestMapOpen: Bool { !questMapOverlay.isHidden }
 
     private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
     private let mediumHaptic = UIImpactFeedbackGenerator(style: .medium)
@@ -130,12 +136,31 @@ final class StardewHUDScene: SKScene {
         addChild(floatingLayer)
         addChild(titleLayer)
         addChild(dialogueLayer)
+        addChild(questMapOverlay)
 
         gameplayLayer.zPosition = 10
         floatingLayer.zPosition = 140
         titleLayer.zPosition = 200
         dialogueLayer.zPosition = 300
+        questMapOverlay.zPosition = 340
         dialogueLayer.isHidden = true
+        questMapOverlay.isHidden = true
+
+        questMapOverlay.onClose = { [weak self] in
+            self?.setBottomControlsHidden(false)
+            self?.onCloseQuestMap?()
+        }
+        questMapOverlay.onFastTravel = { [weak self] x, z, name in
+            self?.setBottomControlsHidden(false)
+            self?.onMapFastTravel?(x, z, name)
+        }
+        questMapOverlay.onLaunchBattle = { [weak self] idx in
+            self?.setBottomControlsHidden(false)
+            self?.onMapLaunchBattle?(idx)
+        }
+        questMapOverlay.onClaimSideQuest = { [weak self] in
+            self?.onMapClaimSideQuest?()
+        }
 
         buildTitleMenu()
         buildGameplayHUD()
@@ -737,6 +762,7 @@ final class StardewHUDScene: SKScene {
         joystick?.reset()
         actionTouchMap.removeAll()
         hideDialogue()
+        hideQuestMap()
 
         switch mode {
         case .menu:
@@ -1078,11 +1104,30 @@ final class StardewHUDScene: SKScene {
         AudioManager.shared.play(.dialogueBlip, volume: 0.65)
     }
 
+    func showQuestMap(heroX: Float, heroZ: Float, isInVillage: Bool, initialTab: QuestMapOverlay.MapTab? = nil) {
+        joystick?.reset()
+        actionTouchMap.removeAll()
+        dialogueLayer.isHidden = true
+        dialogueLayer.removeAllChildren()
+        dialogueChoicesBounds.removeAll()
+        setBottomControlsHidden(true)
+        questMapOverlay.present(inSize: size, heroX: heroX, heroZ: heroZ, isInVillage: isInVillage, initialTab: initialTab)
+        AudioManager.shared.play(.dialogueBlip, volume: 0.65)
+    }
+
+    func hideQuestMap() {
+        guard !questMapOverlay.isHidden else { return }
+        questMapOverlay.dismiss()
+        if currentMode != .menu && dialogueLayer.isHidden {
+            setBottomControlsHidden(false)
+        }
+    }
+
     func hideDialogue() {
         dialogueLayer.isHidden = true
         dialogueLayer.removeAllChildren()
         dialogueChoicesBounds.removeAll()
-        if currentMode != .menu { setBottomControlsHidden(false) }
+        if currentMode != .menu && questMapOverlay.isHidden { setBottomControlsHidden(false) }
     }
 
     private func setBottomControlsHidden(_ hidden: Bool) {
@@ -1108,6 +1153,14 @@ final class StardewHUDScene: SKScene {
     func routeTouchesBegan(_ touches: Set<UITouch>, in view: UIView) {
         for touch in touches {
             let p = scenePoint(for: touch, in: view)
+
+            // 0. Bản Đồ Làng & Nhiệm Vụ đang mở
+            if isQuestMapOpen {
+                if questMapOverlay.handleTap(at: p) {
+                    lightHaptic.impactOccurred()
+                }
+                continue
+            }
 
             // 1. Hộp thoại Stardew đang mở
             if isDialogueOpen {
@@ -1191,7 +1244,7 @@ final class StardewHUDScene: SKScene {
     }
 
     func routeTouchesMoved(_ touches: Set<UITouch>, in view: UIView) {
-        guard currentMode != .menu && !isDialogueOpen else { return }
+        guard currentMode != .menu && !isDialogueOpen && !isQuestMapOpen else { return }
         for touch in touches {
             let p = scenePoint(for: touch, in: view)
             if joystick?.trackingTouch === touch {

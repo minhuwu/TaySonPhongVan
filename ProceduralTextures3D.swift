@@ -679,4 +679,20 @@ enum ProceduralTextures3D {
         mat.shininess = shininess
         return mat
     }
+
+    static func waterMaterial(wrapScale: Float = 12.0) -> SCNMaterial {
+        let mat = SCNMaterial()
+        mat.lightingModel = .physicallyBased
+        mat.diffuse.contents = riverWater()
+        mat.diffuse.magnificationFilter = .linear
+        mat.diffuse.minificationFilter = .linear
+        mat.diffuse.mipFilter = .linear
+        mat.diffuse.wrapS = .repeat
+        mat.diffuse.wrapT = .repeat
+        mat.diffuse.contentsTransform = SCNMatrix4MakeScale(wrapScale, wrapScale, 1)
+        mat.metalness.contents = 0.22
+        mat.roughness.contents = 0.14
+        mat.emission.contents = UIColor(red: 0.04, green: 0.14, blue: 0.22, alpha: 1)
+        return mat
+    }
 }

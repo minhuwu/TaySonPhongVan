@@ -792,8 +792,8 @@ extension World3DController {
         if sq.isComplete && !sq.claimed {
             choices.append(DialogueChoice(id: "claim_side_quest", title: "🎁 Nhận Thưởng NV Ngày", isPrimary: true))
         }
+        choices.append(DialogueChoice(id: "open_quest_map", title: "🗺 Mở Bản Đồ NV", isPrimary: true))
         choices.append(DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký Tây Sơn", isPrimary: false))
-        choices.append(DialogueChoice(id: "open_battles", title: "⚔ Chiến Trường", isPrimary: true))
         choices.append(DialogueChoice(id: "close", title: "Đóng", isPrimary: false))
         hud?.showDialogue(DialoguePayload(speaker: "Nhật Ký Chiến Dịch", portrait: .nguyenNhac, text: text, choices: choices))
     }
@@ -828,9 +828,9 @@ extension World3DController {
             portrait: .nguyenNhac,
             text: "Ngày \(prog.dayOfSeason) \(prog.season.name) (\(prog.weather.displayName)) • Lòng Dân: \(prog.morale) (\(prog.moraleTier.title)) • Sao: \(prog.totalStars)/\(prog.maxPossibleStars) ★.\(sqReady)",
             choices: [
-                DialogueChoice(id: "open_journal", title: sqReady.isEmpty ? "📜 Nhiệm Vụ & Sử Ký" : "🎁 Nhận Thưởng NV", isPrimary: true),
+                DialogueChoice(id: "open_quest_map", title: sqReady.isEmpty ? "🗺 Bản Đồ & NV" : "🗺 Bản Đồ (🎁NV!)", isPrimary: true),
                 DialogueChoice(id: "open_skills_active", title: "⚔ Kỹ Năng (\(prog.skillPoints)SP)", isPrimary: true),
-                DialogueChoice(id: "to_expedition", title: "🌲 Thượng Đạo", isPrimary: false),
+                DialogueChoice(id: "open_journal", title: "📖 Sử Ký & Nhật Ký", isPrimary: false),
                 DialogueChoice(id: "to_menu", title: "Về Menu Chính", isPrimary: false)
             ]
         ))
@@ -849,8 +849,10 @@ extension World3DController {
             choices.append(DialogueChoice(id: "drink_potion", title: "🧪 Uống Thuốc", isPrimary: true))
         } else if prog.banhItCount > 0 {
             choices.append(DialogueChoice(id: "use_banhit", title: "🥟 Ăn Bánh Ít", isPrimary: true))
+        } else {
+            choices.append(DialogueChoice(id: "retry_battle", title: "Đánh Lại", isPrimary: false))
         }
-        choices.append(DialogueChoice(id: "retry_battle", title: "Đánh Lại", isPrimary: false))
+        choices.append(DialogueChoice(id: "open_quest_map", title: "🗺 Bản Đồ NV", isPrimary: false))
         choices.append(DialogueChoice(id: "to_village", title: "🏡 Về Làng", isPrimary: false))
         hud?.showDialogue(DialoguePayload(
             speaker: "Tạm Dừng Chiến Trận",
@@ -1164,6 +1166,8 @@ extension World3DController {
             openCompanionRosterDialogue()
         case "open_journal":
             openQuestJournalDialogue()
+        case "open_quest_map":
+            openQuestMap()
         case "open_chronicle":
             chroniclePage = prog.currentChapterIndex
             openChronicleDialogue()

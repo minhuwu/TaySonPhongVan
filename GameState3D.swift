@@ -106,6 +106,9 @@ struct BattleStage3D {
         case ngocHoiRampart  // Chiến lũy Ngọc Hồi: Khói lửa đại bác & lũy rơm
         case crimsonFortress // Thành Đống Đa: Hoàng hôn rực lửa 4 tháp canh
         case thangLongDawn   // Kinh Thành Thăng Long: Bình minh mùa xuân đại thắng
+        case coastalHarbor   // Cửa Biển Thị Nại & Biển Đông: Thủy chiến cảng đá & chiến thuyền
+        case imperialCitadel // Kinh Đô Phú Xuân: Hoàng thành sông Hương bình minh vàng
+        case mountainPass    // Sông Gianh – Đèo Ngang: Đèo đá ranh giới Nam-Bắc sương tím
     }
 
     static let all: [BattleStage3D] = [
@@ -218,6 +221,46 @@ struct BattleStage3D {
             bossIsFictional: true,
             rewardSilver: 300, rewardRice: 12, rewardSP: 3,
             mood: .thangLongDawn
+        ),
+        BattleStage3D(
+            index: 11, chapterIndex: 8,
+            title: "Trận 11 – Cửa Biển Thị Nại",
+            shortTitle: "Cửa Biển Thị Nại",
+            subtitle: "1783–1786 • Hỏa công thủy chiến làm chủ cửa biển Quy Nhơn",
+            bossName: "Thủy Đô Đốc Hải Chiến",
+            bossIsFictional: true,
+            rewardSilver: 320, rewardRice: 12, rewardSP: 3,
+            mood: .coastalHarbor
+        ),
+        BattleStage3D(
+            index: 12, chapterIndex: 8,
+            title: "Trận 12 – Kinh Đô Phú Xuân",
+            shortTitle: "Kinh Đô Phú Xuân",
+            subtitle: "1786 • Vượt đèo Hải Vân hạ thành Phú Xuân bên dòng sông Hương",
+            bossName: "Phạm Ngô Cầu – Tướng Trấn Thủ",
+            bossIsFictional: false,
+            rewardSilver: 350, rewardRice: 13, rewardSP: 3,
+            mood: .imperialCitadel
+        ),
+        BattleStage3D(
+            index: 13, chapterIndex: 9,
+            title: "Trận 13 – Sông Gianh & Đèo Ngang",
+            shortTitle: "Sông Gianh",
+            subtitle: "1786 • Phá bỏ ranh giới 200 năm chia cắt Nam – Bắc",
+            bossName: "Định Nam Vương Kỵ Tướng",
+            bossIsFictional: true,
+            rewardSilver: 380, rewardRice: 14, rewardSP: 3,
+            mood: .mountainPass
+        ),
+        BattleStage3D(
+            index: 14, chapterIndex: 10,
+            title: "Trận 14 – Trấn Ải Biển Đông",
+            shortTitle: "Biển Đông",
+            subtitle: "1791 • Dẹp Hải Tặc Vương & tàn quân loạn thế giữ yên bờ biển",
+            bossName: "Hải Tặc Vương – Độc Nhãn Đô Đốc",
+            bossIsFictional: true,
+            rewardSilver: 450, rewardRice: 16, rewardSP: 4,
+            mood: .coastalHarbor
         )
     ]
 
@@ -473,11 +516,11 @@ final class GameProgress {
         max(1, Int(round(Double(base) * effectiveCostMultiplier)))
     }
 
-    // MARK: - Vũ khí & 6 Bộ Giáp
+    // MARK: - Vũ khí (Cấp 1..4) & 6 Bộ Giáp
 
     var swordLevel: Int {
-        get { max(1, min(3, defaults.integer(forKey: swordLevelKey))) }
-        set { defaults.set(max(1, min(3, newValue)), forKey: swordLevelKey) }
+        get { max(1, min(4, defaults.integer(forKey: swordLevelKey))) }
+        set { defaults.set(max(1, min(4, newValue)), forKey: swordLevelKey) }
     }
 
     var armorLevel: Int {
@@ -516,7 +559,8 @@ final class GameProgress {
         switch swordLevel {
         case 1: base = 0
         case 2: base = 7
-        default: base = 16
+        case 3: base = 16
+        default: base = 28
         }
         let dojoBonus = (buildingLevel(.dojo) - 1) * 4
         return base + dojoBonus + totalRPGBonusATK
@@ -526,12 +570,13 @@ final class GameProgress {
         switch swordLevel {
         case 1: return "Kiếm Tây Sơn"
         case 2: return "Thanh Long Kiếm"
-        default: return "Quang Trung Bảo Kiếm"
+        case 3: return "Quang Trung Bảo Kiếm"
+        default: return "Thiên Long Quang Trung Kiếm"
         }
     }
 
     var startingBattleFury: Int {
-        min(100, 40 + buildingLevel(.dojo) * 15)
+        min(100, 40 + buildingLevel(.dojo) * 15 + relicStartingFuryBonus)
     }
 
     var banhTetHealAmount: Int {

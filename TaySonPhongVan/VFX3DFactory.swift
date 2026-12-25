@@ -178,7 +178,7 @@ enum VFX3DFactory {
         root.addChildNode(guardNode)
 
         // Lưỡi đao/kiếm uốn cong sắc sảo bằng SCNShape!
-        let bladeLen: CGFloat = (level == 1) ? 0.92 : (level == 2 ? 1.04 : 1.18)
+        let bladeLen: CGFloat = (level == 1) ? 0.92 : (level == 2 ? 1.04 : (level == 3 ? 1.18 : 1.32))
         let bladePath = UIBezierPath()
         bladePath.move(to: CGPoint(x: 0, y: -0.03))
         bladePath.addQuadCurve(to: CGPoint(x: bladeLen, y: 0.07), controlPoint: CGPoint(x: bladeLen * 0.65, y: -0.04))
@@ -195,9 +195,13 @@ enum VFX3DFactory {
         case 2:
             bladeColor = UIColor(red: 0.54, green: 0.92, blue: 1.0, alpha: 1)
             bladeEm = UIColor(red: 0.14, green: 0.54, blue: 0.86, alpha: 1)
-        default:
+        case 3:
             bladeColor = UIColor(red: 1.0, green: 0.88, blue: 0.34, alpha: 1)
             bladeEm = UIColor(red: 0.94, green: 0.48, blue: 0.06, alpha: 1)
+        default:
+            // Kiếm Cấp 4 – Thiên Long Quang Trung Kiếm: Đao hoàng kim ánh lửa rồng rực rỡ!
+            bladeColor = UIColor(red: 1.0, green: 0.92, blue: 0.48, alpha: 1)
+            bladeEm = UIColor(red: 1.0, green: 0.30, blue: 0.06, alpha: 1)
         }
         let bladeGeo = SCNShape(path: bladePath, extrusionDepth: 0.024)
         bladeGeo.chamferRadius = 0.008
@@ -206,6 +210,14 @@ enum VFX3DFactory {
         bladeNode.eulerAngles.y = -.pi / 2
         bladeNode.position = SCNVector3(-0.012, 0, 0.11)
         root.addChildNode(bladeNode)
+
+        if level >= 4 {
+            let aura = SCNNode(geometry: SCNCone(topRadius: 0.006, bottomRadius: 0.065, height: bladeLen * 0.96))
+            aura.geometry?.firstMaterial = additiveMaterial(UIColor(red: 1.0, green: 0.55, blue: 0.14, alpha: 1), intensity: 0.65)
+            aura.eulerAngles.x = .pi / 2
+            aura.position = SCNVector3(0, 0.03, 0.16 + Float(bladeLen) * 0.48)
+            root.addChildNode(aura)
+        }
 
         return root
     }
@@ -431,6 +443,60 @@ enum VFX3DFactory {
         trail.eulerAngles.x = .pi / 2
         trail.position = SCNVector3(0, 0, -0.55)
         root.addChildNode(trail)
+        return root
+    }
+
+    /// 8. THỦY LONG QUYỂN: Vòng xoáy sóng nước xanh ngọc bích 3 tầng cuộn trào!
+    static func makeWaterDragonVortex() -> SCNNode {
+        let root = SCNNode()
+        let aqua = UIColor(red: 0.18, green: 0.88, blue: 1.0, alpha: 1)
+        let deep = UIColor(red: 0.12, green: 0.54, blue: 0.96, alpha: 1)
+        for i in 0..<3 {
+            let rad = CGFloat(1.4 + Double(i) * 0.65)
+            let arc = makeCrescentSlashNode(outerRadius: rad, thickness: 0.48, sweepRadians: .pi * 1.4,
+                                            coreColor: .white, glowColor: i % 2 == 0 ? aqua : deep)
+            arc.position = SCNVector3(0, 0.38 + Float(i) * 0.45, 0)
+            arc.eulerAngles.y = Float(i) * 2.1
+            root.addChildNode(arc)
+        }
+        let foam = SCNNode(geometry: SCNTorus(ringRadius: 1.9, pipeRadius: 0.14))
+        foam.geometry?.firstMaterial = additiveMaterial(aqua, intensity: 0.85)
+        foam.position = SCNVector3(0, 0.20, 0)
+        root.addChildNode(foam)
+        return root
+    }
+
+    /// 9. LÔI ĐÌNH TRẢM / BẮC BÌNH LÔI HỎA: Cột Thiên Lôi 3D zíc-zắc giáng thẳng từ trời xuống mặt đất!
+    static func makeLightningStrikeColumn() -> SCNNode {
+        let root = SCNNode()
+        let coreMat = additiveMaterial(.white, intensity: 1.0)
+        let boltMat = additiveMaterial(UIColor(red: 1.0, green: 0.88, blue: 0.24, alpha: 1), intensity: 0.96)
+        let cyanMat = additiveMaterial(UIColor(red: 0.54, green: 0.92, blue: 1.0, alpha: 1), intensity: 0.85)
+
+        // 5 đoạn tia sét zíc-zắc nối từ y=8.5 xuống mặt đất!
+        let offsets: [(Float, Float, Float, Float)] = [
+            (0.0, 0.85, 0.0, 0.18), (-0.28, 2.55, 0.15, -0.22),
+            (0.24, 4.25, -0.14, 0.24), (-0.20, 5.95, 0.12, -0.18), (0.08, 7.65, 0.0, 0.12)
+        ]
+        for (ox, oy, oz, tilt) in offsets {
+            let seg = SCNNode(geometry: SCNCylinder(radius: 0.14, height: 1.95))
+            seg.geometry?.firstMaterial = coreMat
+            seg.position = SCNVector3(ox, oy, oz)
+            seg.eulerAngles = SCNVector3(tilt * 0.6, 0, tilt)
+            root.addChildNode(seg)
+
+            let glow = SCNNode(geometry: SCNCylinder(radius: 0.36, height: 1.90))
+            glow.geometry?.firstMaterial = boltMat
+            glow.position = SCNVector3(ox, oy, oz)
+            glow.eulerAngles = SCNVector3(tilt * 0.6, 0, tilt)
+            root.addChildNode(glow)
+        }
+
+        // Vòng điện nổ mặt đất
+        let blastRing = SCNNode(geometry: SCNTorus(ringRadius: 1.45, pipeRadius: 0.12))
+        blastRing.geometry?.firstMaterial = cyanMat
+        blastRing.position = SCNVector3(0, 0.16, 0)
+        root.addChildNode(blastRing)
         return root
     }
 }

@@ -62,25 +62,29 @@ final class QuestMapOverlay: SKNode {
         VillagePin(id: "tu_nghia", icon: "🏯", name: "Bang Hội", detail: "Tụ Nghĩa Đình — Cống Hiến Bang, Shop Bang & Boss Bang Hội", worldX: 10.6, worldZ: -6.6, travelX: 10.6, travelZ: -4.2, color: UIColor(red: 0.80, green: 0.16, blue: 0.14, alpha: 1)),
         VillagePin(id: "nha_thuoc", icon: "🌿", name: "Nhà Thuốc", detail: "Cô Mai — Sắc Thảo Dược thành Bình Thuốc hồi máu & khiên", worldX: 14.5, worldZ: -6.2, travelX: 13.6, travelZ: -3.4, color: UIColor(red: 0.16, green: 0.62, blue: 0.46, alpha: 1)),
         VillagePin(id: "cay_ai", icon: "🔥", name: "Bia Cày Ải", detail: "Cày Ải Vô Tận (3 Đợt + Boss) — Rơi đồ Sử Thi/Truyền Thuyết", worldX: 10.6, worldZ: -2.5, travelX: 10.6, travelZ: -0.8, color: UIColor(red: 0.56, green: 0.24, blue: 0.82, alpha: 1)),
-        VillagePin(id: "cong_tran", icon: "🚩", name: "Cổng Trận", detail: "Cổng Xuất Quân Tây Sơn — Ra 11 Chiến Trường Lịch Sử", worldX: 15.4, worldZ: -0.2, travelX: 13.8, travelZ: -0.2, color: UIColor(red: 0.88, green: 0.18, blue: 0.14, alpha: 1)),
+        VillagePin(id: "cong_tran", icon: "🚩", name: "Cổng Trận", detail: "Cổng Xuất Quân Tây Sơn — Ra 15 Chiến Trường Lịch Sử", worldX: 15.4, worldZ: -0.2, travelX: 13.8, travelZ: -0.2, color: UIColor(red: 0.88, green: 0.18, blue: 0.14, alpha: 1)),
         VillagePin(id: "ky_dai", icon: "🛡", name: "Kỳ Đài", detail: "Chọn Tướng Đồng Hành (Bùi Thị Xuân, Trần Quang Diệu, Võ Văn Dũng...)", worldX: 4.6, worldZ: 2.4, travelX: 4.6, travelZ: 1.0, color: UIColor(red: 0.22, green: 0.46, blue: 0.72, alpha: 1)),
         VillagePin(id: "bep_huong", icon: "🍙", name: "Bếp Hương", detail: "Bà Hương — Gói Bánh Tét, Bánh Ít & Cháo Gà tiếp lương", worldX: 9.6, worldZ: 4.6, travelX: 8.8, travelZ: 4.4, color: UIColor(red: 0.84, green: 0.44, blue: 0.16, alpha: 1)),
         VillagePin(id: "ben_song", icon: "🎣", name: "Bến Sông", detail: "Bác Năm Lưới — Câu cá kiếm Bạc & nướng cá hồi đầy HP", worldX: 2.6, worldZ: 7.8, travelX: 2.6, travelZ: 7.2, color: UIColor(red: 0.16, green: 0.56, blue: 0.78, alpha: 1))
     ]
 
-    // Tọa độ tương đối 11 Chiến Trường trên bản đồ chiến dịch Đại Việt (từ Tây Sơn Trung Bộ -> Nam Bộ -> Bắc Bộ)
+    // Tọa độ tương đối 15 Chiến Trường trên bản đồ chiến dịch Đại Việt (Trung Bộ -> Nam Bộ -> Bắc Bộ & Biển Đông)
     private static let campaignPins: [CampaignPin] = [
-        CampaignPin(stageIndex: 0,  normX: 0.44, normY: 0.46), // Làng Tây Sơn
-        CampaignPin(stageIndex: 1,  normX: 0.56, normY: 0.52), // Đồn Bình Định
-        CampaignPin(stageIndex: 2,  normX: 0.34, normY: 0.56), // Đèo An Khê
-        CampaignPin(stageIndex: 3,  normX: 0.68, normY: 0.46), // Thành Quy Nhơn
-        CampaignPin(stageIndex: 4,  normX: 0.64, normY: 0.33), // Phú Yên
-        CampaignPin(stageIndex: 5,  normX: 0.44, normY: 0.20), // Gia Định
+        CampaignPin(stageIndex: 0,  normX: 0.42, normY: 0.44), // Làng Tây Sơn
+        CampaignPin(stageIndex: 1,  normX: 0.54, normY: 0.49), // Đồn Bình Định
+        CampaignPin(stageIndex: 2,  normX: 0.30, normY: 0.52), // Đèo An Khê
+        CampaignPin(stageIndex: 3,  normX: 0.64, normY: 0.43), // Thành Quy Nhơn
+        CampaignPin(stageIndex: 4,  normX: 0.60, normY: 0.31), // Phú Yên
+        CampaignPin(stageIndex: 5,  normX: 0.44, normY: 0.21), // Gia Định
         CampaignPin(stageIndex: 6,  normX: 0.28, normY: 0.13), // Rạch Gầm – Xoài Mút
-        CampaignPin(stageIndex: 7,  normX: 0.50, normY: 0.68), // Đồn Hà Hồi
-        CampaignPin(stageIndex: 8,  normX: 0.42, normY: 0.77), // Ngọc Hồi
-        CampaignPin(stageIndex: 9,  normX: 0.58, normY: 0.83), // Gò Đống Đa
-        CampaignPin(stageIndex: 10, normX: 0.48, normY: 0.91)  // Kinh Thành Thăng Long
+        CampaignPin(stageIndex: 7,  normX: 0.52, normY: 0.72), // Đồn Hà Hồi
+        CampaignPin(stageIndex: 8,  normX: 0.40, normY: 0.79), // Ngọc Hồi
+        CampaignPin(stageIndex: 9,  normX: 0.58, normY: 0.85), // Gò Đống Đa
+        CampaignPin(stageIndex: 10, normX: 0.46, normY: 0.92), // Kinh Thành Thăng Long
+        CampaignPin(stageIndex: 11, normX: 0.78, normY: 0.41), // Cửa Biển Thị Nại
+        CampaignPin(stageIndex: 12, normX: 0.48, normY: 0.59), // Kinh Đô Phú Xuân
+        CampaignPin(stageIndex: 13, normX: 0.34, normY: 0.66), // Sông Gianh & Đèo Ngang
+        CampaignPin(stageIndex: 14, normX: 0.77, normY: 0.20)  // Trấn Ải Biển Đông
     ]
 
     func present(inSize size: CGSize, heroX: Float, heroZ: Float, isInVillage: Bool, initialTab: MapTab? = nil) {
@@ -175,7 +179,7 @@ final class QuestMapOverlay: SKNode {
 
         addTabButton(to: panel, id: "tab_village", title: "🏡 Bản Đồ Làng", active: activeTab == .village,
                      center: CGPoint(x: 42, y: headerY), size: CGSize(width: 122, height: 26), panelCenter: panel.position)
-        addTabButton(to: panel, id: "tab_campaign", title: "⚔ Chiến Dịch (11)", active: activeTab == .campaign,
+        addTabButton(to: panel, id: "tab_campaign", title: "⚔ Chiến Dịch (\(BattleStage3D.all.count))", active: activeTab == .campaign,
                      center: CGPoint(x: 176, y: headerY), size: CGSize(width: 132, height: 26), panelCenter: panel.position)
 
         // Nút đóng X góc phải trên
@@ -519,11 +523,12 @@ final class QuestMapOverlay: SKNode {
         holder.addChild(mainCard)
 
         let mainHdr = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-        mainHdr.text = "📜 NHIỆM VỤ CHÍNH (\(ch.index)/8)"
-        mainHdr.fontSize = 10.2
+        mainHdr.text = "📜 NV CHÍNH (\(ch.index)/\(StoryChapter.all.count - 1)) • 🏺 \(prog.unlockedRelicsCount)/5"
+        mainHdr.fontSize = 9.8
         mainHdr.fontColor = StardewHUDScene.crimson
         mainHdr.horizontalAlignmentMode = .left
         mainHdr.position = CGPoint(x: -w / 2 + 10, y: mainH / 2 - 16)
+        fitWidth(mainHdr, maxW: w - 20)
         mainCard.addChild(mainHdr)
 
         let chTitle = SKLabelNode(fontNamed: "AvenirNext-Bold")

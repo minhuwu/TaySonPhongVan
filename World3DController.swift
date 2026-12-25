@@ -310,6 +310,8 @@ final class World3DController {
     var chroniclePage: Int = 0
     var mountMenuPage: Int = 0
     var bagMenuPage: Int = 0
+    var relicMenuPage: Int = 0
+    var focusedBondGeneral: CompanionGeneral = .buiThiXuan
 
     // MARK: Chiến trường 3D, Cày Ải, Rơi Đồ, Tướng đồng hành & VFX tái sử dụng
     var currentStageIndex: Int = 0
@@ -1523,6 +1525,54 @@ final class World3DController {
             spawnPlayerShockwave(x: heroX, z: heroZ,
                                  color: UIColor(red: 1.0, green: 0.62, blue: 0.18, alpha: 1), maxRadius: 6.2, speed: 9.8,
                                  damage: scaledHeroDamage(30 + bonus, isHeavy: true), breaksShield: true, slow: true, stun: true)
+
+        case .thuyLongQuyen:
+            activeComboAnimStyle = 3
+            swingDuration = 0.36
+            swingTimer = swingDuration
+            AudioManager.shared.play(.waterSplash, volume: 0.94)
+            triggerFeedback(.medium)
+            showFloating3D("THỦY LONG QUYỂN!", at: SCNVector3(heroX, 2.2, heroZ), color: UIColor(red: 0.24, green: 0.90, blue: 1.0, alpha: 1), big: true)
+            let vortex = VFX3DFactory.makeWaterDragonVortex()
+            vortex.position = SCNVector3(heroX + fx * 1.2, 0.05, heroZ + fz * 1.2)
+            worldRoot.addChildNode(vortex)
+            transientVFX.append(TransientVFX3D(node: vortex, vx: fx * 2.4, vy: 0.25, vz: fz * 2.4, scaleEnd: 1.45, life: 0.44, spinY: 15.0))
+            spawnPlayerShockwave(x: heroX + fx * 1.2, z: heroZ + fz * 1.2,
+                                 color: UIColor(red: 0.22, green: 0.88, blue: 1.0, alpha: 1), maxRadius: 5.4, speed: 9.2,
+                                 damage: scaledHeroDamage(36 + bonus, isHeavy: true), breaksShield: true, slow: true, stun: false)
+
+        case .loiDinhTram:
+            activeComboAnimStyle = 4
+            swingDuration = 0.34
+            swingTimer = swingDuration
+            AudioManager.shared.play(.guardBreak, volume: 0.94)
+            triggerFeedback(.large)
+            showFloating3D("⚡ LÔI ĐÌNH TRẢM!", at: SCNVector3(heroX, 2.2, heroZ), color: UIColor(red: 1.0, green: 0.92, blue: 0.32, alpha: 1), big: true)
+            // Chọn kẻ địch gần nhất trong tầm 8.5m làm tâm giáng Thiên Lôi (nếu không có thì giáng trước mặt!)
+            var strikeX = heroX + fx * 2.8
+            var strikeZ = heroZ + fz * 2.8
+            var bestD: Float = 8.5
+            for e in enemies where !e.isDead {
+                let d = hypot(e.rig.root.position.x - heroX, e.rig.root.position.z - heroZ)
+                if d < bestD {
+                    bestD = d
+                    strikeX = e.rig.root.position.x
+                    strikeZ = e.rig.root.position.z
+                }
+            }
+            let bolt = VFX3DFactory.makeLightningStrikeColumn()
+            bolt.position = SCNVector3(strikeX, 0.0, strikeZ)
+            worldRoot.addChildNode(bolt)
+            transientVFX.append(TransientVFX3D(node: bolt, vx: 0, vy: -0.6, vz: 0, scaleEnd: 1.25, life: 0.40, spinY: 8.0))
+            spawn3DSparks(at: SCNVector3(strikeX, 1.0, strikeZ), color: StardewHUDScene.goldAccent, count: 14)
+            for e in enemies where !e.isDead {
+                let d = hypot(e.rig.root.position.x - strikeX, e.rig.root.position.z - strikeZ)
+                if d <= 3.2 {
+                    let roll = scaledHeroDamageRoll(48 + bonus, isFire: true, isHeavy: true, targetIsBoss: e.kind == .boss || e.kind == .elephant)
+                    if e.kind != .boss && e.kind != .elephant { e.stunTimer = 1.6 }
+                    damageEnemy(e, amount: roll.amount, breaksShield: true, heavy: true, sourceX: strikeX, sourceZ: strikeZ, appliesBurn: true, isCrit: roll.isCrit)
+                }
+            }
         }
 
         syncHUDImmediately()
@@ -1621,6 +1671,32 @@ final class World3DController {
                                                 damage: dmg, breaksShield: true, pierces: true, burns: true,
                                                 radius: 1.0, life: 1.0))
             }
+
+        case .bacBinhLoiHoa:
+            activeComboAnimStyle = 4
+            showFloating3D("⚡🔥 BẮC BÌNH VƯƠNG LÔI HỎA!", at: SCNVector3(heroX, 2.4, heroZ), color: StardewHUDScene.goldAccent, big: true)
+            // 3 Cột Thiên Lôi giáng quanh thân + 1 Rồng Lửa lao vút về trước!
+            let boltAngles: [Float] = [heroFacing, heroFacing + 2.09, heroFacing - 2.09]
+            for ang in boltAngles {
+                let bx = heroX + sin(ang) * 3.0
+                let bz = heroZ + cos(ang) * 3.0
+                let bolt = VFX3DFactory.makeLightningStrikeColumn()
+                bolt.position = SCNVector3(bx, 0, bz)
+                worldRoot.addChildNode(bolt)
+                transientVFX.append(TransientVFX3D(node: bolt, vx: 0, vy: -0.5, vz: 0, scaleEnd: 1.35, life: 0.48, spinY: 9.0))
+            }
+            let dragonNode = VFX3DFactory.makeFireDragonProjectile(supercharged: supercharged)
+            dragonNode.position = SCNVector3(heroX + fx * 1.1, 0.9, heroZ + fz * 1.1)
+            dragonNode.eulerAngles.y = heroFacing
+            worldRoot.addChildNode(dragonNode)
+            let projDmg = scaledHeroDamage((supercharged ? 64 : 44) + bonus * 2, isFire: true, isHeavy: true)
+            projectiles.append(Projectile3D(node: dragonNode, isPlayer: true, vx: fx * 15.5, vz: fz * 15.5,
+                                            damage: projDmg, breaksShield: true, pierces: true, burns: true,
+                                            radius: 1.75, life: 1.0, undulates: true))
+            spawnPlayerShockwave(x: heroX, z: heroZ, color: StardewHUDScene.goldAccent,
+                                 maxRadius: supercharged ? 7.2 : 5.6, speed: 11.0,
+                                 damage: scaledHeroDamage((supercharged ? 58 : 38) + bonus, isFire: true, isHeavy: true),
+                                 breaksShield: true, slow: false, stun: true)
         }
 
         // Kích hoạt Hợp Kích Đồng Đội nếu đang có Tướng đi cùng!
@@ -1714,7 +1790,8 @@ final class World3DController {
                 } else if comp.attackCooldown <= 0 {
                     comp.swingVisualTimer = 0.24
                     comp.attackCooldown = 1.15
-                    let dmg = Int(Double(comp.general.baseDamage + prog.swordLevel * 3) * dmgBoost)
+                    let bondMult = 1.0 + Double(prog.companionBondLevel(comp.general) - 1) * 0.15
+                    let dmg = Int(Double(comp.general.baseDamage + prog.swordLevel * 3) * dmgBoost * bondMult)
                     let breaks = (comp.general == .tranQuangDieu || comp.general == .voVanDung)
                     damageEnemy(enemy, amount: dmg, breaksShield: breaks, heavy: false, sourceX: cx, sourceZ: cz)
                 }
@@ -1979,9 +2056,34 @@ final class World3DController {
 
         if (enemy.kind == .boss || enemy.kind == .elephant) && !enemy.isPhase2 && enemy.hp > 0 && enemy.hp <= enemy.maxHP / 2 {
             enemy.isPhase2 = true
-            AudioManager.shared.play(.bossRoar, volume: 0.92)
-            shakeIntensity = 0.45
-            showFloating3D("CUỒNG NỘ!", at: SCNVector3(ex, 2.5, ez), color: .red, big: true)
+            AudioManager.shared.play(.bossRoar, volume: 0.94)
+            triggerFeedback(.large)
+            showFloating3D("🔥 CUỒNG NỘ GIAI ĐOẠN 2!", at: SCNVector3(ex, 2.6, ez), color: .red, big: true)
+            // Vòng lửa đỏ bùng nổ quanh Boss!
+            let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.14)
+            ringGeo.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.22, blue: 0.10, alpha: 1), intensity: 0.95)
+            let ringNode = SCNNode(geometry: ringGeo)
+            ringNode.position = SCNVector3(ex, 0.24, ez)
+            ringNode.scale = SCNVector3(0.8, 1.0, 0.8)
+            worldRoot.addChildNode(ringNode)
+            shockwaves.append(ShockwaveRing3D(node: ringNode, isPlayer: false, x: ex, z: ez,
+                                              maxRadius: 6.4, speed: 6.6, damage: max(12, enemy.damage)))
+            // Boss từ Trận 4 trở đi / Cày Ải / Boss Bang triệu hồi thêm 2 Hộ Vệ tiếp viện!
+            let shouldSummon: Bool
+            switch mode {
+            case .battle(let idx): shouldSummon = (idx >= 4)
+            case .grind, .guildBoss: shouldSummon = true
+            default: shouldSummon = false
+            }
+            if shouldSummon && aliveEnemyCount < 8 {
+                let sx1 = min(max(ex - 1.5, Float(worldBounds.minX)), Float(worldBounds.maxX))
+                let sz1 = min(max(ez - 2.0, Float(worldBounds.minY)), Float(worldBounds.maxY))
+                let sz2 = min(max(ez + 2.0, Float(worldBounds.minY)), Float(worldBounds.maxY))
+                spawnBattleEnemy(.soldier, name: "Hộ vệ Boss", x: sx1, z: sz1, hpScale: 0.85)
+                spawnBattleEnemy(.archer, name: "Cung thủ hộ vệ", x: sx1, z: sz2, hpScale: 0.80)
+                spawn3DSparks(at: SCNVector3(sx1, 1.0, sz1), color: .red, count: 8)
+                spawn3DSparks(at: SCNVector3(sx1, 1.0, sz2), color: .red, count: 8)
+            }
         }
 
         let furyMult: Double = GameProgress.shared.hasPassive(.voHocTinhThong) ? 1.35 : 1.0
@@ -2270,7 +2372,7 @@ final class World3DController {
         }
 
         let prog = GameProgress.shared
-        var reduction = prog.equippedArmor.damageReduction + (prog.activeMount?.damageReduction ?? 0)
+        var reduction = prog.equippedArmor.damageReduction + (prog.activeMount?.damageReduction ?? 0) + prog.companionBondDamageReduction
         if isFire && prog.equippedArmor == .fireCloud { reduction += 0.20 }
         if prog.hasPassive(.bachChien) && heroHP * 100 < prog.maxPlayerHealth * 40 { reduction += 0.30 }
         if emperorModeTimer > 0 { reduction += 0.25 }

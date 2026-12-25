@@ -323,6 +323,8 @@ enum ActiveSkillType: String, CaseIterable, Codable {
     case hoaKiem
     case longAnhXuyenKich
     case uyChanSonHa
+    case thuyLongQuyen
+    case loiDinhTram
 
     var title: String {
         switch self {
@@ -333,6 +335,8 @@ enum ActiveSkillType: String, CaseIterable, Codable {
         case .hoaKiem:          return "Hỏa Kiếm"
         case .longAnhXuyenKich: return "Long Ảnh Xuyên Kích"
         case .uyChanSonHa:      return "Uy Chấn Sơn Hà"
+        case .thuyLongQuyen:    return "Thủy Long Quyển"
+        case .loiDinhTram:      return "Lôi Đình Trảm"
         }
     }
 
@@ -345,6 +349,8 @@ enum ActiveSkillType: String, CaseIterable, Codable {
         case .hoaKiem:          return "Hỏa"
         case .longAnhXuyenKich: return "Xuyên"
         case .uyChanSonHa:      return "Chấn"
+        case .thuyLongQuyen:    return "Thủy"
+        case .loiDinhTram:      return "Lôi"
         }
     }
 
@@ -353,6 +359,8 @@ enum ActiveSkillType: String, CaseIterable, Codable {
         case .tramPhong, .sonHaTrongKich, .cuongPhongKiem, .longAnhXuyenKich: return "Kiếm Thuật"
         case .phanKiem:    return "Phòng Thủ"
         case .hoaKiem:     return "Hỏa Công"
+        case .thuyLongQuyen: return "Thủy Chiến"
+        case .loiDinhTram:   return "Thiên Lôi"
         case .uyChanSonHa: return "Võ Tướng"
         }
     }
@@ -366,6 +374,8 @@ enum ActiveSkillType: String, CaseIterable, Codable {
         case .hoaKiem:          return "Phủ lửa lưỡi kiếm 8s, tăng sát thương & thiêu đốt địch."
         case .longAnhXuyenKich: return "Lao xuyên qua đội hình địch, phá khiên & đánh bật."
         case .uyChanSonHa:      return "Giậm chân tạo sóng chấn địa làm choáng & chậm diện rộng."
+        case .thuyLongQuyen:    return "Triệu hồi vòng xoáy Thủy Long đẩy lùi & làm chậm toàn bộ địch."
+        case .loiDinhTram:      return "Giáng cột Thiên Lôi 3D từ trời xuống mục tiêu gây choáng cực mạnh!"
         }
     }
 
@@ -378,6 +388,8 @@ enum ActiveSkillType: String, CaseIterable, Codable {
         case .hoaKiem:          return 13.0
         case .longAnhXuyenKich: return 8.5
         case .uyChanSonHa:      return 14.0
+        case .thuyLongQuyen:    return 9.0
+        case .loiDinhTram:      return 10.5
         }
     }
 
@@ -389,7 +401,9 @@ enum ActiveSkillType: String, CaseIterable, Codable {
         case .cuongPhongKiem:   return 2
         case .hoaKiem:          return 2
         case .longAnhXuyenKich: return 2
+        case .thuyLongQuyen:    return 2
         case .uyChanSonHa:      return 3
+        case .loiDinhTram:      return 3
         }
     }
 }
@@ -444,6 +458,7 @@ enum UltimateSkillType: String, CaseIterable, Codable {
     case phuongVuThienKhong
     case quangTrungUyChan
     case thienQuanXuatTran
+    case bacBinhLoiHoa
 
     var title: String {
         switch self {
@@ -451,6 +466,7 @@ enum UltimateSkillType: String, CaseIterable, Codable {
         case .phuongVuThienKhong: return "Phượng Vũ Thiên Không"
         case .quangTrungUyChan:   return "Quang Trung Uy Chấn"
         case .thienQuanXuatTran:  return "Thiên Quân Xuất Trận"
+        case .bacBinhLoiHoa:      return "Bắc Bình Vương Lôi Hỏa"
         }
     }
 
@@ -460,6 +476,7 @@ enum UltimateSkillType: String, CaseIterable, Codable {
         case .phuongVuThienKhong: return "Phượng Vũ"
         case .quangTrungUyChan:   return "Uy Chấn"
         case .thienQuanXuatTran:  return "Thiên Quân"
+        case .bacBinhLoiHoa:      return "Lôi Hỏa"
         }
     }
 
@@ -469,6 +486,7 @@ enum UltimateSkillType: String, CaseIterable, Codable {
         case .phuongVuThienKhong: return "Nhảy bổ xuống tạo vụ nổ phượng hoàng 360° quanh thân."
         case .quangTrungUyChan:   return "Hóa thế Hoàng Đế 10s: +45% Công, +25% Tốc, hồi 20% HP."
         case .thienQuanXuatTran:  return "Gọi loạt cung tiễn & nghĩa quân Tây Sơn quét ngang trận."
+        case .bacBinhLoiHoa:      return "Gọi 3 cột Thiên Lôi kết hợp Rồng Lửa oanh tạc toàn trận!"
         }
     }
 
@@ -478,6 +496,7 @@ enum UltimateSkillType: String, CaseIterable, Codable {
         case .phuongVuThienKhong: return 2
         case .quangTrungUyChan:   return 3
         case .thienQuanXuatTran:  return 3
+        case .bacBinhLoiHoa:      return 4
         }
     }
 }
@@ -877,20 +896,96 @@ struct StoryChapter {
             chronicleText: "Chương 7 (1789–1792): Chiếu Cầu Hiền, chấn hưng chữ Nôm, nông nghiệp và quốc phòng tại kinh đô Phú Xuân. Kết thúc tưởng niệm trang trọng năm 1792."
         ),
 
-        // 8: Hậu truyện
+        // 8: Chương Mở Rộng 1 – Kinh Đô Phú Xuân & Thủy Chiến Thị Nại
         StoryChapter(
             index: 8,
-            title: "Hậu Truyện – Một Thời Đại Mới",
-            period: "Kiến Thiết Non Sông",
-            theme: "Chế độ tự do: nâng tối đa công trình, sưu tầm giáp, luyện hết bí kíp & dự lễ hội 4 mùa.",
-            objectiveTitle: "Tự do xây dựng làng, khám phá Rừng Thượng Đạo & chinh phục 33 ★",
+            title: "Chương 8 – Kinh Đô Phú Xuân",
+            period: "1786 • Cửa Biển Thị Nại & Sông Hương",
+            theme: "Thủy bộ hợp kích làm chủ cửa biển Thị Nại, vượt đèo Hải Vân thu phục Phú Xuân.",
+            objectiveTitle: "Thắng Trận 11 (Cửa Biển Thị Nại) & Trận 12 (Kinh Đô Phú Xuân)",
+            requiredStages: [11, 12],
+            requiredTotalBuildingLevels: 0,
+            requiredMorale: 0,
+            rewardSilver: 320, rewardRice: 12, rewardSP: 3, rewardMorale: 12,
+            introLines: [
+                StoryDialogueLine(speaker: "Trần Quang Diệu", portrait: .tranQuangDieu,
+                                  text: "Bẩm Đại tướng! Thủy quân đã tập kết đông đủ tại Cửa Biển Thị Nại. Nếu hạ được thủy trại địch và vượt đèo Hải Vân đánh thẳng Phú Xuân, toàn cõi Thuận Hóa sẽ về tay nghĩa quân!"),
+                StoryDialogueLine(speaker: "Bùi Thị Xuân", portrait: .buiThiXuan,
+                                  text: "Thành Phú Xuân dựa lưng sông Hương, tường cao hào sâu. Đệ nhớ luyện thêm Võ Kỹ Thủy Long Quyển hoặc cường hóa trang bị bằng Tinh Thiết trước khi xuất chinh!"),
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Thời cơ thống nhất sơn hà đã điểm! Phất cờ đào tiến ra Thị Nại và Phú Xuân!")
+            ],
+            outroLines: [
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Phú Xuân đã giải phóng! Sông Hương từ nay rực rỡ cờ đào Tây Sơn, mở toang cánh cửa ra đất Bắc!")
+            ],
+            chronicleText: "Chương 8 (1786): Nguyễn Huệ chỉ huy thủy bộ đại quân vượt đèo Hải Vân, lợi dụng nước triều dâng đánh hạ thành Phú Xuân do Phạm Ngô Cầu trấn thủ chỉ trong thời gian ngắn."
+        ),
+
+        // 9: Chương Mở Rộng 2 – Sông Gianh & Đèo Ngang
+        StoryChapter(
+            index: 9,
+            title: "Chương 9 – Vượt Sông Gianh",
+            period: "1786 • Sông Gianh & Đèo Ngang",
+            theme: "Phá bỏ bức tường chia cắt Trịnh – Nguyễn suốt 200 năm, nối liền một dải giang sơn.",
+            objectiveTitle: "Chiến thắng Trận 13 – Sông Gianh & Đèo Ngang",
+            requiredStages: [13],
+            requiredTotalBuildingLevels: 0,
+            requiredMorale: 0,
+            rewardSilver: 380, rewardRice: 14, rewardSP: 3, rewardMorale: 14,
+            introLines: [
+                StoryDialogueLine(speaker: "Ngô Văn Sở", portrait: .ngoVanSo,
+                                  text: "Bẩm Bắc Bình Vương! Phía trước là Sông Gianh và Đèo Ngang — ranh giới đã chia cắt dân tộc suốt hai trăm năm binh đao. Quân kỵ binh thủ đèo đang giăng trận chặn đường!"),
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Nam hay Bắc đều là con cháu Lạc Hồng! Hôm nay ta vượt Sông Gianh không phải để chinh phạt, mà để xóa nhòa ranh giới chia lìa!")
+            ],
+            outroLines: [
+                StoryDialogueLine(speaker: "Cụ Đồ Nghĩa", portrait: .doNghia,
+                                  text: "Đèo Ngang đã thông suốt! Hai trăm năm chia cắt chấm dứt từ bước chân thần tốc của nghĩa quân Tây Sơn!")
+            ],
+            chronicleText: "Chương 9 (1786): Sau khi lấy Phú Xuân, Nguyễn Huệ quyết đoán vượt Sông Gianh tiến quân ra Bắc, xóa bỏ cục diện phân tranh Đàng Trong – Đàng Ngoài kéo dài gần hai thế kỷ."
+        ),
+
+        // 10: Chương Mở Rộng 3 – Trấn Ải Biển Đông & Loạn Thế Tàn Dư
+        StoryChapter(
+            index: 10,
+            title: "Chương 10 – Trấn Ải Biển Đông",
+            period: "1791 • Vùng Biển Đại Việt",
+            theme: "Dẹp tan giặc biển và tàn quân loạn thế, bảo vệ thuyền buôn và ngư dân bờ biển.",
+            objectiveTitle: "Chiến thắng Trận 14 – Trấn Ải Biển Đông (Hải Tặc Vương)",
+            requiredStages: [14],
+            requiredTotalBuildingLevels: 0,
+            requiredMorale: 0,
+            rewardSilver: 480, rewardRice: 18, rewardSP: 4, rewardMorale: 15,
+            introLines: [
+                StoryDialogueLine(speaker: "Năm Lưới", portrait: .namLuoi,
+                                  text: "Bẩm Hoàng đế! Ngoài khơi Biển Đông xuất hiện hạm đội Hải Tặc Vương khét tiếng cướp phá thuyền buôn và làng chài. Bà con ngư dân không dám ra khơi!"),
+                StoryDialogueLine(speaker: "Võ Văn Dũng", portrait: .voVanDung,
+                                  text: "Để thần cùng thủy quân mở đường máu! Hãy rèn Thiên Long Quang Trung Kiếm Cấp 4 và chọn đủ 3 Tướng Đồng Hành tình nghĩa cao nhất cùng xuất kích!"),
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Đã giữ được đất liền thì từng tấc biển khơi cũng không để giặc xâm phạm. Toàn quân xuất chiến!")
+            ],
+            outroLines: [
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Biển Đông đã lặng sóng, Hải Đồ Đại Việt đã trọn vẹn! Từ núi rừng Thượng Đạo tới kinh đô Thăng Long và hải đảo xa xôi, giang sơn nay thái bình thịnh trị!")
+            ],
+            chronicleText: "Chương 10 (1791): Triều Quang Trung chú trọng xây dựng thủy quân hùng mạnh, bảo vệ thương thuyền và giữ vững chủ quyền vùng biển Đại Việt. Hải Tặc Vương là boss hư cấu tổng kết tuyến chiến đấu biển."
+        ),
+
+        // 11: Hậu truyện mở rộng
+        StoryChapter(
+            index: 11,
+            title: "Hậu Truyện – Đại Việt Thịnh Trị",
+            period: "Kiến Thiết Non Sông • 45 ★",
+            theme: "Tự do xây dựng làng, sưu tầm đủ 5 Cổ Vật, nâng Tình Nghĩa 5 Tướng lên 5★, rèn Kiếm Cấp 4 & cày ải vô tận!",
+            objectiveTitle: "Chinh phục 45 ★, 5 Cổ Vật Tây Sơn & Tình Nghĩa 5 Tướng Tối Đa",
             requiredStages: [],
             requiredTotalBuildingLevels: 0,
             requiredMorale: 0,
             rewardSilver: 0, rewardRice: 0, rewardSP: 0, rewardMorale: 0,
             introLines: [],
             outroLines: [],
-            chronicleText: "Hậu Truyện – Kiến Thiết Non Sông: Trải nghiệm tự do không giới hạn thời gian — trồng trọt 4 mùa, lễ hội ngày 7, câu cá, thiền định Am Cổ và tái đấu mọi chiến trường."
+            chronicleText: "Hậu Truyện – Đại Việt Thịnh Trị: Chế độ tự do hoàn chỉnh với 15 Chiến Trường lịch sử, 5 Cổ Vật Tây Sơn, Tình Nghĩa 5 Tướng, Cày Ải vô tận, Bang Hội và Lễ Hội 4 Mùa."
         )
     ]
 

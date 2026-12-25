@@ -344,7 +344,7 @@ extension GameProgress {
     var totalExpBonusPercent: Int {
         let gearPct = equippedGearMap.values.reduce(0) { $0 + $1.expBonusPercent }
         let guildPct = guildLevel * 10 + (guildFaction == .binhDinhQuan ? 15 : 0)
-        return gearPct + guildPct
+        return gearPct + guildPct + relicBonusExpPercent + companionBondExpBonusPercent
     }
 
     /// Cộng EXP và trả về số cấp vừa tăng (0 nếu chưa lên cấp).
@@ -529,11 +529,16 @@ extension GameProgress {
         set { ensureV3Initialized(); UserDefaults.standard.set(max(0, newValue), forKey: Self.kExpElixirs) }
     }
 
-    var gearBonusHP: Int { equippedGearMap.values.reduce(0) { $0 + $1.bonusHP } }
-    var gearBonusATK: Int { equippedGearMap.values.reduce(0) { $0 + $1.bonusATK } }
+    var gearBonusHP: Int {
+        equippedGearMap.values.reduce(0) { $0 + $1.bonusHP } + totalEnhanceBonusHP
+    }
+    var gearBonusATK: Int {
+        equippedGearMap.values.reduce(0) { $0 + $1.bonusATK } + totalEnhanceBonusATK
+    }
     var totalCritChancePercent: Int {
         let base = 8 + (guildFaction == .taySonMinh ? 6 : 0)
-        return min(65, base + equippedGearMap.values.reduce(0) { $0 + $1.critChancePercent })
+        return min(75, base + equippedGearMap.values.reduce(0) { $0 + $1.critChancePercent }
+                   + totalEnhanceBonusCrit + relicBonusCritPercent + companionBondCritBonusPercent)
     }
 
     // MARK: Cày Ải Vô Tận (Grind Tiers)
@@ -621,13 +626,215 @@ extension GameProgress {
         guildLevel * 3 + (guildFaction == .coDaoBang ? 10 : 0)
     }
 
-    // MARK: Tổng hợp chỉ số RPG v3 cộng vào Nguyễn Huệ
+    // MARK: Tổng hợp chỉ số RPG v3 + Cổ Vật + Tình Nghĩa Tướng + Cường Hóa cộng vào Nguyễn Huệ
 
     var totalRPGBonusHP: Int {
-        levelBonusHP + gearBonusHP + guildBonusHP + (activeMount?.bonusHP ?? 0)
+        levelBonusHP + gearBonusHP + guildBonusHP + (activeMount?.bonusHP ?? 0) + relicBonusHP + companionBondHPBonus
     }
 
     var totalRPGBonusATK: Int {
-        levelBonusATK + gearBonusATK + guildBonusATK + (activeMount?.bonusATK ?? 0)
+        levelBonusATK + gearBonusATK + guildBonusATK + (activeMount?.bonusATK ?? 0) + relicBonusATK + companionBondATKBonus
     }
+}
+
+// MARK: - 5. Hệ Thống Mở Rộng v4: 5 Cổ Vật Lịch Sử, Tình Nghĩa Tướng Đồng Hành (1-5★) & Cường Hóa Trang Bị (+5)
+
+enum HistoricalRelic: String, CaseIterable, Codable {
+    case crimsonBanner     // Cờ Đào Thượng Đạo (Trận 1)
+    case binhDinhSeal      // Ấn Tín Bình Định Vương (Trận 3)
+    case rachGamWarDrum    // Chiến Cổ Rạch Gầm (Trận 6)
+    case quangTrungEdict   // Chiếu Lên Ngôi Quang Trung (Trận 10)
+    case daiVietSeaChart   // Hải Đồ Đại Việt (Trận 14)
+
+    var title: String {
+        switch self {
+        case .crimsonBanner:   return "Cờ Đào Thượng Đạo"
+        case .binhDinhSeal:    return "Ấn Tín Bình Định Vương"
+        case .rachGamWarDrum:  return "Chiến Cổ Rạch Gầm"
+        case .quangTrungEdict: return "Chiếu Lên Ngôi Quang Trung"
+        case .daiVietSeaChart: return "Hải Đồ Đại Việt"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .crimsonBanner:   return "🚩"
+        case .binhDinhSeal:    return "🏵"
+        case .rachGamWarDrum:  return "🥁"
+        case .quangTrungEdict: return "📜"
+        case .daiVietSeaChart: return "🧭"
+        }
+    }
+
+    var unlockStageIndex: Int {
+        switch self {
+        case .crimsonBanner:   return 1
+        case .binhDinhSeal:    return 3
+        case .rachGamWarDrum:  return 6
+        case .quangTrungEdict: return 10
+        case .daiVietSeaChart: return 14
+        }
+    }
+
+    var bonusSummary: String {
+        switch self {
+        case .crimsonBanner:   return "+18 HP · +4 Công"
+        case .binhDinhSeal:    return "+5% Bạo Kích · +4 Công"
+        case .rachGamWarDrum:  return "+15 Nộ Khởi Đầu · +6 Công"
+        case .quangTrungEdict: return "+45 HP · +10 Công"
+        case .daiVietSeaChart: return "+55 HP · +8% Bạo Kích · +15% EXP"
+        }
+    }
+
+    var lore: String {
+        switch self {
+        case .crimsonBanner:   return "Lá cờ đào đầu tiên phất lên giữa núi rừng An Khê năm 1771, hiệu triệu hào kiệt bốn phương."
+        case .binhDinhSeal:    return "Ấn tín khắc rồng khi nghĩa quân làm chủ Thành Quy Nhơn, mở ra kỷ nguyên mới ở Đàng Trong."
+        case .rachGamWarDrum:  return "Hồi trống trận vang rền sông Tiền năm 1785, làm quân Xiêm kinh hồn bạt vía."
+        case .quangTrungEdict: return "Bản chiếu đăng quang Hoàng đế Quang Trung trước cuộc hành quân thần tốc mùa xuân Kỷ Dậu 1789."
+        case .daiVietSeaChart: return "Bản hải đồ cổ ghi dấu chiến công giữ vững cửa biển Thị Nại và chủ quyền Biển Đông Đại Việt."
+        }
+    }
+
+    var bonusHP: Int {
+        switch self {
+        case .crimsonBanner: return 18; case .quangTrungEdict: return 45; case .daiVietSeaChart: return 55; default: return 0
+        }
+    }
+    var bonusATK: Int {
+        switch self {
+        case .crimsonBanner: return 4; case .binhDinhSeal: return 4; case .rachGamWarDrum: return 6; case .quangTrungEdict: return 10; default: return 0
+        }
+    }
+    var bonusCrit: Int {
+        switch self {
+        case .binhDinhSeal: return 5; case .daiVietSeaChart: return 8; default: return 0
+        }
+    }
+    var bonusExp: Int { self == .daiVietSeaChart ? 15 : 0 }
+    var bonusStartFury: Int { self == .rachGamWarDrum ? 15 : 0 }
+}
+
+extension CompanionGeneral {
+    var bondPassiveTitle: String {
+        switch self {
+        case .buiThiXuan:    return "Song Kiếm Đồng Tâm (+6% Bạo Kích ở Tình Nghĩa 3★+)"
+        case .tranQuangDieu: return "Thiết Giáp Hộ Chủ (+30 HP Tối Đa ở Tình Nghĩa 3★+)"
+        case .voVanDung:     return "Tiên Phong Sát Khí (+8 Công Kích ở Tình Nghĩa 3★+)"
+        case .nguyenLu:      return "Quân Nhu Thông Suốt (+12% EXP ở Tình Nghĩa 3★+)"
+        case .ngoVanSo:      return "Bất Khuất Phòng Tuyến (-6% ST Nhận ở Tình Nghĩa 3★+)"
+        }
+    }
+
+    var bondMemoryQuote: String {
+        switch self {
+        case .buiThiXuan:
+            return "“Từ ngày luyện kiếm dưới tán tre An Khê, tỷ đã biết đệ không phải người tầm thường. Thanh song kiếm này nguyện mãi đi bên cạnh đại nghiệp của đệ!”"
+        case .tranQuangDieu:
+            return "“Sinh tử chốn sa trường ta chưa từng chùn bước. Chỉ cần cờ đào Tây Sơn còn bay, Trần Quang Diệu này còn đứng nơi tuyến đầu!”"
+        case .voVanDung:
+            return "“Mỗi trận đánh có Huệ huynh dẫn đầu là máu anh hùng lại sôi sục! Bất kể tường cao hay biển rộng, ta nguyện phá cửa trước tiên!”"
+        case .nguyenLu:
+            return "“Ba anh em ta từ chốn làng quê nghèo dựng nên cơ đồ. Huynh lo đánh trận lớn, hậu cần thủy bộ cứ để tam đệ này gánh vác!”"
+        case .ngoVanSo:
+            return "“Giữ phòng tuyến khó không kém công thành. Có sự tin cậy của Hoàng đế, mười vạn quân giặc cũng khó qua nổi cửa ải của ta!”"
+        }
+    }
+}
+
+extension GameProgress {
+    private static let kBondPrefix = "tspv3d_v4_bond_"
+    private static let kEnhancePrefix = "tspv3d_v4_enh_"
+
+    // MARK: 5 Cổ Vật Lịch Sử (tự mở khi chiến thắng chiến trường mốc!)
+    func isRelicUnlocked(_ relic: HistoricalRelic) -> Bool {
+        stars(for: relic.unlockStageIndex) > 0
+    }
+
+    var unlockedRelicsCount: Int {
+        HistoricalRelic.allCases.filter { isRelicUnlocked($0) }.count
+    }
+
+    var relicBonusHP: Int {
+        HistoricalRelic.allCases.reduce(0) { $0 + (isRelicUnlocked($1) ? $1.bonusHP : 0) }
+    }
+    var relicBonusATK: Int {
+        HistoricalRelic.allCases.reduce(0) { $0 + (isRelicUnlocked($1) ? $1.bonusATK : 0) }
+    }
+    var relicBonusCritPercent: Int {
+        HistoricalRelic.allCases.reduce(0) { $0 + (isRelicUnlocked($1) ? $1.bonusCrit : 0) }
+    }
+    var relicBonusExpPercent: Int {
+        HistoricalRelic.allCases.reduce(0) { $0 + (isRelicUnlocked($1) ? $1.bonusExp : 0) }
+    }
+    var relicStartingFuryBonus: Int {
+        HistoricalRelic.allCases.reduce(0) { $0 + (isRelicUnlocked($1) ? $1.bonusStartFury : 0) }
+    }
+
+    // MARK: Tình Nghĩa Tướng Đồng Hành (Cấp 1..5 ★)
+    func companionBondPoints(_ general: CompanionGeneral) -> Int {
+        max(0, UserDefaults.standard.integer(forKey: "\(Self.kBondPrefix)\(general.rawValue)"))
+    }
+
+    func companionBondLevel(_ general: CompanionGeneral) -> Int {
+        let pts = companionBondPoints(general)
+        if pts >= 180 { return 5 }
+        if pts >= 120 { return 4 }
+        if pts >= 70  { return 3 }
+        if pts >= 30  { return 2 }
+        return 1
+    }
+
+    func companionNextBondThreshold(_ general: CompanionGeneral) -> Int {
+        switch companionBondLevel(general) {
+        case 1: return 30
+        case 2: return 70
+        case 3: return 120
+        case 4: return 180
+        default: return 180
+        }
+    }
+
+    /// Cộng điểm Tình Nghĩa và trả về `true` nếu vừa lên bậc sao mới!
+    @discardableResult
+    func addCompanionBond(_ general: CompanionGeneral, points: Int) -> Bool {
+        let oldLvl = companionBondLevel(general)
+        let nextPts = min(200, companionBondPoints(general) + max(1, points))
+        UserDefaults.standard.set(nextPts, forKey: "\(Self.kBondPrefix)\(general.rawValue)")
+        return companionBondLevel(general) > oldLvl
+    }
+
+    var companionBondCritBonusPercent: Int { companionBondLevel(.buiThiXuan) >= 3 ? 6 : 0 }
+    var companionBondHPBonus: Int { companionBondLevel(.tranQuangDieu) >= 3 ? 30 : 0 }
+    var companionBondATKBonus: Int { companionBondLevel(.voVanDung) >= 3 ? 8 : 0 }
+    var companionBondExpBonusPercent: Int { companionBondLevel(.nguyenLu) >= 3 ? 12 : 0 }
+    var companionBondDamageReduction: Double { companionBondLevel(.ngoVanSo) >= 3 ? 0.06 : 0.0 }
+
+    // MARK: Cường Hóa 3 Ô Trang Bị (+0 -> +5) bằng Tinh Thiết & Bạc!
+    func gearEnhanceLevel(for slot: GearSlot) -> Int {
+        max(0, min(5, UserDefaults.standard.integer(forKey: "\(Self.kEnhancePrefix)\(slot.rawValue)")))
+    }
+
+    func enhanceCost(for slot: GearSlot) -> (essence: Int, silver: Int) {
+        let nextLvl = gearEnhanceLevel(for: slot) + 1
+        return (essence: nextLvl * 2, silver: discountedCost(nextLvl * 45))
+    }
+
+    func enhanceGearSlot(_ slot: GearSlot) -> Bool {
+        let cur = gearEnhanceLevel(for: slot)
+        guard cur < 5 else { return false }
+        let cost = enhanceCost(for: slot)
+        guard essenceCount >= cost.essence && silver >= cost.silver else { return false }
+        essenceCount -= cost.essence
+        silver -= cost.silver
+        UserDefaults.standard.set(cur + 1, forKey: "\(Self.kEnhancePrefix)\(slot.rawValue)")
+        return true
+    }
+
+    var totalEnhanceLevels: Int {
+        GearSlot.allCases.reduce(0) { $0 + gearEnhanceLevel(for: $1) }
+    }
+    var totalEnhanceBonusATK: Int { totalEnhanceLevels * 4 }
+    var totalEnhanceBonusHP: Int { totalEnhanceLevels * 18 }
+    var totalEnhanceBonusCrit: Int { totalEnhanceLevels * 2 }
 }

@@ -123,21 +123,22 @@ extension World3DController {
         case "npc_smith":
             let sLvl = prog.swordLevel
             let aLvl = prog.armorLevel
-            let swordCostSilver = prog.discountedCost(sLvl == 1 ? 60 : 130)
-            let swordCostRice   = sLvl == 1 ? 2 : 5
+            let swordCostSilver = prog.discountedCost(sLvl == 1 ? 60 : (sLvl == 2 ? 130 : 240))
+            let swordCostRice   = sLvl == 1 ? 2 : (sLvl == 2 ? 5 : 8)
             let armorCostSilver = prog.discountedCost(aLvl == 1 ? 50 : 110)
             let armorCostRice   = aLvl == 1 ? 2 : 4
 
-            let text = "Lò than Đinh Văn Sắt đỏ rực đây! Đang mang \(prog.swordDisplayName) (C\(sLvl)/3) & \(prog.equippedArmor.displayName) (Giáp C\(aLvl)/3, HP \(prog.maxPlayerHealth)). Quặng sắt: \(prog.oreCount)."
+            let lv4Extra = sLvl == 3 ? " (Kiếm C4 cần thêm 2 Quặng & 4 Tinh Thiết)" : ""
+            let text = "Lò than Đinh Văn Sắt đỏ rực đây! Mang \(prog.swordDisplayName) (C\(sLvl)/4) & \(prog.equippedArmor.displayName) (Giáp C\(aLvl)/3, HP \(prog.maxPlayerHealth)). Quặng: \(prog.oreCount) • Tinh Thiết: \(prog.essenceCount).\(lv4Extra)"
             var choices: [DialogueChoice] = []
-            if sLvl < 3 {
+            if sLvl < 4 {
                 choices.append(DialogueChoice(id: "upgrade_sword", title: "Kiếm C\(sLvl+1) (\(swordCostSilver)B,\(swordCostRice)L)", isPrimary: true))
             }
             if aLvl < 3 {
                 choices.append(DialogueChoice(id: "upgrade_armor", title: "Giáp C\(aLvl+1) (\(armorCostSilver)B,\(armorCostRice)L)", isPrimary: false))
             }
-            choices.append(DialogueChoice(id: "open_armors", title: "🛡 6 Bộ Giáp", isPrimary: true))
-            choices.append(DialogueChoice(id: "close", title: "Để sau", isPrimary: false))
+            choices.append(DialogueChoice(id: "open_enhance", title: "✨ Cường Hóa (+\(prog.totalEnhanceLevels))", isPrimary: true))
+            choices.append(DialogueChoice(id: "open_armors", title: "🛡 6 Bộ Giáp", isPrimary: false))
             hud?.showDialogue(DialoguePayload(speaker: "Đinh Văn Sắt (Thợ Rèn)", portrait: .blacksmith, text: text, choices: choices))
 
         case "npc_tudien":
@@ -182,16 +183,16 @@ extension World3DController {
             ))
 
         case "npc_donghia":
-            let text = "Cụ Đồ Nghĩa mừng đại tướng ghé Trường Học! Chiếu Cầu Hiền trọng dụng người tài — ta có thể đọc Sử Ký Tây Sơn hoặc mở lớp giảng đạo lý (+1 ★SP & +6 Lòng Dân)."
+            let text = "Cụ Đồ Nghĩa mừng đại tướng ghé Trường Học! Cổ Vật Tây Sơn đã sưu tầm: \(prog.unlockedRelicsCount)/5 • Sử Ký mở tới Chương \(prog.currentChapterIndex). Ta có thể giảng đạo lý (+1 ★SP & +6 Lòng Dân)!"
             hud?.showDialogue(DialoguePayload(
                 speaker: "Cụ Đồ Nghĩa (Thầy Đồ)",
                 portrait: .doNghia,
                 text: text,
                 choices: [
-                    DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký Tây Sơn", isPrimary: true),
+                    DialogueChoice(id: "open_relics", title: "🏺 5 Cổ Vật (\(prog.unlockedRelicsCount)/5)", isPrimary: true),
+                    DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký Tây Sơn", isPrimary: false),
                     DialogueChoice(id: "study_lesson", title: "🎓 Học (+1SP, 50B)", isPrimary: true),
-                    DialogueChoice(id: "open_skills_passive", title: "📘 Bị Động (\(prog.skillPoints)SP)", isPrimary: false),
-                    DialogueChoice(id: "close", title: "Kính chào cụ", isPrimary: false)
+                    DialogueChoice(id: "open_skills_passive", title: "📘 Bị Động (\(prog.skillPoints)SP)", isPrimary: false)
                 ]
             ))
 
@@ -383,9 +384,84 @@ extension World3DController {
             choices.append(DialogueChoice(id: "drink_exp_elixir", title: "✨ Đan EXP (+250)", isPrimary: true))
         }
         if choices.count < 4 {
+            choices.append(DialogueChoice(id: "open_enhance", title: "⚒ Cường Hóa (\(prog.essenceCount)TT)", isPrimary: true))
+        }
+        if choices.count < 4 {
             choices.append(DialogueChoice(id: "close", title: "Đóng", isPrimary: false))
         }
         hud?.showDialogue(DialoguePayload(speaker: "Túi Đồ & Trang Bị Rơi", portrait: .hero, text: text, choices: choices))
+    }
+
+    // MARK: - Cường Hóa 3 Ô Trang Bị (+0 -> +5) Bằng Tinh Thiết & Bạc!
+
+    func openGearEnhanceDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        var lines = [
+            "Rèn Cường Hóa 3 Ô Trang Bị (Tinh Thiết: \(prog.essenceCount) • Bạc: \(prog.silver)).",
+            "Tổng cộng thêm hiện tại: +\(prog.totalEnhanceBonusATK) Công · +\(prog.totalEnhanceBonusHP) HP · +\(prog.totalEnhanceBonusCrit)% Bạo Kích!"
+        ]
+        var choices: [DialogueChoice] = []
+        for slot in GearSlot.allCases {
+            let lvl = prog.gearEnhanceLevel(for: slot)
+            if lvl < 5 {
+                let cost = prog.enhanceCost(for: slot)
+                lines.append("• \(slot.title) (+\(lvl)/5): Lên +\(lvl+1) cần \(cost.essence) Tinh Thiết & \(cost.silver) Bạc.")
+                choices.append(DialogueChoice(id: "enhance_\(slot.rawValue)", title: "⬆ \(slot.title) +\(lvl+1)", isPrimary: true))
+            } else {
+                lines.append("• \(slot.title) (+5/5): ĐÃ TỐI ĐA!")
+                choices.append(DialogueChoice(id: "close", title: "✔ \(slot.title) +5", isPrimary: false))
+            }
+        }
+        choices.append(DialogueChoice(id: "close", title: "Xong", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "⚒ Cường Hóa Trang Bị (+5)", portrait: .blacksmith, text: lines.joined(separator: "\n"), choices: choices))
+    }
+
+    // MARK: - 5 Cổ Vật Lịch Sử Tây Sơn
+
+    func openRelicsDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let all = HistoricalRelic.allCases
+        let idx = ((relicMenuPage % all.count) + all.count) % all.count
+        relicMenuPage = idx
+        let r = all[idx]
+        let unlocked = prog.isRelicUnlocked(r)
+        let st = BattleStage3D.stage(at: r.unlockStageIndex)
+        let stateStr = unlocked ? "✔ ĐÃ SỞ HỮU (Đang kích hoạt vĩnh viễn!)" : "🔒 Chưa mở — Thắng \(st.title) để nhận!"
+        let text = "\(r.icon) [\(r.title)] (\(idx+1)/\(all.count)) — \(stateStr)\nHiệu ứng: \(r.bonusSummary).\nSử ký: \(r.lore)"
+        var choices: [DialogueChoice] = [
+            DialogueChoice(id: "relic_next", title: "Cổ Vật Kế ▶", isPrimary: true)
+        ]
+        if !unlocked {
+            choices.append(DialogueChoice(id: "battle_\(r.unlockStageIndex)", title: "⚔ Ra Trận \(r.unlockStageIndex)", isPrimary: true))
+        }
+        choices.append(DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký", isPrimary: false))
+        choices.append(DialogueChoice(id: "close", title: "Đóng", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "🏺 5 Cổ Vật Tây Sơn (\(prog.unlockedRelicsCount)/5)", portrait: .doNghia, text: text, choices: choices))
+    }
+
+    // MARK: - Tình Nghĩa & Tâm Sự Tướng Đồng Hành (1-5 ★)
+
+    func openCompanionBondDialogue(for general: CompanionGeneral) {
+        isDialogueBlocking = true
+        focusedBondGeneral = general
+        let prog = GameProgress.shared
+        let lvl = prog.companionBondLevel(general)
+        let pts = prog.companionBondPoints(general)
+        let next = prog.companionNextBondThreshold(general)
+        let stars = String(repeating: "★", count: lvl) + String(repeating: "☆", count: 5 - lvl)
+        let dmgPct = (lvl - 1) * 15
+        let memory = lvl >= 2 ? general.bondMemoryQuote : "Hãy cùng xuất trận hoặc tặng quà để nâng lên 2★ và mở khóa tâm sự riêng!"
+        let text = "Tình Nghĩa: \(stars) (\(pts)/\(next)) • +\(dmgPct)% Công Tướng.\nNội tại: \(general.bondPassiveTitle).\n\(memory)"
+        var choices: [DialogueChoice] = []
+        if lvl < 5 {
+            choices.append(DialogueChoice(id: "gift_banh_\(general.rawValue)", title: "🍙 Tặng Bánh (+25TN)", isPrimary: true))
+            choices.append(DialogueChoice(id: "gift_silver_\(general.rawValue)", title: "🎁 Tặng 30B (+20TN)", isPrimary: true))
+        }
+        choices.append(DialogueChoice(id: "open_bond_roster", title: "👥 Đổi Đội Hình", isPrimary: false))
+        choices.append(DialogueChoice(id: "close", title: "Tạm biệt", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "❤ \(general.displayName) (\(stars))", portrait: general.faceStyle, text: text, choices: choices))
     }
 
     // MARK: - Cày Ải Vô Tận (Bia Đá Cày Ải)
@@ -473,6 +549,7 @@ extension World3DController {
         let prog = GameProgress.shared
         if won {
             collectAllRemainingLootDrops()
+            for g in prog.selectedCompanions { _ = prog.addCompanionBond(g, points: 15) }
             prog.totalGrindClears += 1
             if tier >= prog.highestGrindTier {
                 prog.highestGrindTier = tier + 1
@@ -522,6 +599,7 @@ extension World3DController {
         let prog = GameProgress.shared
         if won {
             collectAllRemainingLootDrops()
+            for g in prog.selectedCompanions { _ = prog.addCompanionBond(g, points: 20) }
             let firstToday = !prog.hasClearedGuildBossToday
             prog.hasClearedGuildBossToday = true
             let contrib = firstToday ? (110 + prog.guildLevel * 20) : 35
@@ -574,36 +652,42 @@ extension World3DController {
         let quote: String
         switch focusSpot {
         case "npc_tranquangdieu":
+            focusedBondGeneral = .tranQuangDieu
             speaker = "Trần Quang Diệu"; portrait = .tranQuangDieu
             quote = "Ta nguyện dẫn bộ binh phá thành cùng Đại tướng! Hợp kích: Thiết Giáp Phá Trận."
         case "npc_vovandung":
+            focusedBondGeneral = .voVanDung
             speaker = "Võ Văn Dũng"; portrait = .voVanDung
             quote = "Xin làm tướng tiên phong mở đường máu! Hợp kích: Tiên Phong Xung Kích."
         case "npc_ngovanso":
+            focusedBondGeneral = .ngoVanSo
             speaker = "Ngô Văn Sở"; portrait = .ngoVanSo
             quote = "Phòng tuyến giao cho ta! Hợp kích: Phòng Tuyến Bất Khuất (hồi máu + bất tử ngắn)."
         case "npc_nguyenlu":
+            focusedBondGeneral = .nguyenLu
             speaker = "Nguyễn Lữ"; portrait = .nguyenLu
             quote = "Đệ sẽ tiếp ứng thủy bộ và bổ sung Nộ Khí cho huynh! Hợp kích: Thủy Bộ Đồng Tiến."
         default:
+            focusedBondGeneral = selected.first ?? .buiThiXuan
             speaker = "Kỳ Đài Tây Sơn (C\(maxSlots)/3)"; portrait = .hero
             quote = "Đội hình xuất trận (\(selected.count)/\(maxSlots) Tướng): \(names). Nâng cấp Kỳ Đài ở chỗ Ba Mộc để dẫn tối đa 3 Tướng cùng lúc!"
         }
 
         var choices: [DialogueChoice] = []
         let generals: [CompanionGeneral] = [.buiThiXuan, .tranQuangDieu, .voVanDung, .nguyenLu, .ngoVanSo]
-        // Hiện 3 tướng theo trang (hoặc 3 tướng tiêu biểu + nút xem thêm)
         let start = (skillMenuPage % 2) * 3
         let slice = Array(generals.dropFirst(start).prefix(3))
         for g in slice {
             let unlocked = prog.isCompanionUnlocked(g)
             let active = selected.contains(g)
+            let bLvl = prog.companionBondLevel(g)
             let mark = !unlocked ? "🔒C\(g.unlockChapter)" : (active ? "✔" : "+")
-            choices.append(DialogueChoice(id: "toggle_comp_\(g.rawValue)", title: "\(mark) \(g.displayName)", isPrimary: active))
+            choices.append(DialogueChoice(id: "toggle_comp_\(g.rawValue)", title: "\(mark) \(g.displayName) \(bLvl)★", isPrimary: active))
         }
-        choices.append(DialogueChoice(id: "comp_next_page", title: start == 0 ? "Xem Thêm ▶" : "◀ Quay Lại", isPrimary: false))
-        if start > 0 {
-            choices.append(DialogueChoice(id: "close", title: "Xong", isPrimary: false))
+        if choices.count < 4 && focusSpot != "flagpole" {
+            choices.append(DialogueChoice(id: "open_bond_focus", title: "❤ Tình Nghĩa", isPrimary: true))
+        } else {
+            choices.append(DialogueChoice(id: "comp_next_page", title: start == 0 ? "Xem Thêm ▶" : "❤ Tình Nghĩa", isPrimary: false))
         }
 
         hud?.showDialogue(DialoguePayload(speaker: speaker, portrait: portrait, text: "\(quote)\nĐang chọn: \(names)", choices: choices))
@@ -664,7 +748,7 @@ extension World3DController {
                 choices.append(DialogueChoice(id: "skill_active_\(sk.rawValue)", title: title, isPrimary: isEq || !unlocked))
             }
             choices.append(DialogueChoice(id: "skill_page_active", title: "Trang \(page+1)/\(totalPages) ▶", isPrimary: false))
-            hud?.showDialogue(DialoguePayload(speaker: "Võ Kỹ Chủ Động (7)", portrait: .buiThiXuan, text: descLines.joined(separator: "\n"), choices: choices))
+            hud?.showDialogue(DialoguePayload(speaker: "Võ Kỹ Chủ Động (\(ActiveSkillType.allCases.count))", portrait: .buiThiXuan, text: descLines.joined(separator: "\n"), choices: choices))
 
         case "passive":
             let all = PassiveSkillType.allCases
@@ -702,7 +786,7 @@ extension World3DController {
                 choices.append(DialogueChoice(id: "skill_ult_\(ult.rawValue)", title: title, isPrimary: isEq || !unlocked))
             }
             choices.append(DialogueChoice(id: "skill_page_ult", title: "Trang \(page+1)/\(totalPages) ▶", isPrimary: false))
-            hud?.showDialogue(DialoguePayload(speaker: "Tuyệt Kỹ Thanh Nộ (4)", portrait: .hero, text: descLines.joined(separator: "\n"), choices: choices))
+            hud?.showDialogue(DialoguePayload(speaker: "Tuyệt Kỹ Thanh Nộ (\(UltimateSkillType.allCases.count))", portrait: .hero, text: descLines.joined(separator: "\n"), choices: choices))
 
         default: // life
             let all = LifeSkillType.allCases
@@ -830,11 +914,11 @@ extension World3DController {
         hud?.showDialogue(DialoguePayload(
             speaker: "Làng Tây Sơn • \(ch.title)",
             portrait: .nguyenNhac,
-            text: "Ngày \(prog.dayOfSeason) \(prog.season.name) (\(prog.weather.displayName)) • Lòng Dân: \(prog.morale) (\(prog.moraleTier.title)) • Sao: \(prog.totalStars)/\(prog.maxPossibleStars) ★.\(sqReady)",
+            text: "Ngày \(prog.dayOfSeason) \(prog.season.name) (\(prog.weather.displayName)) • Lòng Dân: \(prog.morale) • Cổ Vật: \(prog.unlockedRelicsCount)/5 • Sao: \(prog.totalStars)/\(prog.maxPossibleStars) ★.\(sqReady)",
             choices: [
                 DialogueChoice(id: "open_quest_map", title: sqReady.isEmpty ? "🗺 Bản Đồ & NV" : "🗺 Bản Đồ (🎁NV!)", isPrimary: true),
                 DialogueChoice(id: "open_skills_active", title: "⚔ Kỹ Năng (\(prog.skillPoints)SP)", isPrimary: true),
-                DialogueChoice(id: "open_journal", title: "📖 Sử Ký & Nhật Ký", isPrimary: false),
+                DialogueChoice(id: "open_relics", title: "🏺 Cổ Vật (\(prog.unlockedRelicsCount)/5)", isPrimary: false),
                 DialogueChoice(id: "to_menu", title: "Về Menu Chính", isPrimary: false)
             ]
         ))
@@ -898,6 +982,11 @@ extension World3DController {
 
             let starStr = String(repeating: "★", count: stars) + String(repeating: "☆", count: 3 - stars)
             let spStr = spGain > 0 ? " • +\(spGain) ★SP" : ""
+            for g in prog.selectedCompanions { _ = prog.addCompanionBond(g, points: 15) }
+            var relicNote = ""
+            if firstClear, let unlockedRelic = HistoricalRelic.allCases.first(where: { $0.unlockStageIndex == currentStageIndex }) {
+                relicNote = "\n🏺 MỞ CỔ VẬT: \(unlockedRelic.icon) \(unlockedRelic.title) (\(unlockedRelic.bonusSummary))!"
+            }
             var choices = [DialogueChoice(id: "to_village", title: "🏡 Về Làng Nhận Thưởng", isPrimary: true)]
             if currentStageIndex + 1 < BattleStage3D.all.count {
                 choices.append(DialogueChoice(id: "battle_\(currentStageIndex + 1)", title: "⚔ Trận Tiếp Theo", isPrimary: true))
@@ -907,7 +996,7 @@ extension World3DController {
             hud?.showDialogue(DialoguePayload(
                 speaker: "ĐẠI THẮNG!  \(starStr)",
                 portrait: .hero,
-                text: "Chiến công lẫy lừng tại \(st.shortTitle)! Điểm: \(battleScore) • Combo tối đa: \(battleMaxCombo)x.\nChiến lợi phẩm: +\(silverGain) Bạc • +\(st.rewardRice) Lúa • +6 Lòng Dân\(spStr)!",
+                text: "Chiến công lẫy lừng tại \(st.shortTitle)! Điểm: \(battleScore) • Combo: \(battleMaxCombo)x · +15 Tình Nghĩa Tướng.\nChiến lợi phẩm: +\(silverGain) Bạc • +\(st.rewardRice) Lúa • +6 Lòng Dân\(spStr)!\(relicNote)",
                 choices: choices
             ))
         } else {
@@ -998,6 +1087,57 @@ extension World3DController {
                 syncHUDImmediately()
             }
             openGuildHubDialogue()
+            return
+        }
+
+        if id.hasPrefix("enhance_") {
+            let raw = id.replacingOccurrences(of: "enhance_", with: "")
+            if let slot = GearSlot(rawValue: raw) {
+                if prog.enhanceGearSlot(slot) {
+                    AudioManager.shared.play(.forgeHammer, volume: 0.94)
+                    spawn3DSparks(at: SCNVector3(heroX, 1.3, heroZ), color: StardewHUDScene.goldAccent, count: 14)
+                    showFloating3D("✨ \(slot.title) lên +\(prog.gearEnhanceLevel(for: slot))!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                    syncHUDImmediately()
+                } else {
+                    let c = prog.enhanceCost(for: slot)
+                    showFloating3D("Cần \(c.essence) Tinh Thiết & \(c.silver) Bạc!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+                }
+            }
+            openGearEnhanceDialogue()
+            return
+        }
+
+        if id.hasPrefix("gift_banh_") {
+            let raw = id.replacingOccurrences(of: "gift_banh_", with: "")
+            if let g = CompanionGeneral(rawValue: raw) {
+                if prog.banhTetCount > 0 {
+                    prog.banhTetCount -= 1
+                    let up = prog.addCompanionBond(g, points: 25)
+                    AudioManager.shared.play(up ? .victory : .eatCrunch, volume: 0.88)
+                    showFloating3D(up ? "❤ \(g.displayName) lên \(prog.companionBondLevel(g))★!" : "+25 Tình Nghĩa!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                    syncHUDImmediately()
+                } else {
+                    showFloating3D("Hết Bánh Tét!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+                }
+                openCompanionBondDialogue(for: g)
+            }
+            return
+        }
+
+        if id.hasPrefix("gift_silver_") {
+            let raw = id.replacingOccurrences(of: "gift_silver_", with: "")
+            if let g = CompanionGeneral(rawValue: raw) {
+                if prog.silver >= 30 {
+                    prog.silver -= 30
+                    let up = prog.addCompanionBond(g, points: 20)
+                    AudioManager.shared.play(up ? .victory : .pickupGold, volume: 0.88)
+                    showFloating3D(up ? "❤ \(g.displayName) lên \(prog.companionBondLevel(g))★!" : "+20 Tình Nghĩa!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                    syncHUDImmediately()
+                } else {
+                    showFloating3D("Cần 30 Bạc!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+                }
+                openCompanionBondDialogue(for: g)
+            }
             return
         }
 
@@ -1172,8 +1312,24 @@ extension World3DController {
             battleMenuPage += 1
             openBattleSelectionDialogue()
         case "comp_next_page":
-            skillMenuPage += 1
+            if skillMenuPage % 2 == 1 {
+                openCompanionBondDialogue(for: focusedBondGeneral)
+            } else {
+                skillMenuPage += 1
+                openCompanionRosterDialogue()
+            }
+        case "open_bond_focus":
+            openCompanionBondDialogue(for: focusedBondGeneral)
+        case "open_bond_roster":
+            skillMenuPage = 0
             openCompanionRosterDialogue()
+        case "open_enhance":
+            openGearEnhanceDialogue()
+        case "open_relics":
+            openRelicsDialogue()
+        case "relic_next":
+            relicMenuPage += 1
+            openRelicsDialogue()
         case "open_journal":
             openQuestJournalDialogue()
         case "open_quest_map":
@@ -1553,18 +1709,23 @@ extension World3DController {
 
         case "upgrade_sword":
             let sLvl = prog.swordLevel
-            let cSilver = prog.discountedCost(sLvl == 1 ? 60 : 130)
-            let cRice   = sLvl == 1 ? 2 : 5
-            if sLvl < 3 && prog.silver >= cSilver && prog.rice >= cRice {
+            let cSilver = prog.discountedCost(sLvl == 1 ? 60 : (sLvl == 2 ? 130 : 240))
+            let cRice   = sLvl == 1 ? 2 : (sLvl == 2 ? 5 : 8)
+            let needOre = (sLvl == 3) ? 2 : 0
+            let needEss = (sLvl == 3) ? 4 : 0
+            if sLvl < 4 && prog.silver >= cSilver && prog.rice >= cRice && prog.oreCount >= needOre && prog.essenceCount >= needEss {
                 prog.silver -= cSilver
                 prog.rice -= cRice
+                prog.oreCount -= needOre
+                prog.essenceCount -= needEss
                 prog.swordLevel = sLvl + 1
                 heroRig.setHeldTool(selectedTool, swordLevel: prog.swordLevel)
-                AudioManager.shared.play(.forgeHammer, volume: 0.92)
-                spawn3DSparks(at: SCNVector3(heroX, 1.2, heroZ), color: StardewHUDScene.goldAccent, count: 14)
-                showFloating3D("Rèn \(prog.swordDisplayName)!", at: SCNVector3(heroX, 2.0, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                AudioManager.shared.play(.forgeHammer, volume: 0.94)
+                spawn3DSparks(at: SCNVector3(heroX, 1.3, heroZ), color: StardewHUDScene.goldAccent, count: 16)
+                showFloating3D("⚔ Rèn \(prog.swordDisplayName)!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
             } else {
-                showFloating3D("Chưa đủ Bạc/Lúa!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
+                let extra = sLvl == 3 ? " + 2 Quặng + 4 Tinh Thiết" : ""
+                showFloating3D("Cần \(cSilver)B + \(cRice)L\(extra)!", at: SCNVector3(heroX, 1.9, heroZ), color: .orange)
             }
             closeDialogue(); syncHUDImmediately()
 

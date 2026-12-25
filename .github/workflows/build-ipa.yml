@@ -1,0 +1,88 @@
+name: Build iOS IPA (Unsigned for Sideloadly)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Build TaySonPhongVan.ipa
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select newest available Xcode
+        run: |
+          echo "Installed Xcode versions:"
+          ls -d /Applications/Xcode*.app || true
+          NEWEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          if [ -n "$NEWEST_XCODE" ]; then
+            sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Prepare Xcode project for CI
+        id: prep
+        run: |
+          if xcodebuild -project TaySonPhongVan.xcodeproj -list >/dev/null 2>&1; then
+            echo "Native TaySonPhongVan.xcodeproj is supported by this runner."
+            echo "project_path=TaySonPhongVan.xcodeproj" >> "$GITHUB_OUTPUT"
+            if xcodebuild -project TaySonPhongVan.xcodeproj -list | grep -q "Schemes:"; then
+              echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"
+            else
+              echo "build_selector=-target TaySonPhongVan" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Runner Xcode does not natively read project.xcproj; generating BuildCI.xcodeproj via XcodeGen..."
+            brew install xcodegen
+            xcodegen generate --spec ci-project.yml
+            echo "project_path=BuildCI.xcodeproj" >> "$GITHUB_OUTPUT"
+            echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build unsigned iOS Release .app
+        run: |
+          PROJECT_PATH="${{ steps.prep.outputs.project_path }}"
+          BUILD_SELECTOR="${{ steps.prep.outputs.build_selector }}"
+          echo "Building $PROJECT_PATH ($BUILD_SELECTOR)..."
+          xcodebuild \
+            -project "$PROJECT_PATH" \
+            $BUILD_SELECTOR \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package TaySonPhongVan.ipa
+        run: |
+          APP_PATH=$(find build -name "TaySonPhongVan.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Built TaySonPhongVan.app not found under build/"
+            find build -maxdepth 4 || true
+            exit 1
+          fi
+          echo "Found built app at: $APP_PATH"
+          echo "Verifying Info.plist inside built .app:"
+          plutil -p "$APP_PATH/Info.plist" | head -n 30 || true
+          rm -rf build/Payload TaySonPhongVan.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -r -y ../TaySonPhongVan.ipa Payload)
+          ls -lh TaySonPhongVan.ipa
+
+      - name: Upload TaySonPhongVan.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TaySonPhongVan-IPA
+          path: TaySonPhongVan.ipa
+          retention-days: 30

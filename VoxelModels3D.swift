@@ -1,3 +1,4 @@
+import Foundation
 import SceneKit
 import UIKit
 
@@ -14,22 +15,47 @@ final class CharacterRig3D {
     let heldItemAnchor = SCNNode()
     let shadowNode: SCNNode
 
+    private var torsoNode: SCNNode?
+    private var beltNode: SCNNode?
+    private var sleeveNodes: [SCNNode] = []
+    private var auraRingNode: SCNNode?
+    private var fireBladeOverlay: SCNNode?
     private var walkPhase: Float = 0
 
     enum Role {
         case hero
+        // Tướng lĩnh & Thủ lĩnh Tây Sơn
         case npcNguyenNhac
         case npcBuiThiXuan
+        case npcTranQuangDieu
+        case npcVoVanDung
+        case npcNgoVanSo
+        case npcNguyenLu
+        // NPC Dân Làng & Sư Già
         case npcBlacksmith
+        case npcTuDien
+        case npcMai
+        case npcLyPhuc
+        case npcDoNghia
+        case npcBaMoc
+        case npcNamLuoi
+        case npcBaHuong
+        case npcMonk
+        // Kẻ địch & Boss
         case enemySoldier
         case enemyArcher
         case enemyShield
+        case enemySpearman
         case enemyElite
+        case enemyCavalry
+        case enemyCannoneer
+        case enemyElephant
         case enemyBoss
     }
 
     init(role: Role, scale: Float = 1.0) {
-        let shadowGeo = SCNCylinder(radius: 0.42, height: 0.02)
+        let shadowRadius: CGFloat = (role == .enemyElephant) ? 0.92 : (role == .enemyCavalry ? 0.65 : 0.42)
+        let shadowGeo = SCNCylinder(radius: shadowRadius, height: 0.02)
         shadowGeo.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(white: 0, alpha: 0.32))
         shadowNode = SCNNode(geometry: shadowGeo)
         shadowNode.position = SCNVector3(0, 0.015, 0)
@@ -47,13 +73,17 @@ final class CharacterRig3D {
         let faceStyle: ProceduralTextures3D.FaceStyle
         let headgear: HeadgearStyle
 
-        enum HeadgearStyle { case heroBand, goldTurban, heroineBun, blacksmithBand, ironHelmet, bambooHat, elitePlume, bossCrown }
+        enum HeadgearStyle {
+            case heroBand, goldTurban, scholarTurban, heroineBun, blacksmithBand,
+                 ironHelmet, bambooHat, elitePlume, bossCrown, monkBald, generalHelm
+        }
 
         switch role {
         case .hero:
-            tunicColor = UIColor(red: 0.80, green: 0.16, blue: 0.14, alpha: 1)
+            let eq = GameProgress.shared.equippedArmor
+            tunicColor = eq.tunicColor
             pantsColor = UIColor(red: 0.18, green: 0.20, blue: 0.26, alpha: 1)
-            beltColor  = UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1)
+            beltColor  = eq.beltColor
             faceStyle = .hero; headgear = .heroBand
         case .npcNguyenNhac:
             tunicColor = UIColor(red: 0.76, green: 0.48, blue: 0.14, alpha: 1)
@@ -65,15 +95,80 @@ final class CharacterRig3D {
             pantsColor = UIColor(red: 0.20, green: 0.16, blue: 0.24, alpha: 1)
             beltColor  = UIColor(red: 0.98, green: 0.80, blue: 0.28, alpha: 1)
             faceStyle = .buiThiXuan; headgear = .heroineBun
+        case .npcTranQuangDieu:
+            tunicColor = UIColor(red: 0.22, green: 0.26, blue: 0.36, alpha: 1)
+            pantsColor = UIColor(red: 0.14, green: 0.16, blue: 0.22, alpha: 1)
+            beltColor  = UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 1)
+            faceStyle = .tranQuangDieu; headgear = .generalHelm
+        case .npcVoVanDung:
+            tunicColor = UIColor(red: 0.76, green: 0.24, blue: 0.12, alpha: 1)
+            pantsColor = UIColor(red: 0.20, green: 0.16, blue: 0.16, alpha: 1)
+            beltColor  = UIColor(red: 0.98, green: 0.84, blue: 0.30, alpha: 1)
+            faceStyle = .voVanDung; headgear = .generalHelm
+        case .npcNgoVanSo:
+            tunicColor = UIColor(red: 0.16, green: 0.44, blue: 0.36, alpha: 1)
+            pantsColor = UIColor(red: 0.14, green: 0.20, blue: 0.20, alpha: 1)
+            beltColor  = UIColor(red: 0.92, green: 0.78, blue: 0.32, alpha: 1)
+            faceStyle = .ngoVanSo; headgear = .scholarTurban
+        case .npcNguyenLu:
+            tunicColor = UIColor(red: 0.18, green: 0.38, blue: 0.68, alpha: 1)
+            pantsColor = UIColor(red: 0.14, green: 0.18, blue: 0.28, alpha: 1)
+            beltColor  = UIColor(red: 0.96, green: 0.84, blue: 0.34, alpha: 1)
+            faceStyle = .nguyenLu; headgear = .scholarTurban
         case .npcBlacksmith:
             tunicColor = UIColor(red: 0.36, green: 0.24, blue: 0.16, alpha: 1)
             pantsColor = UIColor(red: 0.20, green: 0.18, blue: 0.16, alpha: 1)
             beltColor  = UIColor(red: 0.62, green: 0.44, blue: 0.24, alpha: 1)
             faceStyle = .blacksmith; headgear = .blacksmithBand
+        case .npcTuDien:
+            tunicColor = UIColor(red: 0.50, green: 0.36, blue: 0.20, alpha: 1)
+            pantsColor = UIColor(red: 0.26, green: 0.20, blue: 0.14, alpha: 1)
+            beltColor  = UIColor(red: 0.74, green: 0.60, blue: 0.34, alpha: 1)
+            faceStyle = .tuDien; headgear = .bambooHat
+        case .npcMai:
+            tunicColor = UIColor(red: 0.24, green: 0.62, blue: 0.40, alpha: 1)
+            pantsColor = UIColor(red: 0.18, green: 0.28, blue: 0.22, alpha: 1)
+            beltColor  = UIColor(red: 0.94, green: 0.86, blue: 0.56, alpha: 1)
+            faceStyle = .mai; headgear = .heroineBun
+        case .npcLyPhuc:
+            tunicColor = UIColor(red: 0.70, green: 0.52, blue: 0.16, alpha: 1)
+            pantsColor = UIColor(red: 0.26, green: 0.18, blue: 0.12, alpha: 1)
+            beltColor  = UIColor(red: 0.88, green: 0.20, blue: 0.16, alpha: 1)
+            faceStyle = .lyPhuc; headgear = .goldTurban
+        case .npcDoNghia:
+            tunicColor = UIColor(red: 0.18, green: 0.24, blue: 0.48, alpha: 1)
+            pantsColor = UIColor(red: 0.14, green: 0.16, blue: 0.26, alpha: 1)
+            beltColor  = UIColor(red: 0.90, green: 0.84, blue: 0.62, alpha: 1)
+            faceStyle = .doNghia; headgear = .scholarTurban
+        case .npcBaMoc:
+            tunicColor = UIColor(red: 0.56, green: 0.36, blue: 0.18, alpha: 1)
+            pantsColor = UIColor(red: 0.24, green: 0.18, blue: 0.12, alpha: 1)
+            beltColor  = UIColor(red: 0.82, green: 0.64, blue: 0.34, alpha: 1)
+            faceStyle = .baMoc; headgear = .blacksmithBand
+        case .npcNamLuoi:
+            tunicColor = UIColor(red: 0.20, green: 0.50, blue: 0.68, alpha: 1)
+            pantsColor = UIColor(red: 0.16, green: 0.24, blue: 0.30, alpha: 1)
+            beltColor  = UIColor(red: 0.84, green: 0.70, blue: 0.38, alpha: 1)
+            faceStyle = .namLuoi; headgear = .bambooHat
+        case .npcBaHuong:
+            tunicColor = UIColor(red: 0.78, green: 0.36, blue: 0.22, alpha: 1)
+            pantsColor = UIColor(red: 0.26, green: 0.18, blue: 0.16, alpha: 1)
+            beltColor  = UIColor(red: 0.98, green: 0.88, blue: 0.64, alpha: 1)
+            faceStyle = .baHuong; headgear = .heroineBun
+        case .npcMonk:
+            tunicColor = UIColor(red: 0.86, green: 0.56, blue: 0.16, alpha: 1)
+            pantsColor = UIColor(red: 0.56, green: 0.34, blue: 0.12, alpha: 1)
+            beltColor  = UIColor(red: 0.62, green: 0.20, blue: 0.12, alpha: 1)
+            faceStyle = .monk; headgear = .monkBald
         case .enemySoldier:
             tunicColor = UIColor(red: 0.22, green: 0.36, blue: 0.64, alpha: 1)
             pantsColor = UIColor(red: 0.16, green: 0.18, blue: 0.24, alpha: 1)
             beltColor  = UIColor(red: 0.56, green: 0.38, blue: 0.18, alpha: 1)
+            faceStyle = .soldier; headgear = .ironHelmet
+        case .enemySpearman:
+            tunicColor = UIColor(red: 0.32, green: 0.26, blue: 0.58, alpha: 1)
+            pantsColor = UIColor(red: 0.16, green: 0.16, blue: 0.24, alpha: 1)
+            beltColor  = UIColor(red: 0.88, green: 0.70, blue: 0.26, alpha: 1)
             faceStyle = .soldier; headgear = .ironHelmet
         case .enemyArcher:
             tunicColor = UIColor(red: 0.24, green: 0.48, blue: 0.28, alpha: 1)
@@ -90,6 +185,21 @@ final class CharacterRig3D {
             pantsColor = UIColor(red: 0.16, green: 0.14, blue: 0.22, alpha: 1)
             beltColor  = UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 1)
             faceStyle = .elite; headgear = .elitePlume
+        case .enemyCavalry:
+            tunicColor = UIColor(red: 0.52, green: 0.16, blue: 0.20, alpha: 1)
+            pantsColor = UIColor(red: 0.18, green: 0.14, blue: 0.16, alpha: 1)
+            beltColor  = UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 1)
+            faceStyle = .cavalry; headgear = .elitePlume
+        case .enemyCannoneer:
+            tunicColor = UIColor(red: 0.26, green: 0.24, blue: 0.28, alpha: 1)
+            pantsColor = UIColor(red: 0.14, green: 0.14, blue: 0.16, alpha: 1)
+            beltColor  = UIColor(red: 0.94, green: 0.48, blue: 0.14, alpha: 1)
+            faceStyle = .cannoneer; headgear = .ironHelmet
+        case .enemyElephant:
+            tunicColor = UIColor(red: 0.62, green: 0.18, blue: 0.18, alpha: 1)
+            pantsColor = UIColor(red: 0.20, green: 0.14, blue: 0.14, alpha: 1)
+            beltColor  = UIColor(red: 0.98, green: 0.80, blue: 0.22, alpha: 1)
+            faceStyle = .elephantBoss; headgear = .bossCrown
         case .enemyBoss:
             tunicColor = UIColor(red: 0.22, green: 0.12, blue: 0.20, alpha: 1)
             pantsColor = UIColor(red: 0.12, green: 0.10, blue: 0.14, alpha: 1)
@@ -103,9 +213,21 @@ final class CharacterRig3D {
         let skinMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.97, green: 0.83, blue: 0.68, alpha: 1))
         let beltMat  = ProceduralTextures3D.solidMaterial(beltColor)
 
-        // Hai chân (đặt khớp ở hông để xoay bước đi tự nhiên)
+        // Thú cưỡi Voxel cho Kỵ Binh & Tượng Binh Xiêm!
+        let riderOffsetY: Float
+        if role == .enemyCavalry {
+            addVoxelHorse(to: bodyPivot)
+            riderOffsetY = 0.48
+        } else if role == .enemyElephant {
+            addVoxelElephant(to: bodyPivot)
+            riderOffsetY = 0.88
+        } else {
+            riderOffsetY = 0.0
+        }
+
+        // Hai chân
         for (legPivot, xOff) in [(leftLeg, Float(-0.13)), (rightLeg, Float(0.13))] {
-            legPivot.position = SCNVector3(xOff, 0.38, 0)
+            legPivot.position = SCNVector3(xOff, 0.38 + riderOffsetY, 0)
             let thigh = SCNNode(geometry: SCNBox(width: 0.17, height: 0.26, length: 0.18, chamferRadius: 0.03))
             thigh.geometry?.firstMaterial = pantsMat
             thigh.position = SCNVector3(0, -0.13, 0)
@@ -121,47 +243,55 @@ final class CharacterRig3D {
         // Thân áo
         let torso = SCNNode(geometry: SCNBox(width: 0.50, height: 0.50, length: 0.32, chamferRadius: 0.06))
         torso.geometry?.firstMaterial = tunicMat
-        torso.position = SCNVector3(0, 0.63, 0)
+        torso.position = SCNVector3(0, 0.63 + riderOffsetY, 0)
         torso.castsShadow = true
         bodyPivot.addChildNode(torso)
+        torsoNode = torso
 
         // Thắt lưng + khóa vàng
         let belt = SCNNode(geometry: SCNBox(width: 0.52, height: 0.09, length: 0.34, chamferRadius: 0.02))
         belt.geometry?.firstMaterial = beltMat
-        belt.position = SCNVector3(0, 0.45, 0)
+        belt.position = SCNVector3(0, 0.45 + riderOffsetY, 0)
         bodyPivot.addChildNode(belt)
+        beltNode = belt
 
-        // Áo choàng đỏ cho Boss
-        if role == .enemyBoss {
+        // Áo choàng cho Boss & Tướng Tây Sơn
+        if role == .enemyBoss || role == .npcTranQuangDieu || role == .npcVoVanDung || role == .npcNguyenLu {
+            let capeColor: UIColor
+            switch role {
+            case .npcTranQuangDieu: capeColor = UIColor(red: 0.78, green: 0.14, blue: 0.14, alpha: 1)
+            case .npcVoVanDung:     capeColor = UIColor(red: 0.92, green: 0.32, blue: 0.10, alpha: 1)
+            case .npcNguyenLu:      capeColor = UIColor(red: 0.16, green: 0.32, blue: 0.64, alpha: 1)
+            default:                capeColor = UIColor(red: 0.76, green: 0.10, blue: 0.12, alpha: 1)
+            }
             let cape = SCNNode(geometry: SCNBox(width: 0.54, height: 0.66, length: 0.06, chamferRadius: 0.02))
-            cape.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.76, green: 0.10, blue: 0.12, alpha: 1))
-            cape.position = SCNVector3(0, 0.54, -0.20)
+            cape.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(capeColor)
+            cape.position = SCNVector3(0, 0.54 + riderOffsetY, -0.20)
             cape.eulerAngles.x = 0.18
             bodyPivot.addChildNode(cape)
         }
 
-        // Đầu Chibi với mặt pixel gắn đúng mặt trước (+Z)
-        headNode.position = SCNVector3(0, 1.14, 0)
+        // Đầu Chibi với mặt pixel
+        headNode.position = SCNVector3(0, 1.14 + riderOffsetY, 0)
         let headGeo = SCNBox(width: 0.54, height: 0.50, length: 0.48, chamferRadius: 0.07)
         let faceMat = ProceduralTextures3D.material(image: ProceduralTextures3D.characterFace(faceStyle), roughness: 0.9)
-        let hairMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.14, green: 0.12, blue: 0.14, alpha: 1))
-        // Mặt 0 = +Z (mặt trước), 1 = +X, 2 = -Z, 3 = -X, 4 = +Y (đỉnh đầu), 5 = -Y
+        let hairMat = (role == .npcMonk) ? skinMat : ProceduralTextures3D.solidMaterial(UIColor(red: 0.14, green: 0.12, blue: 0.14, alpha: 1))
         headGeo.materials = [faceMat, skinMat, hairMat, skinMat, hairMat, skinMat]
         let headMesh = SCNNode(geometry: headGeo)
         headMesh.castsShadow = true
         headNode.addChildNode(headMesh)
         bodyPivot.addChildNode(headNode)
 
-        // Mũ / khăn / nón theo từng nhân vật
         addHeadgear(headgear, to: headNode)
 
-        // Hai tay (khớp vai để vung kiếm/cuốc)
+        // Hai tay
         for (armPivot, xOff) in [(leftArm, Float(-0.34)), (rightArm, Float(0.34))] {
-            armPivot.position = SCNVector3(xOff, 0.84, 0)
+            armPivot.position = SCNVector3(xOff, 0.84 + riderOffsetY, 0)
             let sleeve = SCNNode(geometry: SCNBox(width: 0.16, height: 0.34, length: 0.17, chamferRadius: 0.04))
             sleeve.geometry?.firstMaterial = tunicMat
             sleeve.position = SCNVector3(0, -0.15, 0)
             armPivot.addChildNode(sleeve)
+            sleeveNodes.append(sleeve)
 
             let hand = SCNNode(geometry: SCNBox(width: 0.14, height: 0.12, length: 0.14, chamferRadius: 0.04))
             hand.geometry?.firstMaterial = skinMat
@@ -173,25 +303,155 @@ final class CharacterRig3D {
         heldItemAnchor.position = SCNVector3(0, -0.34, 0.14)
         rightArm.addChildNode(heldItemAnchor)
 
-        // Trang bị mặc định cho từng vai trò
+        // Trang bị mặc định theo vai trò
         switch role {
         case .hero:
             setHeldTool(.sword, swordLevel: GameProgress.shared.swordLevel)
         case .npcBuiThiXuan:
             setHeldSword(level: 2)
-        case .npcBlacksmith:
+        case .npcTranQuangDieu:
+            setHeldSword(level: 3)
+            addLeftShield()
+        case .npcVoVanDung:
+            setHeldBossHalberd()
+        case .npcNgoVanSo:
+            setHeldSpear(isElite: true)
+            addLeftShield()
+        case .npcNguyenLu:
+            setHeldSword(level: 2)
+        case .npcBlacksmith, .npcBaMoc:
             setHeldHammer()
-        case .enemySoldier, .enemyElite:
-            setHeldSpear(isElite: role == .enemyElite)
+        case .npcNamLuoi:
+            setHeldFishingRod()
+        case .npcTuDien:
+            setHeldTool(.hoe)
+        case .enemySoldier, .enemyElite, .enemySpearman, .enemyCavalry:
+            setHeldSpear(isElite: role == .enemyElite || role == .enemyCavalry)
         case .enemyArcher:
             setHeldBow()
         case .enemyShield:
             setHeldSword(level: 1)
             addLeftShield()
-        case .enemyBoss:
+        case .enemyCannoneer:
+            setHeldHandCannon()
+        case .enemyElephant, .enemyBoss:
             setHeldBossHalberd()
-        case .npcNguyenNhac:
+        case .npcNguyenNhac, .npcMai, .npcLyPhuc, .npcDoNghia, .npcBaHuong, .npcMonk:
             break
+        }
+    }
+
+    private func addVoxelHorse(to parent: SCNNode) {
+        let coatMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.44, green: 0.24, blue: 0.12, alpha: 1))
+        let maneMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.14, green: 0.10, blue: 0.08, alpha: 1))
+        let body = SCNNode(geometry: SCNBox(width: 0.62, height: 0.46, length: 1.24, chamferRadius: 0.08))
+        body.geometry?.firstMaterial = coatMat
+        body.position = SCNVector3(0, 0.56, 0)
+        parent.addChildNode(body)
+
+        let head = SCNNode(geometry: SCNBox(width: 0.30, height: 0.36, length: 0.48, chamferRadius: 0.05))
+        head.geometry?.firstMaterial = coatMat
+        head.position = SCNVector3(0, 0.90, 0.66)
+        head.eulerAngles.x = 0.28
+        parent.addChildNode(head)
+
+        let mane = SCNNode(geometry: SCNBox(width: 0.12, height: 0.34, length: 0.32, chamferRadius: 0.02))
+        mane.geometry?.firstMaterial = maneMat
+        mane.position = SCNVector3(0, 0.94, 0.44)
+        parent.addChildNode(mane)
+
+        for (lx, lz) in [(-0.20, 0.42), (0.20, 0.42), (-0.20, -0.42), (0.20, -0.42)] as [(Float, Float)] {
+            let leg = SCNNode(geometry: SCNBox(width: 0.14, height: 0.42, length: 0.14, chamferRadius: 0.02))
+            leg.geometry?.firstMaterial = maneMat
+            leg.position = SCNVector3(lx, 0.21, lz)
+            parent.addChildNode(leg)
+        }
+    }
+
+    private func addVoxelElephant(to parent: SCNNode) {
+        let grayMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.46, green: 0.48, blue: 0.52, alpha: 1))
+        let redMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.78, green: 0.14, blue: 0.14, alpha: 1))
+        let tuskMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.94, blue: 0.84, alpha: 1))
+
+        let body = SCNNode(geometry: SCNBox(width: 1.18, height: 0.86, length: 1.65, chamferRadius: 0.14))
+        body.geometry?.firstMaterial = grayMat
+        body.position = SCNVector3(0, 0.74, 0)
+        parent.addChildNode(body)
+
+        let saddle = SCNNode(geometry: SCNBox(width: 1.24, height: 0.24, length: 0.96, chamferRadius: 0.04))
+        saddle.geometry?.firstMaterial = redMat
+        saddle.position = SCNVector3(0, 1.06, 0)
+        parent.addChildNode(saddle)
+
+        let head = SCNNode(geometry: SCNBox(width: 0.82, height: 0.74, length: 0.70, chamferRadius: 0.10))
+        head.geometry?.firstMaterial = grayMat
+        head.position = SCNVector3(0, 0.94, 0.98)
+        parent.addChildNode(head)
+
+        let trunk = SCNNode(geometry: SCNBox(width: 0.24, height: 0.76, length: 0.24, chamferRadius: 0.05))
+        trunk.geometry?.firstMaterial = grayMat
+        trunk.position = SCNVector3(0, 0.56, 1.38)
+        trunk.eulerAngles.x = -0.22
+        parent.addChildNode(trunk)
+
+        for tx in [-0.24, 0.24] as [Float] {
+            let tusk = SCNNode(geometry: SCNCone(topRadius: 0.01, bottomRadius: 0.07, height: 0.52))
+            tusk.geometry?.firstMaterial = tuskMat
+            tusk.position = SCNVector3(tx, 0.74, 1.44)
+            tusk.eulerAngles.x = 1.22
+            parent.addChildNode(tusk)
+        }
+
+        for (lx, lz) in [(-0.38, 0.54), (0.38, 0.54), (-0.38, -0.54), (0.38, -0.54)] as [(Float, Float)] {
+            let leg = SCNNode(geometry: SCNCylinder(radius: 0.18, height: 0.52))
+            leg.geometry?.firstMaterial = grayMat
+            leg.position = SCNVector3(lx, 0.26, lz)
+            parent.addChildNode(leg)
+        }
+    }
+
+    func applyArmor(_ armor: ArmorSet) {
+        let tunicMat = ProceduralTextures3D.solidMaterial(armor.tunicColor)
+        let beltMat  = ProceduralTextures3D.solidMaterial(armor.beltColor)
+        torsoNode?.geometry?.firstMaterial = tunicMat
+        beltNode?.geometry?.firstMaterial = beltMat
+        for s in sleeveNodes { s.geometry?.firstMaterial = tunicMat }
+    }
+
+    func setEmperorAura(_ active: Bool) {
+        if active {
+            if auraRingNode == nil {
+                let torus = SCNTorus(ringRadius: 0.72, pipeRadius: 0.07)
+                torus.firstMaterial = ProceduralTextures3D.solidMaterial(
+                    UIColor(red: 1.0, green: 0.84, blue: 0.24, alpha: 0.9),
+                    emission: UIColor(red: 1.0, green: 0.68, blue: 0.10, alpha: 1)
+                )
+                let ring = SCNNode(geometry: torus)
+                ring.position = SCNVector3(0, 0.12, 0)
+                root.addChildNode(ring)
+                auraRingNode = ring
+            }
+            auraRingNode?.isHidden = false
+        } else {
+            auraRingNode?.isHidden = true
+        }
+    }
+
+    func setFireSwordActive(_ active: Bool) {
+        if active {
+            if fireBladeOverlay == nil {
+                let flame = SCNNode(geometry: SCNBox(width: 0.14, height: 0.10, length: 0.96, chamferRadius: 0.03))
+                flame.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
+                    UIColor(red: 1.0, green: 0.45, blue: 0.08, alpha: 0.72),
+                    emission: UIColor(red: 1.0, green: 0.34, blue: 0.05, alpha: 1)
+                )
+                flame.position = SCNVector3(0, 0, 0.58)
+                heldItemAnchor.addChildNode(flame)
+                fireBladeOverlay = flame
+            }
+            fireBladeOverlay?.isHidden = false
+        } else {
+            fireBladeOverlay?.isHidden = true
         }
     }
 
@@ -199,6 +459,7 @@ final class CharacterRig3D {
         let goldMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.96, green: 0.78, blue: 0.22, alpha: 1), shininess: 0.5)
         let redMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.86, green: 0.14, blue: 0.14, alpha: 1))
         let ironMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.52, green: 0.56, blue: 0.62, alpha: 1), shininess: 0.4)
+        let darkMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.14, green: 0.16, blue: 0.24, alpha: 1))
 
         switch "\(style)" {
         case "heroBand":
@@ -212,6 +473,15 @@ final class CharacterRig3D {
             cap.geometry?.firstMaterial = goldMat
             cap.position = SCNVector3(0, 0.28, 0)
             head.addChildNode(cap)
+        case "scholarTurban":
+            let cap = SCNNode(geometry: SCNCylinder(radius: 0.31, height: 0.18))
+            cap.geometry?.firstMaterial = darkMat
+            cap.position = SCNVector3(0, 0.28, 0)
+            head.addChildNode(cap)
+            let trim = SCNNode(geometry: SCNCylinder(radius: 0.32, height: 0.04))
+            trim.geometry?.firstMaterial = goldMat
+            trim.position = SCNVector3(0, 0.22, 0)
+            head.addChildNode(trim)
         case "heroineBun":
             let bun = SCNNode(geometry: SCNSphere(radius: 0.14))
             bun.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.12, green: 0.10, blue: 0.14, alpha: 1))
@@ -221,13 +491,21 @@ final class CharacterRig3D {
             pin.geometry?.firstMaterial = goldMat
             pin.position = SCNVector3(0, 0.32, -0.04)
             head.addChildNode(pin)
+        case "generalHelm":
+            let helm = SCNNode(geometry: SCNCone(topRadius: 0.16, bottomRadius: 0.34, height: 0.22))
+            helm.geometry?.firstMaterial = ironMat
+            helm.position = SCNVector3(0, 0.31, 0)
+            head.addChildNode(helm)
+            let plume = SCNNode(geometry: SCNBox(width: 0.10, height: 0.22, length: 0.22, chamferRadius: 0.03))
+            plume.geometry?.firstMaterial = redMat
+            plume.position = SCNVector3(0, 0.44, -0.04)
+            head.addChildNode(plume)
         case "ironHelmet":
             let helm = SCNNode(geometry: SCNCone(topRadius: 0.14, bottomRadius: 0.34, height: 0.22))
             helm.geometry?.firstMaterial = ironMat
             helm.position = SCNVector3(0, 0.31, 0)
             head.addChildNode(helm)
         case "bambooHat":
-            // Nón lá cổ cho Cung thủ
             let hat = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.46, height: 0.24))
             hat.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof())
             hat.position = SCNVector3(0, 0.33, 0)
@@ -259,6 +537,7 @@ final class CharacterRig3D {
 
     func setHeldTool(_ slot: ToolSlot, swordLevel: Int = 1) {
         heldItemAnchor.childNodes.forEach { $0.removeFromParentNode() }
+        fireBladeOverlay = nil
         switch slot {
         case .sword:
             setHeldSword(level: swordLevel)
@@ -341,6 +620,22 @@ final class CharacterRig3D {
         heldItemAnchor.addChildNode(head)
     }
 
+    private func setHeldFishingRod() {
+        let rod = SCNNode(geometry: SCNCylinder(radius: 0.025, height: 1.35))
+        rod.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.66, green: 0.46, blue: 0.20, alpha: 1))
+        rod.eulerAngles.x = 1.05
+        rod.position = SCNVector3(0, 0.24, 0.54)
+        heldItemAnchor.addChildNode(rod)
+    }
+
+    private func setHeldHandCannon() {
+        let barrel = SCNNode(geometry: SCNCylinder(radius: 0.10, height: 0.85))
+        barrel.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.20, green: 0.22, blue: 0.25, alpha: 1), shininess: 0.5)
+        barrel.eulerAngles.x = .pi / 2
+        barrel.position = SCNVector3(0, 0.04, 0.42)
+        heldItemAnchor.addChildNode(barrel)
+    }
+
     private func setHeldSpear(isElite: Bool) {
         let shaft = SCNNode(geometry: SCNCylinder(radius: 0.035, height: 1.25))
         shaft.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.52, green: 0.32, blue: 0.14, alpha: 1))
@@ -397,6 +692,10 @@ final class CharacterRig3D {
             return
         }
 
+        if let aura = auraRingNode, !aura.isHidden {
+            aura.eulerAngles.y += dt * 3.5
+        }
+
         if speedRatio > 0.05 {
             walkPhase += dt * (9.0 + speedRatio * 4.0)
             let swing = sin(walkPhase) * 0.65 * speedRatio
@@ -419,7 +718,6 @@ final class CharacterRig3D {
         }
 
         if swingProgress > 0 {
-            // Quét cánh tay vung kiếm / bổ cuốc rõ rệt
             let arc = sin(swingProgress * .pi)
             rightArm.eulerAngles.x = -1.35 * arc
             rightArm.eulerAngles.y = -0.95 * (swingProgress - 0.5) * 2.0
@@ -446,26 +744,22 @@ enum WorldProps3D {
         let root = SCNNode()
         var lanterns: [SCNNode] = []
 
-        // Nền bậc tam cấp đá
         let base = SCNNode(geometry: SCNBox(width: 5.4, height: 0.36, length: 3.8, chamferRadius: 0.04))
         base.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
         base.position = SCNVector3(0, 0.18, 0)
         root.addChildNode(base)
 
-        // Tường chính kem ấm
         let wall = SCNNode(geometry: SCNBox(width: 4.4, height: 2.0, length: 2.8, chamferRadius: 0.04))
         wall.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.96, green: 0.90, blue: 0.74, alpha: 1))
         wall.position = SCNVector3(0, 1.36, -0.1)
         wall.castsShadow = true
         root.addChildNode(wall)
 
-        // Cửa gỗ lớn giữa đình
         let door = SCNNode(geometry: SCNBox(width: 1.2, height: 1.45, length: 0.08, chamferRadius: 0.02))
         door.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.48, green: 0.14, blue: 0.10, alpha: 1))
         door.position = SCNVector3(0, 1.08, 1.32)
         root.addChildNode(door)
 
-        // 4 cột gỗ sơn son hiên trước
         let pillarMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.64, green: 0.14, blue: 0.12, alpha: 1))
         for px in [-2.1, -0.9, 0.9, 2.1] as [Float] {
             let p = SCNNode(geometry: SCNCylinder(radius: 0.11, height: 2.05))
@@ -475,7 +769,6 @@ enum WorldProps3D {
             root.addChildNode(p)
         }
 
-        // Mái ngói đỏ 2 tầng
         let roofMat = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2.5)
         let roof1 = SCNNode(geometry: SCNPyramid(width: 6.2, height: 1.25, length: 4.6))
         roof1.geometry?.firstMaterial = roofMat
@@ -489,13 +782,11 @@ enum WorldProps3D {
         roof2.castsShadow = true
         root.addChildNode(roof2)
 
-        // Nóc vàng trang trí
         let ridge = SCNNode(geometry: SCNBox(width: 2.4, height: 0.16, length: 0.16, chamferRadius: 0.04))
         ridge.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1))
         ridge.position = SCNVector3(0, 4.18, 0.15)
         root.addChildNode(ridge)
 
-        // Đôi đèn lồng đỏ treo trước hiên
         for lx in [-1.5, 1.5] as [Float] {
             let lantern = makeLanternOrb()
             lantern.position = SCNVector3(lx, 2.12, 1.62)
@@ -506,8 +797,8 @@ enum WorldProps3D {
         return (root, lanterns)
     }
 
-    /// Nhà mái tranh ấm cúng (Lều nghỉ qua ngày / Võ đường).
-    static func makeVillageCottage(accentRed: Bool = false) -> (node: SCNNode, windowNode: SCNNode) {
+    /// Nhà mái tranh / mái ngói ấm cúng (Võ đường / Nhà nghỉ / Trường học / Nhà thuốc).
+    static func makeVillageCottage(accentRed: Bool = false, greenRoof: Bool = false) -> (node: SCNNode, windowNode: SCNNode) {
         let root = SCNNode()
 
         let wall = SCNNode(geometry: SCNBox(width: 3.2, height: 1.65, length: 2.6, chamferRadius: 0.05))
@@ -524,7 +815,6 @@ enum WorldProps3D {
         door.position = SCNVector3(-0.45, 0.60, 1.30)
         root.addChildNode(door)
 
-        // Cửa sổ vàng sáng ấm về đêm
         let win = SCNNode(geometry: SCNBox(width: 0.68, height: 0.62, length: 0.08, chamferRadius: 0.02))
         win.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
             UIColor(red: 1.0, green: 0.86, blue: 0.45, alpha: 1),
@@ -534,9 +824,13 @@ enum WorldProps3D {
         root.addChildNode(win)
 
         let roof = SCNNode(geometry: SCNPyramid(width: 4.0, height: 1.45, length: 3.4))
-        roof.geometry?.firstMaterial = accentRed
-            ? ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2)
-            : ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof(), wrapScale: 2)
+        if greenRoof {
+            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.greenRoofTiles(), wrapScale: 2)
+        } else if accentRed {
+            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.templeRoofTiles(), wrapScale: 2)
+        } else {
+            roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof(), wrapScale: 2)
+        }
         roof.position = SCNVector3(0, 1.62, 0)
         roof.castsShadow = true
         root.addChildNode(roof)
@@ -544,17 +838,312 @@ enum WorldProps3D {
         return (root, win)
     }
 
-    /// Lò Rèn Ông Năm với bếp than đỏ rực, đe sắt và mái gỗ.
+    /// Chợ quê sạp gỗ mái vải sọc đỏ-kem ấm cúng.
+    static func makeMarketStall() -> SCNNode {
+        let root = SCNNode()
+        let woodMat = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks())
+        let redMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.82, green: 0.18, blue: 0.16, alpha: 1))
+        let creamMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.92, blue: 0.76, alpha: 1))
+
+        let counter = SCNNode(geometry: SCNBox(width: 3.2, height: 0.82, length: 1.4, chamferRadius: 0.04))
+        counter.geometry?.firstMaterial = woodMat
+        counter.position = SCNVector3(0, 0.41, 0)
+        counter.castsShadow = true
+        root.addChildNode(counter)
+
+        for px in [-1.45, 1.45] as [Float] {
+            let post = SCNNode(geometry: SCNCylinder(radius: 0.08, height: 2.3))
+            post.geometry?.firstMaterial = woodMat
+            post.position = SCNVector3(px, 1.15, -0.55)
+            root.addChildNode(post)
+        }
+
+        // Mái vải sọc đỏ-kem
+        for i in 0..<5 {
+            let strip = SCNNode(geometry: SCNBox(width: 0.68, height: 0.10, length: 1.9, chamferRadius: 0.02))
+            strip.geometry?.firstMaterial = (i % 2 == 0) ? redMat : creamMat
+            strip.position = SCNVector3(-1.36 + Float(i) * 0.68, 2.25, 0.05)
+            strip.eulerAngles.x = 0.22
+            root.addChildNode(strip)
+        }
+
+        // Bao thóc & giỏ hàng trên sạp
+        let riceMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.94, green: 0.80, blue: 0.36, alpha: 1))
+        for bx in [-0.9, 0.0, 0.85] as [Float] {
+            let sack = SCNNode(geometry: SCNSphere(radius: 0.32))
+            sack.geometry?.firstMaterial = riceMat
+            sack.scale = SCNVector3(1.0, 0.75, 1.0)
+            sack.position = SCNVector3(bx, 0.96, 0)
+            root.addChildNode(sack)
+        }
+        return root
+    }
+
+    /// Kỳ Đài Tây Sơn với cờ đào cao vút & trống trận (kích thước tăng theo cấp!).
+    static func makeFlagpoleMonument(level: Int) -> SCNNode {
+        let root = SCNNode()
+        let stoneMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble())
+        let redMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.86, green: 0.12, blue: 0.12, alpha: 1))
+        let goldMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.80, blue: 0.22, alpha: 1))
+
+        let base = SCNNode(geometry: SCNBox(width: 2.2, height: 0.45, length: 2.2, chamferRadius: 0.06))
+        base.geometry?.firstMaterial = stoneMat
+        base.position = SCNVector3(0, 0.22, 0)
+        root.addChildNode(base)
+
+        let height: CGFloat = 3.6 + CGFloat(level) * 0.55
+        let pole = SCNNode(geometry: SCNCylinder(radius: 0.10, height: height))
+        pole.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.54, green: 0.30, blue: 0.14, alpha: 1))
+        pole.position = SCNVector3(0, Float(height / 2) + 0.35, 0)
+        pole.castsShadow = true
+        root.addChildNode(pole)
+
+        let flag = SCNNode(geometry: SCNBox(width: 1.55, height: 0.92, length: 0.06, chamferRadius: 0.02))
+        flag.geometry?.firstMaterial = redMat
+        flag.position = SCNVector3(0.82, Float(height) - 0.15, 0)
+        flag.runAction(.repeatForever(.sequence([
+            .rotateBy(x: 0, y: 0.18, z: 0, duration: 0.65),
+            .rotateBy(x: 0, y: -0.18, z: 0, duration: 0.65)
+        ])))
+        root.addChildNode(flag)
+
+        let star = SCNNode(geometry: SCNCylinder(radius: 0.24, height: 0.09))
+        star.geometry?.firstMaterial = goldMat
+        star.eulerAngles.x = .pi / 2
+        flag.addChildNode(star)
+
+        // Trống đại Tây Sơn đặt cạnh kỳ đài
+        let drum = SCNNode(geometry: SCNCylinder(radius: 0.42, height: 0.64))
+        drum.geometry?.firstMaterial = redMat
+        drum.eulerAngles.z = .pi / 2
+        drum.position = SCNVector3(-0.68, 0.82, 0.58)
+        root.addChildNode(drum)
+        return root
+    }
+
+    /// Khu chăn nuôi: hàng rào gỗ + 1 chú Trâu Voxel + 2 chú Gà Voxel!
+    static func makeLivestockPen() -> SCNNode {
+        let root = SCNNode()
+        let fenceMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.56, green: 0.34, blue: 0.16, alpha: 1))
+        for (fx, fz, w, l) in [(0, -1.3, 3.2, 0.10), (0, 1.3, 3.2, 0.10), (-1.55, 0, 0.10, 2.7), (1.55, 0, 0.10, 2.7)] as [(Float, Float, CGFloat, CGFloat)] {
+            let rail = SCNNode(geometry: SCNBox(width: w, height: 0.48, length: l, chamferRadius: 0.02))
+            rail.geometry?.firstMaterial = fenceMat
+            rail.position = SCNVector3(fx, 0.24, fz)
+            root.addChildNode(rail)
+        }
+
+        // Chú trâu nước voxel
+        let buffMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.28, green: 0.28, blue: 0.32, alpha: 1))
+        let buff = SCNNode()
+        let bBody = SCNNode(geometry: SCNBox(width: 0.66, height: 0.50, length: 1.05, chamferRadius: 0.08))
+        bBody.geometry?.firstMaterial = buffMat
+        bBody.position = SCNVector3(0, 0.50, 0)
+        buff.addChildNode(bBody)
+        let bHead = SCNNode(geometry: SCNBox(width: 0.42, height: 0.36, length: 0.42, chamferRadius: 0.05))
+        bHead.geometry?.firstMaterial = buffMat
+        bHead.position = SCNVector3(0, 0.64, 0.64)
+        buff.addChildNode(bHead)
+        let horn = SCNNode(geometry: SCNBox(width: 0.72, height: 0.08, length: 0.08, chamferRadius: 0.02))
+        horn.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.90, green: 0.86, blue: 0.74, alpha: 1))
+        horn.position = SCNVector3(0, 0.82, 0.64)
+        buff.addChildNode(horn)
+        buff.position = SCNVector3(-0.4, 0, 0)
+        root.addChildNode(buff)
+
+        // 2 chú gà trắng mào đỏ
+        let whiteMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.96, blue: 0.90, alpha: 1))
+        let combMat  = ProceduralTextures3D.solidMaterial(UIColor(red: 0.88, green: 0.16, blue: 0.14, alpha: 1))
+        for (cx, cz) in [(0.75, 0.45), (0.85, -0.55)] as [(Float, Float)] {
+            let chick = SCNNode(geometry: SCNBox(width: 0.26, height: 0.26, length: 0.32, chamferRadius: 0.05))
+            chick.geometry?.firstMaterial = whiteMat
+            chick.position = SCNVector3(cx, 0.18, cz)
+            let comb = SCNNode(geometry: SCNBox(width: 0.08, height: 0.10, length: 0.12, chamferRadius: 0.02))
+            comb.geometry?.firstMaterial = combMat
+            comb.position = SCNVector3(0, 0.18, 0.05)
+            chick.addChildNode(comb)
+            chick.runAction(.repeatForever(.sequence([
+                .moveBy(x: 0, y: 0.08, z: 0, duration: 0.45),
+                .moveBy(x: 0, y: -0.08, z: 0, duration: 0.45)
+            ])))
+            root.addChildNode(chick)
+        }
+        return root
+    }
+
+    /// Am Cổ Trên Núi (cho khu khám phá Rừng Thượng Đạo).
+    static func makeMountainShrine() -> SCNNode {
+        let root = SCNNode()
+        let stoneMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
+        let base = SCNNode(geometry: SCNBox(width: 3.6, height: 0.40, length: 3.0, chamferRadius: 0.05))
+        base.geometry?.firstMaterial = stoneMat
+        base.position = SCNVector3(0, 0.20, 0)
+        root.addChildNode(base)
+
+        let body = SCNNode(geometry: SCNBox(width: 2.6, height: 1.75, length: 2.1, chamferRadius: 0.04))
+        body.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.88, green: 0.82, blue: 0.68, alpha: 1))
+        body.position = SCNVector3(0, 1.25, 0)
+        root.addChildNode(body)
+
+        let roof = SCNNode(geometry: SCNPyramid(width: 3.6, height: 1.35, length: 3.0))
+        roof.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.greenRoofTiles(), wrapScale: 2)
+        roof.position = SCNVector3(0, 2.15, 0)
+        root.addChildNode(roof)
+
+        let burner = SCNNode(geometry: SCNCylinder(radius: 0.24, height: 0.56))
+        burner.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.72, green: 0.54, blue: 0.20, alpha: 1))
+        burner.position = SCNVector3(0, 0.65, 1.48)
+        root.addChildNode(burner)
+        return root
+    }
+
+    /// Bụi thảo dược phát sáng xanh ngọc (Rừng Thượng Đạo).
+    static func makeHerbBush() -> SCNNode {
+        let root = SCNNode()
+        let leafMat = ProceduralTextures3D.solidMaterial(
+            UIColor(red: 0.22, green: 0.76, blue: 0.44, alpha: 1),
+            emission: UIColor(red: 0.08, green: 0.34, blue: 0.18, alpha: 1)
+        )
+        let budMat = ProceduralTextures3D.solidMaterial(
+            UIColor(red: 0.96, green: 0.90, blue: 0.36, alpha: 1),
+            emission: UIColor(red: 0.55, green: 0.46, blue: 0.12, alpha: 1)
+        )
+        for (x, z, r) in [(-0.22, 0.0, 0.34), (0.22, 0.08, 0.30), (0.0, -0.18, 0.32)] as [(Float, Float, CGFloat)] {
+            let b = SCNNode(geometry: SCNSphere(radius: r))
+            b.geometry?.firstMaterial = leafMat
+            b.position = SCNVector3(x, Float(r), z)
+            root.addChildNode(b)
+        }
+        let bud = SCNNode(geometry: SCNSphere(radius: 0.14))
+        bud.geometry?.firstMaterial = budMat
+        bud.position = SCNVector3(0, 0.64, 0)
+        root.addChildNode(bud)
+        return root
+    }
+
+    /// Mỏ quặng sắt ánh kim (Núi Đá / Thượng Đạo).
+    static func makeIronOreNode() -> SCNNode {
+        let root = SCNNode()
+        let rockMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.42, green: 0.44, blue: 0.48, alpha: 1))
+        let oreMat  = ProceduralTextures3D.solidMaterial(
+            UIColor(red: 0.78, green: 0.86, blue: 0.96, alpha: 1),
+            emission: UIColor(red: 0.22, green: 0.34, blue: 0.48, alpha: 1),
+            shininess: 0.7
+        )
+        let rock = SCNNode(geometry: SCNBox(width: 1.05, height: 0.76, length: 0.95, chamferRadius: 0.14))
+        rock.geometry?.firstMaterial = rockMat
+        rock.position = SCNVector3(0, 0.38, 0)
+        root.addChildNode(rock)
+        for (ox, oy, oz) in [(-0.25, 0.66, 0.20), (0.28, 0.58, -0.14), (0.05, 0.78, 0.02)] as [(Float, Float, Float)] {
+            let vein = SCNNode(geometry: SCNBox(width: 0.24, height: 0.24, length: 0.24, chamferRadius: 0.04))
+            vein.geometry?.firstMaterial = oreMat
+            vein.position = SCNVector3(ox, oy, oz)
+            root.addChildNode(vein)
+        }
+        return root
+    }
+
+    /// Cây dừa nước / dừa miền Nam cho Gia Định & Rạch Gầm.
+    static func makeCoconutPalm() -> SCNNode {
+        let root = SCNNode()
+        let trunk = SCNNode(geometry: SCNCylinder(radius: 0.15, height: 3.1))
+        trunk.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.54, green: 0.36, blue: 0.20, alpha: 1))
+        trunk.position = SCNVector3(0, 1.5, 0)
+        trunk.eulerAngles.z = 0.12
+        root.addChildNode(trunk)
+
+        let leafMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.22, green: 0.62, blue: 0.24, alpha: 1))
+        for i in 0..<5 {
+            let ang = Float(i) * (2.0 * .pi / 5.0)
+            let frond = SCNNode(geometry: SCNBox(width: 0.34, height: 0.08, length: 1.65, chamferRadius: 0.02))
+            frond.geometry?.firstMaterial = leafMat
+            frond.position = SCNVector3(-0.2 + sin(ang) * 0.72, 2.95, cos(ang) * 0.72)
+            frond.eulerAngles = SCNVector3(0.32, ang, 0)
+            root.addChildNode(frond)
+        }
+        return root
+    }
+
+    /// Khẩu đại bác 3D cho chiến trường Ngọc Hồi & Đống Đa.
+    static func makeCannonEmplacement() -> SCNNode {
+        let root = SCNNode()
+        let woodMat = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks())
+        let ironMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.18, green: 0.20, blue: 0.24, alpha: 1), shininess: 0.5)
+
+        let base = SCNNode(geometry: SCNBox(width: 1.2, height: 0.42, length: 0.85, chamferRadius: 0.04))
+        base.geometry?.firstMaterial = woodMat
+        base.position = SCNVector3(0, 0.21, 0)
+        root.addChildNode(base)
+
+        let barrel = SCNNode(geometry: SCNCylinder(radius: 0.20, height: 1.55))
+        barrel.geometry?.firstMaterial = ironMat
+        barrel.eulerAngles.z = .pi / 2
+        barrel.position = SCNVector3(-0.18, 0.58, 0)
+        root.addChildNode(barrel)
+        return root
+    }
+
+    /// Lũy rơm & chông phòng thủ cho Ngọc Hồi / Phú Yên.
+    static func makeStrawBarricade() -> SCNNode {
+        let root = SCNNode()
+        let bale = SCNNode(geometry: SCNBox(width: 2.2, height: 1.05, length: 0.82, chamferRadius: 0.08))
+        bale.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof())
+        bale.position = SCNVector3(0, 0.52, 0)
+        bale.castsShadow = true
+        root.addChildNode(bale)
+        return root
+    }
+
+    /// Lều doanh trại cho Đồn Hà Hồi & Phú Yên.
+    static func makeCampTent() -> SCNNode {
+        let root = SCNNode()
+        let tent = SCNNode(geometry: SCNPyramid(width: 2.8, height: 2.0, length: 2.8))
+        tent.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.90, green: 0.84, blue: 0.68, alpha: 1))
+        tent.position = SCNVector3(0, 0, 0)
+        tent.castsShadow = true
+        root.addChildNode(tent)
+        let flag = SCNNode(geometry: SCNBox(width: 0.65, height: 0.36, length: 0.05, chamferRadius: 0.01))
+        flag.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.20, green: 0.32, blue: 0.64, alpha: 1))
+        flag.position = SCNVector3(0.32, 2.2, 0)
+        root.addChildNode(flag)
+        return root
+    }
+
+    /// Cổng đèn lồng Lễ Hội 4 Mùa (xuất hiện vào ngày 7 mỗi mùa!).
+    static func makeFestivalArch() -> (node: SCNNode, lanterns: [SCNNode]) {
+        let root = SCNNode()
+        var lanterns: [SCNNode] = []
+        let redMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.84, green: 0.14, blue: 0.14, alpha: 1))
+        let goldMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.98, green: 0.82, blue: 0.24, alpha: 1))
+
+        for px in [-2.2, 2.2] as [Float] {
+            let p = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 3.1))
+            p.geometry?.firstMaterial = redMat
+            p.position = SCNVector3(px, 1.55, 0)
+            root.addChildNode(p)
+        }
+        let beam = SCNNode(geometry: SCNBox(width: 4.9, height: 0.24, length: 0.24, chamferRadius: 0.04))
+        beam.geometry?.firstMaterial = goldMat
+        beam.position = SCNVector3(0, 3.0, 0)
+        root.addChildNode(beam)
+
+        for lx in [-1.5, -0.5, 0.5, 1.5] as [Float] {
+            let orb = makeLanternOrb()
+            orb.position = SCNVector3(lx, 2.62, 0)
+            root.addChildNode(orb)
+            lanterns.append(orb)
+        }
+        return (root, lanterns)
+    }
+
+    /// Lò Rèn Đinh Văn Sắt (Ông Năm) với bếp than đỏ rực, đe sắt và mái gỗ.
     static func makeBlacksmithForge() -> SCNNode {
         let root = SCNNode()
 
-        // Nền đá lò rèn
         let floor = SCNNode(geometry: SCNBox(width: 3.6, height: 0.22, length: 2.8, chamferRadius: 0.04))
         floor.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
         floor.position = SCNVector3(0, 0.11, 0)
         root.addChildNode(floor)
 
-        // Bếp lò đá + than lửa rực sáng
         let hearth = SCNNode(geometry: SCNBox(width: 1.3, height: 1.15, length: 1.1, chamferRadius: 0.04))
         hearth.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble())
         hearth.position = SCNVector3(-0.9, 0.72, -0.5)
@@ -573,19 +1162,16 @@ enum WorldProps3D {
         ])))
         root.addChildNode(embers)
 
-        // Ống khói lò rèn
         let chimney = SCNNode(geometry: SCNBox(width: 0.56, height: 1.8, length: 0.56, chamferRadius: 0.03))
         chimney.geometry?.firstMaterial = hearth.geometry?.firstMaterial
         chimney.position = SCNVector3(-0.9, 1.95, -0.5)
         root.addChildNode(chimney)
 
-        // Đe sắt rèn kiếm
         let anvil = SCNNode(geometry: SCNBox(width: 0.66, height: 0.42, length: 0.36, chamferRadius: 0.04))
         anvil.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.26, green: 0.28, blue: 0.32, alpha: 1), shininess: 0.5)
         anvil.position = SCNVector3(0.75, 0.42, 0.25)
         root.addChildNode(anvil)
 
-        // Mái gỗ che lò rèn
         let pillarMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.48, green: 0.28, blue: 0.14, alpha: 1))
         for (px, pz) in [(-1.5, -1.1), (1.5, -1.1), (-1.5, 1.1), (1.5, 1.1)] as [(Float, Float)] {
             let p = SCNNode(geometry: SCNCylinder(radius: 0.09, height: 2.1))
@@ -617,7 +1203,6 @@ enum WorldProps3D {
             post.castsShadow = true
             root.addChildNode(post)
 
-            // Cờ đào Tây Sơn trên đỉnh cột
             let flag = SCNNode(geometry: SCNBox(width: 0.06, height: 0.72, length: 1.05, chamferRadius: 0.01))
             flag.geometry?.firstMaterial = redMat
             flag.position = SCNVector3(0, 2.75, pz + (pz > 0 ? 0.56 : -0.56))
@@ -632,13 +1217,11 @@ enum WorldProps3D {
             emblem.eulerAngles.z = .pi / 2
             flag.addChildNode(emblem)
 
-            // Chậu lửa hai bên cổng
             let brazier = makeBrazier3D()
             brazier.position = SCNVector3(-0.7, 0, pz)
             root.addChildNode(brazier)
         }
 
-        // Xà ngang cổng
         let beam = SCNNode(geometry: SCNBox(width: 0.34, height: 0.38, length: 4.1, chamferRadius: 0.04))
         beam.geometry?.firstMaterial = redMat
         beam.position = SCNVector3(0, 2.9, 0)
@@ -652,8 +1235,8 @@ enum WorldProps3D {
         return root
     }
 
-    /// Cây tán tròn ấm áp kiểu Stardew Valley.
-    static func makeCozyTree(season: GameSeason = .spring) -> SCNNode {
+    /// Cây tán tròn ấm áp kiểu Stardew Valley (có hoa đào/mai rực rỡ mùa Xuân!).
+    static func makeCozyTree(season: GameSeason = .spring, blossom: Bool = false) -> SCNNode {
         let root = SCNNode()
         let trunk = SCNNode(geometry: SCNCylinder(radius: 0.22, height: 1.35))
         trunk.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.48, green: 0.30, blue: 0.16, alpha: 1))
@@ -662,23 +1245,29 @@ enum WorldProps3D {
         root.addChildNode(trunk)
 
         let leafColors: [UIColor]
-        switch season {
-        case .spring:
-            leafColors = [UIColor(red: 0.26, green: 0.58, blue: 0.22, alpha: 1),
-                          UIColor(red: 0.36, green: 0.68, blue: 0.26, alpha: 1),
-                          UIColor(red: 0.48, green: 0.76, blue: 0.30, alpha: 1)]
-        case .summer:
-            leafColors = [UIColor(red: 0.18, green: 0.52, blue: 0.20, alpha: 1),
-                          UIColor(red: 0.26, green: 0.62, blue: 0.24, alpha: 1),
-                          UIColor(red: 0.38, green: 0.72, blue: 0.28, alpha: 1)]
-        case .autumn:
-            leafColors = [UIColor(red: 0.80, green: 0.34, blue: 0.14, alpha: 1),
-                          UIColor(red: 0.92, green: 0.54, blue: 0.16, alpha: 1),
-                          UIColor(red: 0.98, green: 0.74, blue: 0.22, alpha: 1)]
-        case .winter:
-            leafColors = [UIColor(red: 0.32, green: 0.48, blue: 0.44, alpha: 1),
-                          UIColor(red: 0.78, green: 0.88, blue: 0.94, alpha: 1),
-                          UIColor(red: 0.92, green: 0.96, blue: 0.99, alpha: 1)]
+        if blossom && season == .spring {
+            leafColors = [UIColor(red: 0.96, green: 0.56, blue: 0.68, alpha: 1),
+                          UIColor(red: 1.00, green: 0.72, blue: 0.80, alpha: 1),
+                          UIColor(red: 1.00, green: 0.86, blue: 0.42, alpha: 1)]
+        } else {
+            switch season {
+            case .spring:
+                leafColors = [UIColor(red: 0.26, green: 0.58, blue: 0.22, alpha: 1),
+                              UIColor(red: 0.36, green: 0.68, blue: 0.26, alpha: 1),
+                              UIColor(red: 0.48, green: 0.76, blue: 0.30, alpha: 1)]
+            case .summer:
+                leafColors = [UIColor(red: 0.18, green: 0.52, blue: 0.20, alpha: 1),
+                              UIColor(red: 0.26, green: 0.62, blue: 0.24, alpha: 1),
+                              UIColor(red: 0.38, green: 0.72, blue: 0.28, alpha: 1)]
+            case .autumn:
+                leafColors = [UIColor(red: 0.80, green: 0.34, blue: 0.14, alpha: 1),
+                              UIColor(red: 0.92, green: 0.54, blue: 0.16, alpha: 1),
+                              UIColor(red: 0.98, green: 0.74, blue: 0.22, alpha: 1)]
+            case .winter:
+                leafColors = [UIColor(red: 0.32, green: 0.48, blue: 0.44, alpha: 1),
+                              UIColor(red: 0.78, green: 0.88, blue: 0.94, alpha: 1),
+                              UIColor(red: 0.92, green: 0.96, blue: 0.99, alpha: 1)]
+            }
         }
 
         let blobs: [(Float, Float, Float, CGFloat, Int)] = [
@@ -751,7 +1340,7 @@ enum WorldProps3D {
         return orb
     }
 
-    /// Chiến thuyền Tây Sơn 3D (trang trí trên sông Màn 2 Rạch Gầm).
+    /// Chiến thuyền Tây Sơn 3D (trang trí trên sông Rạch Gầm & Gia Định).
     static func makeWarShip3D() -> SCNNode {
         let root = SCNNode()
         let woodMat = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 2)
@@ -782,12 +1371,12 @@ enum WorldProps3D {
         return root
     }
 
-    /// Tháp canh đá thành Đống Đa (Màn 3).
-    static func makeStoneTower3D() -> SCNNode {
+    /// Tháp canh đá thành Đống Đa / Quy Nhơn / Thăng Long.
+    static func makeStoneTower3D(redBrick: Bool = false) -> SCNNode {
         let root = SCNNode()
-        let stoneMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 2)
+        let wallImg = redBrick ? ProceduralTextures3D.redBrickWall() : ProceduralTextures3D.stoneCobble()
         let base = SCNNode(geometry: SCNBox(width: 2.4, height: 3.4, length: 2.4, chamferRadius: 0.04))
-        base.geometry?.firstMaterial = stoneMat
+        base.geometry?.firstMaterial = ProceduralTextures3D.material(image: wallImg, wrapScale: 2)
         base.position = SCNVector3(0, 1.7, 0)
         base.castsShadow = true
         root.addChildNode(base)
@@ -803,11 +1392,10 @@ enum WorldProps3D {
         return root
     }
 
-    /// Dựng/cập nhật hình ảnh 3D của một ô ruộng lúa theo từng giai đoạn (cỏ -> cuốc -> gieo -> xanh tốt -> lúa chín vàng).
+    /// Dựng/cập nhật hình ảnh 3D của một ô ruộng lúa theo từng giai đoạn.
     static func updateFarmPlotNode(_ plotNode: SCNNode, state: FarmPlotState) {
         plotNode.childNodes.forEach { $0.removeFromParentNode() }
 
-        // Khung viền gỗ thấp gọn đẹp quanh ô ruộng
         let bed = SCNNode(geometry: SCNBox(width: 1.42, height: 0.10, length: 1.42, chamferRadius: 0.03))
         if state.stage == .grass {
             bed.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.42, green: 0.68, blue: 0.28, alpha: 1))
@@ -817,7 +1405,6 @@ enum WorldProps3D {
         bed.position = SCNVector3(0, 0.05, 0)
         plotNode.addChildNode(bed)
 
-        // Giai đoạn cây lúa 3D mọc lên
         switch state.stage {
         case .grass, .tilled:
             break
@@ -838,7 +1425,6 @@ enum WorldProps3D {
                 plotNode.addChildNode(stalk)
             }
         case .ripe:
-            // Lúa chín vàng óng ả đung đưa theo gió!
             let goldRiceMat = ProceduralTextures3D.solidMaterial(
                 UIColor(red: 0.98, green: 0.78, blue: 0.22, alpha: 1),
                 emission: UIColor(red: 0.24, green: 0.16, blue: 0.02, alpha: 1)

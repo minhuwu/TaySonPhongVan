@@ -1,0 +1,688 @@
+import Foundation
+import SceneKit
+import SpriteKit
+import UIKit
+
+// MARK: - Dựng 3 Thế Giới 3D: Làng Tây Sơn (10 Khu Vực), Rừng Thượng Đạo & 11 Chiến Trường Lịch Sử
+
+extension World3DController {
+
+    // MARK: - 1. Làng Căn Cứ Tây Sơn 3D Mở Rộng (10 Khu Vực + 13 NPC/Tướng + Lễ Hội 4 Mùa + Thời Tiết 3D)
+
+    func buildVillageWorld() {
+        clearWorld()
+        worldBounds = CGRect(x: -16.0, y: -8.6, width: 32.0, height: 17.4)
+
+        let prog = GameProgress.shared
+        let season = prog.season
+
+        // 1. Thảm cỏ đồng quê rộng lớn có hoa dại theo 4 mùa
+        let ground = SCNNode(geometry: SCNBox(width: 58, height: 0.4, length: 42, chamferRadius: 0))
+        ground.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.meadowGrass(season: season), wrapScale: 18)
+        ground.position = SCNVector3(0, -0.2, 0)
+        worldRoot.addChildNode(ground)
+
+        // 2. Đường đất vàng ấm nối 10 khu vực trong làng
+        let dirtMat = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 6)
+        let mainRoad = SCNNode(geometry: SCNBox(width: 34, height: 0.04, length: 2.5, chamferRadius: 0.02))
+        mainRoad.geometry?.firstMaterial = dirtMat
+        mainRoad.position = SCNVector3(0.0, 0.02, -0.2)
+        worldRoot.addChildNode(mainRoad)
+
+        let northSouthRoad = SCNNode(geometry: SCNBox(width: 2.6, height: 0.04, length: 19.5, chamferRadius: 0.02))
+        northSouthRoad.geometry?.firstMaterial = dirtMat
+        northSouthRoad.position = SCNVector3(0.2, 0.02, 0.4)
+        worldRoot.addChildNode(northSouthRoad)
+
+        // 3. Khu 1: Đình Làng Tây Sơn (Bắc - Giữa) + Nguyễn Nhạc + Ba Mộc
+        let (dinhNode, lanterns) = WorldProps3D.makeDinhLang()
+        dinhNode.position = SCNVector3(0.2, 0, -7.8)
+        worldRoot.addChildNode(dinhNode)
+        villageLanterns.append(contentsOf: lanterns)
+        obstacles.append(ObstacleCircle(x: 0.2, z: -7.8, radius: 2.5))
+
+        placeVillageNPC(role: .npcNguyenNhac, id: "npc_nhac", x: 0.2, z: -4.9, yaw: 0,
+                        prompt: "💬 Nguyễn Nhạc (Thủ Lĩnh · Nhiệm Vụ & Nộp Lúa)", buttonTitle: "Nói")
+
+        placeVillageNPC(role: .npcBaMoc, id: "npc_bamoc", x: 2.8, z: -5.1, yaw: -0.35,
+                        prompt: "🔨 Ba Mộc (Nâng Cấp 6 Công Trình Làng)", buttonTitle: "Xây")
+
+        // Lối lên Rừng Tre Thượng Đạo & Am Cổ (Bắc - Đông Bắc)
+        let northPillarL = WorldProps3D.makeBambooCluster(); northPillarL.position = SCNVector3(3.2, 0, -9.0); worldRoot.addChildNode(northPillarL)
+        let northPillarR = WorldProps3D.makeBambooCluster(); northPillarR.position = SCNVector3(5.6, 0, -9.0); worldRoot.addChildNode(northPillarR)
+        interactables.append(InteractiveSpot(id: "north_gate", prompt: "🌲 Lối Lên Rừng Thượng Đạo & Am Cổ", buttonTitle: "Đi", x: 4.4, z: -7.8, radius: 2.2))
+
+        // 4. Khu 2: Võ Đường Bùi Thị Xuân (Tây Bắc) + Bùi Thị Xuân + Trần Quang Diệu
+        let (voDuong, win1) = WorldProps3D.makeVillageCottage(accentRed: true)
+        voDuong.position = SCNVector3(-8.0, 0, -6.6)
+        worldRoot.addChildNode(voDuong)
+        villageWindows.append(win1)
+        obstacles.append(ObstacleCircle(x: -8.0, z: -6.6, radius: 1.9))
+
+        placeVillageNPC(role: .npcBuiThiXuan, id: "npc_xuan", x: -6.6, z: -4.1, yaw: 0.3,
+                        prompt: "⚔ Bùi Thị Xuân (Hồi Phục · Học Võ Kỹ & Tuyệt Kỹ)", buttonTitle: "Võ")
+
+        placeVillageNPC(role: .npcTranQuangDieu, id: "npc_tranquangdieu", x: -9.4, z: -3.8, yaw: 0.4,
+                        prompt: "🛡 Trần Quang Diệu (Tướng Chủ Lực · Đội Hình)", buttonTitle: "Tướng")
+
+        // 5. Khu 3: Trường Học Cụ Đồ Nghĩa (Tây Bắc xa)
+        let (school, winSchool) = WorldProps3D.makeVillageCottage(accentRed: true)
+        school.position = SCNVector3(-13.8, 0, -6.2)
+        worldRoot.addChildNode(school)
+        villageWindows.append(winSchool)
+        obstacles.append(ObstacleCircle(x: -13.8, z: -6.2, radius: 1.9))
+
+        placeVillageNPC(role: .npcDoNghia, id: "npc_donghia", x: -12.6, z: -3.6, yaw: 0.45,
+                        prompt: "📖 Cụ Đồ Nghĩa (Sử Ký Tây Sơn · Học ★SP & Bị Động)", buttonTitle: "Học")
+
+        // 6. Khu 4: Lò Rèn Đinh Văn Sắt (Tây)
+        let forge = WorldProps3D.makeBlacksmithForge()
+        forge.position = SCNVector3(-13.6, 0, 1.4)
+        worldRoot.addChildNode(forge)
+        obstacles.append(ObstacleCircle(x: -13.6, z: 1.4, radius: 2.0))
+
+        placeVillageNPC(role: .npcBlacksmith, id: "npc_smith", x: -10.8, z: 1.6, yaw: Float.pi / 2,
+                        prompt: "⚒ Đinh Văn Sắt (Rèn Kiếm & 6 Bộ Giáp Tây Sơn)", buttonTitle: "Rèn")
+
+        // 7. Khu 5: Chợ Quê Lý Phúc (Đông Bắc)
+        let market = WorldProps3D.makeMarketStall()
+        market.position = SCNVector3(7.4, 0, -5.6)
+        worldRoot.addChildNode(market)
+        obstacles.append(ObstacleCircle(x: 7.4, z: -5.6, radius: 1.6))
+
+        placeVillageNPC(role: .npcLyPhuc, id: "npc_lyphuc", x: 7.4, z: -3.5, yaw: -0.2,
+                        prompt: "💰 Lý Phúc (Chợ Quê · Bán Cá/Quặng & Mua Lúa)", buttonTitle: "Chợ")
+
+        // 8. Khu 6: Nhà Thuốc Mai (Đông Bắc xa — mái ngói xanh rêu!)
+        let (apothecary, winApoth) = WorldProps3D.makeVillageCottage(accentRed: false, greenRoof: true)
+        apothecary.position = SCNVector3(12.8, 0, -6.4)
+        worldRoot.addChildNode(apothecary)
+        villageWindows.append(winApoth)
+        obstacles.append(ObstacleCircle(x: 12.8, z: -6.4, radius: 1.9))
+
+        placeVillageNPC(role: .npcMai, id: "npc_mai", x: 11.8, z: -3.8, yaw: -0.4,
+                        prompt: "🌿 Mai (Nhà Thuốc · Sắc Thuốc Thảo Dược)", buttonTitle: "Thuốc")
+
+        // 9. Nhà Nghỉ Mái Tranh (Tây Nam) -> Qua Ngày Mới
+        let (sleepHut, winSleep) = WorldProps3D.makeVillageCottage(accentRed: false)
+        sleepHut.position = SCNVector3(-13.4, 0, 6.4)
+        worldRoot.addChildNode(sleepHut)
+        villageWindows.append(winSleep)
+        obstacles.append(ObstacleCircle(x: -13.4, z: 6.4, radius: 1.9))
+        interactables.append(InteractiveSpot(id: "sleep_hut", prompt: "🛏 Nhà Nghỉ Doanh Trại (Ngủ qua Ngày mới)", buttonTitle: "Ngủ", x: -11.4, z: 5.2, radius: 2.2))
+
+        // 10. Khu 7: 12 Ô Ruộng Lúa Tây Sơn (Nam - Tây Nam) + Ông Tư Điền
+        let plotOriginX: Float = -7.6
+        let plotOriginZ: Float = 2.2
+        for row in 0..<3 {
+            for col in 0..<4 {
+                let idx = row * 4 + col
+                let px = plotOriginX + Float(col) * 1.62
+                let pz = plotOriginZ + Float(row) * 1.62
+                let plotNode = SCNNode()
+                plotNode.position = SCNVector3(px, 0, pz)
+                WorldProps3D.updateFarmPlotNode(plotNode, state: prog.plots[idx])
+                worldRoot.addChildNode(plotNode)
+                farmPlotNodes.append(plotNode)
+                farmPlotPositions.append((px, pz))
+            }
+        }
+        placeVillageNPC(role: .npcTuDien, id: "npc_tudien", x: -9.2, z: 3.6, yaw: Float.pi / 2,
+                        prompt: "🌾 Ông Tư Điền (Nhiệm Vụ Ngày · Bón Phân · Nông Nghiệp)", buttonTitle: "Nói")
+
+        // Khung chọn ô ruộng phát sáng vàng kiểu Stardew Valley
+        plotCursorNode.childNodes.forEach { $0.removeFromParentNode() }
+        let cursorMat = ProceduralTextures3D.solidMaterial(UIColor(red: 1.0, green: 0.88, blue: 0.28, alpha: 0.85),
+                                                           emission: UIColor(red: 0.95, green: 0.72, blue: 0.14, alpha: 0.6))
+        for (bx, bz, bw, bl) in [(0, -0.74, 1.54, 0.08), (0, 0.74, 1.54, 0.08), (-0.74, 0, 0.08, 1.54), (0.74, 0, 0.08, 1.54)] as [(Float, Float, CGFloat, CGFloat)] {
+            let bar = SCNNode(geometry: SCNBox(width: bw, height: 0.08, length: bl, chamferRadius: 0.01))
+            bar.geometry?.firstMaterial = cursorMat
+            bar.position = SCNVector3(bx, 0.14, bz)
+            plotCursorNode.addChildNode(bar)
+        }
+        plotCursorNode.isHidden = true
+        worldRoot.addChildNode(plotCursorNode)
+
+        // 11. Khu 8: Kỳ Đài Tây Sơn (Đông Nam) + Võ Văn Dũng + Nguyễn Lữ + Ngô Văn Sở
+        let flagpole = WorldProps3D.makeFlagpoleMonument(level: prog.buildingLevel(.flagpole))
+        flagpole.position = SCNVector3(4.6, 0, 2.4)
+        worldRoot.addChildNode(flagpole)
+        obstacles.append(ObstacleCircle(x: 4.6, z: 2.4, radius: 1.3))
+        interactables.append(InteractiveSpot(id: "flagpole", prompt: "🚩 Kỳ Đài Tây Sơn (Chọn Tướng Đồng Hành)", buttonTitle: "Đội Hình", x: 4.6, z: 1.2, radius: 2.0))
+
+        placeVillageNPC(role: .npcVoVanDung, id: "npc_vovandung", x: 3.0, z: 3.9, yaw: 0.3,
+                        prompt: "⚔ Võ Văn Dũng (Tướng Tiên Phong · Đội Hình)", buttonTitle: "Tướng")
+        placeVillageNPC(role: .npcNguyenLu, id: "npc_nguyenlu", x: 6.2, z: 3.9, yaw: -0.3,
+                        prompt: "🌊 Nguyễn Lữ (Tướng Cơ Động · Đội Hình)", buttonTitle: "Tướng")
+        placeVillageNPC(role: .npcNgoVanSo, id: "npc_ngovanso", x: 4.6, z: 5.0, yaw: 0,
+                        prompt: "🛡 Ngô Văn Sở (Tướng Phòng Thủ · Đội Hình)", buttonTitle: "Tướng")
+
+        // 12. Khu 9: Khu Chăn Nuôi (Trâu + Gà Voxel) & Bếp Bà Hương (Đông Nam)
+        let pen = WorldProps3D.makeLivestockPen()
+        pen.position = SCNVector3(11.6, 0, 4.4)
+        worldRoot.addChildNode(pen)
+        obstacles.append(ObstacleCircle(x: 11.6, z: 4.4, radius: 1.7))
+
+        placeVillageNPC(role: .npcBaHuong, id: "npc_bahuong", x: 9.2, z: 4.6, yaw: -0.4,
+                        prompt: "🍙 Bà Hương (Nấu Bánh Tét · Bánh Ít · Cháo Gà)", buttonTitle: "Bếp")
+
+        // 13. Khu 10: Dòng Sông Xanh Biếc, Cầu Gỗ & Bến Nước Năm Lưới (Phía Nam)
+        let river = SCNNode(geometry: SCNBox(width: 58, height: 0.12, length: 4.6, chamferRadius: 0))
+        river.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.riverWater(), wrapScale: 12)
+        river.position = SCNVector3(0, -0.02, 10.8)
+        worldRoot.addChildNode(river)
+        waterNodes.append(river)
+
+        let bridge = SCNNode(geometry: SCNBox(width: 3.2, height: 0.18, length: 4.8, chamferRadius: 0.04))
+        bridge.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 2)
+        bridge.position = SCNVector3(0.4, 0.10, 10.6)
+        worldRoot.addChildNode(bridge)
+
+        placeVillageNPC(role: .npcNamLuoi, id: "npc_namluoi", x: 2.6, z: 7.8, yaw: -0.6,
+                        prompt: "🎣 Năm Lưới (Bến Nước · Câu Cá & Nướng Cá)", buttonTitle: "Câu Cá")
+
+        // 14. Cổng Xuất Quân Tây Sơn (Phía Đông) -> Chọn 11 Chiến Trường 3D
+        let gate = WorldProps3D.makeBattleGate()
+        gate.position = SCNVector3(15.4, 0, -0.2)
+        worldRoot.addChildNode(gate)
+        interactables.append(InteractiveSpot(id: "battle_gate", prompt: "⚔ Cổng Xuất Quân Tây Sơn (11 Chiến Trường 3D)", buttonTitle: "Xuất Quân", x: 14.2, z: -0.2, radius: 2.5))
+
+        // 15. Cổng Đèn Lồng Lễ Hội 4 Mùa (Chỉ xuất hiện ngày 7 mỗi mùa!)
+        if prog.isFestivalDay {
+            let (arch, festLanterns) = WorldProps3D.makeFestivalArch()
+            arch.position = SCNVector3(0.2, 0, -2.6)
+            worldRoot.addChildNode(arch)
+            villageLanterns.append(contentsOf: festLanterns)
+            interactables.append(InteractiveSpot(id: "festival_arch", prompt: "🏮 \(season.festivalName) — Tham Gia Nhận Quà!", buttonTitle: "Lễ Hội", x: 0.2, z: -2.2, radius: 2.3))
+        }
+
+        // 16. Cây xanh, Cây Hoa Đào/Mai mùa Xuân & Lũy tre bao quanh làng
+        let treeCoords: [(Float, Float, Bool)] = [
+            (-16.5, -8.5, true), (-16.2, -2.5, false), (-16.0, 4.5, true),
+            (16.4, -8.0, true), (16.4, 5.2, false), (10.2, 7.6, true),
+            (-5.0, -8.6, true), (-2.6, -8.8, false), (9.8, -8.6, true), (-10.2, 7.8, false)
+        ]
+        for (tx, tz, isBlossom) in treeCoords {
+            let tree = WorldProps3D.makeCozyTree(season: season, blossom: isBlossom)
+            tree.position = SCNVector3(tx, 0, tz)
+            worldRoot.addChildNode(tree)
+        }
+        let bambooCoords: [(Float, Float)] = [
+            (-11.2, -8.0), (-4.0, -7.8), (15.8, -4.0), (15.8, 3.0), (-15.5, 8.2), (7.6, 8.4), (-4.5, 7.8)
+        ]
+        for (bx, bz) in bambooCoords {
+            let b = WorldProps3D.makeBambooCluster()
+            b.position = SCNVector3(bx, 0, bz)
+            worldRoot.addChildNode(b)
+        }
+
+        // 17. Đặt Nguyễn Huệ vào giữa quảng trường làng + Khởi tạo Thời tiết 3D
+        spawnHero(atX: 0.2, z: 0.2)
+        setupWeatherParticles(for: prog.weather)
+        lastLitHour = -1
+        applyVillageDayNightLighting()
+    }
+
+    private func placeVillageNPC(role: CharacterRig3D.Role, id: String, x: Float, z: Float, yaw: Float, prompt: String, buttonTitle: String) {
+        let rig = CharacterRig3D(role: role)
+        rig.root.position = SCNVector3(x, 0, z)
+        rig.root.eulerAngles.y = yaw
+        worldRoot.addChildNode(rig.root)
+        obstacles.append(ObstacleCircle(x: x, z: z, radius: 0.55))
+        interactables.append(InteractiveSpot(id: id, prompt: prompt, buttonTitle: buttonTitle, x: x, z: z + 0.35, radius: 2.0))
+    }
+
+    func setupWeatherParticles(for weather: WeatherType) {
+        weatherMode = weather
+        let count: Int
+        let geo: SCNGeometry
+        let mat: SCNMaterial
+
+        switch weather {
+        case .rain, .storm:
+            count = 32
+            geo = SCNBox(width: 0.04, height: 0.58, length: 0.04, chamferRadius: 0)
+            mat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.68, green: 0.86, blue: 1.0, alpha: 0.72),
+                                                     emission: UIColor(red: 0.22, green: 0.45, blue: 0.75, alpha: 0.5))
+        case .blossom:
+            count = 24
+            geo = SCNBox(width: 0.14, height: 0.05, length: 0.14, chamferRadius: 0.02)
+            mat = ProceduralTextures3D.solidMaterial(UIColor(red: 1.0, green: 0.70, blue: 0.80, alpha: 0.92),
+                                                     emission: UIColor(red: 0.65, green: 0.32, blue: 0.44, alpha: 0.4))
+        case .windy:
+            count = 20
+            geo = SCNBox(width: 0.16, height: 0.04, length: 0.10, chamferRadius: 0.01)
+            mat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.46, green: 0.76, blue: 0.30, alpha: 0.90))
+        default:
+            // Đom đóm ban đêm (ẩn ban ngày, tự sáng ấm áp khi trời tối!)
+            count = 18
+            geo = SCNBox(width: 0.10, height: 0.10, length: 0.10, chamferRadius: 0.03)
+            mat = ProceduralTextures3D.solidMaterial(UIColor(red: 1.0, green: 0.92, blue: 0.42, alpha: 0.95),
+                                                     emission: UIColor(red: 1.0, green: 0.84, blue: 0.24, alpha: 1))
+        }
+        geo.firstMaterial = mat
+
+        for _ in 0..<count {
+            let n = SCNNode(geometry: geo)
+            n.position = SCNVector3(Float.random(in: -14...14), Float.random(in: 1.2...9.5), Float.random(in: -8...8))
+            worldRoot.addChildNode(n)
+            let vx: Float = (weather == .windy) ? 3.4 : ((weather == .blossom) ? 1.1 : -0.6)
+            let vy: Float = (weather == .rain || weather == .storm) ? -12.5 : ((weather == .blossom || weather == .windy) ? -1.4 : 0)
+            weatherParticles.append(WeatherParticle3D(node: n, vx: vx, vy: vy, vz: 0.3, phase: Float.random(in: 0...6.28)))
+        }
+    }
+
+    // MARK: - 2. Khu Khám Phá Tự Do: Rừng Tre Thượng Đạo & Am Cổ Trên Núi
+
+    func buildExpeditionWorld() {
+        clearWorld()
+        worldBounds = CGRect(x: -13.0, y: -6.8, width: 26.0, height: 13.6)
+
+        scene.background.contents = UIColor(red: 0.62, green: 0.82, blue: 0.78, alpha: 1)
+        scene.fogStartDistance = 16
+        scene.fogEndDistance = 38
+        scene.fogColor = UIColor(red: 0.68, green: 0.84, blue: 0.80, alpha: 1)
+        sunLightNode.light?.color = UIColor(red: 1.0, green: 0.96, blue: 0.84, alpha: 1)
+        sunLightNode.light?.intensity = 1040
+        ambientLightNode.light?.color = UIColor(red: 0.86, green: 0.96, blue: 0.88, alpha: 1)
+        ambientLightNode.light?.intensity = 540
+
+        let ground = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+        ground.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.forestFloor(), wrapScale: 14)
+        ground.position = SCNVector3(0, -0.2, 0)
+        worldRoot.addChildNode(ground)
+
+        let trail = SCNNode(geometry: SCNBox(width: 24, height: 0.04, length: 3.2, chamferRadius: 0.02))
+        trail.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 6)
+        trail.position = SCNVector3(-0.5, 0.02, 0)
+        worldRoot.addChildNode(trail)
+
+        // Rừng tre dày & cây cổ thụ
+        for x in stride(from: Float(-12), through: Float(12), by: 3.6) {
+            let b1 = WorldProps3D.makeBambooCluster(); b1.position = SCNVector3(x, 0, -7.8); worldRoot.addChildNode(b1)
+            let b2 = WorldProps3D.makeBambooCluster(); b2.position = SCNVector3(x + 1.4, 0, 7.6); worldRoot.addChildNode(b2)
+        }
+        for (tx, tz) in [(-6.5, -5.2), (1.5, -5.6), (-3.0, 5.4), (5.5, 5.2)] as [(Float, Float)] {
+            let tree = WorldProps3D.makeCozyTree(season: GameProgress.shared.season, blossom: true)
+            tree.position = SCNVector3(tx, 0, tz)
+            worldRoot.addChildNode(tree)
+            obstacles.append(ObstacleCircle(x: tx, z: tz, radius: 0.8))
+        }
+
+        // Am Cổ Trên Núi (Đông Bắc) + Vị Sư Già
+        let shrine = WorldProps3D.makeMountainShrine()
+        shrine.position = SCNVector3(9.6, 0, -4.6)
+        worldRoot.addChildNode(shrine)
+        obstacles.append(ObstacleCircle(x: 9.6, z: -4.6, radius: 1.9))
+
+        placeVillageNPC(role: .npcMonk, id: "npc_monk", x: 9.6, z: -1.8, yaw: 0,
+                        prompt: "🪷 Vị Sư Già (Am Cổ · Thiền Hồi Đầy & Đổi Thảo Dược → ★SP)", buttonTitle: "Thiền")
+
+        // 4 Bụi Thảo Dược Quý + 3 Mỏ Quặng Sắt
+        let herbCoords: [(Float, Float)] = [(-7.5, -3.4), (-1.5, 3.8), (4.2, -3.2), (7.8, 3.8)]
+        for (i, (hx, hz)) in herbCoords.enumerated() {
+            let h = WorldProps3D.makeHerbBush()
+            h.position = SCNVector3(hx, 0, hz)
+            worldRoot.addChildNode(h)
+            resourceSpots.append(ResourceSpot3D(id: "herb_\(i)", kind: .herb, node: h, x: hx, z: hz))
+        }
+        let oreCoords: [(Float, Float)] = [(-4.8, -4.2), (1.8, -4.5), (3.4, 4.6)]
+        for (i, (ox, oz)) in oreCoords.enumerated() {
+            let ore = WorldProps3D.makeIronOreNode()
+            ore.position = SCNVector3(ox, 0, oz)
+            worldRoot.addChildNode(ore)
+            resourceSpots.append(ResourceSpot3D(id: "ore_\(i)", kind: .ore, node: ore, x: ox, z: oz))
+        }
+
+        // 3 Sơn tặc tuần tra (đánh hạ nhận +25 Bạc/tên)
+        spawnBattleEnemy(.soldier, name: "Sơn tặc", x: -2.5, z: -1.2, hpScale: 0.9)
+        spawnBattleEnemy(.archer, name: "Sơn tặc cung", x: 1.5, z: 2.2, hpScale: 0.9)
+        spawnBattleEnemy(.elite, name: "Đầu mục sơn tặc", x: 5.0, z: 0.6, hpScale: 0.95)
+
+        // Cổng quay về Làng Tây Sơn (Phía Tây)
+        let backGate = WorldProps3D.makeBattleGate()
+        backGate.position = SCNVector3(-13.6, 0, 0)
+        worldRoot.addChildNode(backGate)
+        interactables.append(InteractiveSpot(id: "south_gate", prompt: "🏡 Quay Về Làng Căn Cứ Tây Sơn", buttonTitle: "Về Làng", x: -12.0, z: 0, radius: 2.2))
+
+        spawnHero(atX: -10.5, z: 0)
+        heroFacing = Float.pi / 2
+        heroRig.root.eulerAngles.y = heroFacing
+        setupWeatherParticles(for: .blossom)
+        hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: 0)
+    }
+
+    // MARK: - 3. Dựng 11 Chiến Trường 3D Lịch Sử & Cốt Truyện
+
+    func buildBattleWorld(stageIndex: Int) {
+        clearWorld()
+        battleScore = 0
+        battleCombo = 0
+        battleMaxCombo = 0
+        comboDecayTimer = 0
+        battleFinished = false
+        selectedTool = .sword
+
+        let st = BattleStage3D.stage(at: stageIndex)
+        worldBounds = CGRect(x: -13.0, y: -5.8, width: 26.0, height: 11.6)
+
+        switch st.mood {
+        case .morningValley:
+            // Màn 0 (Đuổi Quan Thu Thuế) & Màn 1 (Đồn Bình Định)
+            scene.background.contents = UIColor(red: 0.98, green: 0.80, blue: 0.54, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.94, blue: 0.80, alpha: 1)
+            sunLightNode.light?.intensity = 1120
+            ambientLightNode.light?.color = UIColor(red: 1.0, green: 0.92, blue: 0.78, alpha: 1)
+            ambientLightNode.light?.intensity = 560
+
+            let meadow = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            meadow.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.meadowGrass(season: .spring), wrapScale: 14)
+            meadow.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(meadow)
+
+            let road = SCNNode(geometry: SCNBox(width: 28, height: 0.04, length: 6.4, chamferRadius: 0))
+            road.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 6)
+            road.position = SCNVector3(0, 0.02, 0)
+            worldRoot.addChildNode(road)
+
+            for x in stride(from: Float(-12), through: Float(12), by: 4.5) {
+                let b1 = WorldProps3D.makeBambooCluster(); b1.position = SCNVector3(x, 0, -7.2); worldRoot.addChildNode(b1)
+                let t1 = WorldProps3D.makeCozyTree(season: .spring, blossom: true); t1.position = SCNVector3(x + 2, 0, -8.5); worldRoot.addChildNode(t1)
+                let b2 = WorldProps3D.makeBambooCluster(); b2.position = SCNVector3(x + 1, 0, 7.6); worldRoot.addChildNode(b2)
+            }
+            let gate = WorldProps3D.makeBattleGate()
+            gate.position = SCNVector3(13.8, 0, 0)
+            worldRoot.addChildNode(gate)
+
+            if stageIndex == 0 {
+                spawnBattleEnemy(.soldier, x: -2.0, z: -1.5, hpScale: 0.8)
+                spawnBattleEnemy(.soldier, x: 1.5, z: 2.0, hpScale: 0.8)
+                spawnBattleEnemy(.archer, x: 5.2, z: -2.8, hpScale: 0.8)
+                spawnBattleEnemy(.boss, name: st.bossName, x: 10.2, z: 0, hpScale: 0.65)
+            } else {
+                spawnBattleEnemy(.soldier, x: -2.0, z: -1.5)
+                spawnBattleEnemy(.spearman, x: 1.5, z: 2.0)
+                spawnBattleEnemy(.archer, x: 5.0, z: -3.2)
+                spawnBattleEnemy(.shield, x: 6.2, z: 0.5)
+                spawnBattleEnemy(.elite, x: 8.6, z: 2.4)
+                spawnBattleEnemy(.boss, name: st.bossName, x: 10.8, z: -0.4, hpScale: 0.82)
+            }
+
+        case .bambooPass:
+            // Màn 2: Đèo An Khê – Rừng Tre Sương Sớm
+            scene.background.contents = UIColor(red: 0.66, green: 0.82, blue: 0.78, alpha: 1)
+            scene.fogStartDistance = 14; scene.fogEndDistance = 34; scene.fogColor = UIColor(red: 0.70, green: 0.84, blue: 0.80, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.96, blue: 0.86, alpha: 1)
+            sunLightNode.light?.intensity = 1020
+            ambientLightNode.light?.color = UIColor(red: 0.82, green: 0.94, blue: 0.86, alpha: 1)
+            ambientLightNode.light?.intensity = 540
+
+            let floor = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            floor.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.forestFloor(), wrapScale: 14)
+            floor.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(floor)
+
+            let path = SCNNode(geometry: SCNBox(width: 28, height: 0.04, length: 5.4, chamferRadius: 0))
+            path.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 7)
+            path.position = SCNVector3(0, 0.02, 0)
+            worldRoot.addChildNode(path)
+
+            for x in stride(from: Float(-12), through: Float(12), by: 3.4) {
+                let b1 = WorldProps3D.makeBambooCluster(); b1.position = SCNVector3(x, 0, -6.6); worldRoot.addChildNode(b1)
+                let b2 = WorldProps3D.makeBambooCluster(); b2.position = SCNVector3(x + 1.2, 0, 6.8); worldRoot.addChildNode(b2)
+            }
+            spawnBattleEnemy(.soldier, name: "Sơn tặc", x: -2.2, z: -1.8)
+            spawnBattleEnemy(.archer, name: "Sơn tặc cung", x: 2.0, z: -3.6)
+            spawnBattleEnemy(.archer, name: "Sơn tặc cung", x: 3.0, z: 3.6)
+            spawnBattleEnemy(.spearman, name: "Sơn tặc giáo", x: 5.4, z: 0.8)
+            spawnBattleEnemy(.elite, name: "Đầu mục", x: 7.5, z: -1.5)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 10.8, z: 0, hpScale: 0.92)
+
+        case .quyNhonSiege:
+            // Màn 3: Thành Quy Nhơn – Tường Gạch Đỏ, Hào Nước & Tháp Canh Nắng Chiều
+            scene.background.contents = UIColor(red: 0.90, green: 0.62, blue: 0.36, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.78, blue: 0.48, alpha: 1)
+            sunLightNode.light?.intensity = 1080
+            ambientLightNode.light?.color = UIColor(red: 0.96, green: 0.78, blue: 0.62, alpha: 1)
+            ambientLightNode.light?.intensity = 540
+
+            let ground = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            ground.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 12)
+            ground.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(ground)
+
+            let wall = SCNNode(geometry: SCNBox(width: 30, height: 2.4, length: 1.2, chamferRadius: 0.04))
+            wall.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.redBrickWall(), wrapScale: 8)
+            wall.position = SCNVector3(0, 1.2, -7.2)
+            worldRoot.addChildNode(wall)
+
+            for tx in [-10.0, 0.0, 10.0] as [Float] {
+                let tower = WorldProps3D.makeStoneTower3D(redBrick: true)
+                tower.position = SCNVector3(tx, 0, -7.6)
+                worldRoot.addChildNode(tower)
+            }
+            spawnBattleEnemy(.shield, x: -2.6, z: -1.6)
+            spawnBattleEnemy(.shield, x: -2.0, z: 1.8)
+            spawnBattleEnemy(.spearman, x: 2.2, z: 0.0)
+            spawnBattleEnemy(.archer, x: 4.8, z: -3.6)
+            spawnBattleEnemy(.elite, x: 7.4, z: 1.6)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 10.8, z: 0, hpScale: 1.0)
+
+        case .phuYenCamp:
+            // Màn 4: Phòng Tuyến Phú Yên – Doanh Trại & Lũy Rơm
+            scene.background.contents = UIColor(red: 0.76, green: 0.84, blue: 0.68, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.95, blue: 0.82, alpha: 1)
+            sunLightNode.light?.intensity = 1080
+            ambientLightNode.light?.color = UIColor(red: 0.94, green: 0.92, blue: 0.80, alpha: 1)
+            ambientLightNode.light?.intensity = 550
+
+            let ground = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            ground.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.meadowGrass(season: .autumn), wrapScale: 14)
+            ground.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(ground)
+
+            for cx in [-8.0, 0.0, 8.0] as [Float] {
+                let tent = WorldProps3D.makeCampTent(); tent.position = SCNVector3(cx, 0, -7.2); worldRoot.addChildNode(tent)
+            }
+            for sx in [-4.0, 4.0] as [Float] {
+                let bar = WorldProps3D.makeStrawBarricade(); bar.position = SCNVector3(sx, 0, 6.4); worldRoot.addChildNode(bar)
+            }
+            spawnBattleEnemy(.shield, x: -2.8, z: 0)
+            spawnBattleEnemy(.spearman, x: 0.8, z: -2.2)
+            spawnBattleEnemy(.archer, x: 3.5, z: -4.0)
+            spawnBattleEnemy(.archer, x: 3.5, z: 4.0)
+            spawnBattleEnemy(.elite, x: 6.4, z: 0.6)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 10.8, z: 0, hpScale: 1.08)
+
+        case .giaDinhCanal:
+            // Màn 5: Gia Định – Hoàng Hôn Cam Sông Nước Dừa Nước & Tượng Binh Xiêm!
+            scene.background.contents = UIColor(red: 0.92, green: 0.56, blue: 0.30, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.70, blue: 0.38, alpha: 1)
+            sunLightNode.light?.intensity = 1060
+            ambientLightNode.light?.color = UIColor(red: 0.96, green: 0.72, blue: 0.52, alpha: 1)
+            ambientLightNode.light?.intensity = 540
+
+            let water = SCNNode(geometry: SCNBox(width: 50, height: 0.2, length: 34, chamferRadius: 0))
+            water.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.riverWater(), wrapScale: 16)
+            water.position = SCNVector3(0, -0.25, 0)
+            worldRoot.addChildNode(water)
+            waterNodes.append(water)
+
+            let bank = SCNNode(geometry: SCNBox(width: 28, height: 0.36, length: 13.0, chamferRadius: 0.08))
+            bank.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.dirtPath(), wrapScale: 9)
+            bank.position = SCNVector3(0, -0.14, 0)
+            worldRoot.addChildNode(bank)
+
+            for px in [-11.0, -4.0, 4.0, 11.0] as [Float] {
+                let p1 = WorldProps3D.makeCoconutPalm(); p1.position = SCNVector3(px, 0, -6.6); worldRoot.addChildNode(p1)
+                let p2 = WorldProps3D.makeCoconutPalm(); p2.position = SCNVector3(px + 1.5, 0, 6.8); worldRoot.addChildNode(p2)
+            }
+            spawnBattleEnemy(.spearman, name: "Lính giáo Xiêm", x: -2.8, z: 1.6)
+            spawnBattleEnemy(.archer, name: "Cung thủ Xiêm", x: 1.5, z: -3.6)
+            spawnBattleEnemy(.shield, name: "Vệ binh Xiêm", x: 3.5, z: 0.8)
+            spawnBattleEnemy(.elite, name: "Tinh binh Xiêm", x: 6.5, z: -1.4)
+            spawnBattleEnemy(.elephant, name: st.bossName, x: 10.6, z: 0, hpScale: 1.12)
+
+        case .mistyRiver:
+            // Màn 6: Rạch Gầm – Xoài Mút – Sông Tiền Sương Mù, 2 Chiến Thuyền 3D & Chiêu Tăng
+            scene.background.contents = UIColor(red: 0.56, green: 0.78, blue: 0.86, alpha: 1)
+            scene.fogStartDistance = 16; scene.fogEndDistance = 38; scene.fogColor = UIColor(red: 0.62, green: 0.80, blue: 0.88, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1)
+            sunLightNode.light?.intensity = 1080
+            ambientLightNode.light?.color = UIColor(red: 0.82, green: 0.92, blue: 0.98, alpha: 1)
+            ambientLightNode.light?.intensity = 580
+
+            let water = SCNNode(geometry: SCNBox(width: 50, height: 0.2, length: 34, chamferRadius: 0))
+            water.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.riverWater(), wrapScale: 16)
+            water.position = SCNVector3(0, -0.25, 0)
+            worldRoot.addChildNode(water)
+            waterNodes.append(water)
+
+            let dock = SCNNode(geometry: SCNBox(width: 28, height: 0.36, length: 13.0, chamferRadius: 0.06))
+            dock.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 8)
+            dock.position = SCNVector3(0, -0.14, 0)
+            worldRoot.addChildNode(dock)
+
+            let ship1 = WorldProps3D.makeWarShip3D(); ship1.position = SCNVector3(-5.5, -0.1, -9.2); worldRoot.addChildNode(ship1)
+            let ship2 = WorldProps3D.makeWarShip3D(); ship2.position = SCNVector3(6.8, -0.1, -9.4); worldRoot.addChildNode(ship2)
+
+            for bx in [-10.0, 0.0, 10.0] as [Float] {
+                let br = WorldProps3D.makeBrazier3D(); br.position = SCNVector3(bx, 0.04, -5.8); worldRoot.addChildNode(br)
+            }
+            spawnBattleEnemy(.spearman, name: "Thủy binh Xiêm", x: -3.0, z: 1.8)
+            spawnBattleEnemy(.shield, name: "Vệ binh Xiêm", x: 0.5, z: -1.6)
+            spawnBattleEnemy(.archer, name: "Cung thủ Xiêm", x: 3.5, z: -3.8)
+            spawnBattleEnemy(.archer, name: "Cung thủ Xiêm", x: 4.5, z: 3.6)
+            spawnBattleEnemy(.elite, name: "Chỉ huy thuyền", x: 6.5, z: 0.2)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 10.8, z: 0, hpScale: 1.15)
+
+        case .nightMarch:
+            // Màn 7: Đồn Hà Hồi – Đêm Hành Quân Thần Tốc & Kỵ Binh Bắc Hà
+            scene.background.contents = UIColor(red: 0.10, green: 0.12, blue: 0.24, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 0.62, green: 0.72, blue: 1.0, alpha: 1)
+            sunLightNode.light?.intensity = 640
+            ambientLightNode.light?.color = UIColor(red: 0.42, green: 0.48, blue: 0.72, alpha: 1)
+            ambientLightNode.light?.intensity = 440
+
+            let ground = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            ground.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.meadowGrass(season: .winter), wrapScale: 14)
+            ground.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(ground)
+
+            for cx in [-9.0, -2.0, 5.0, 11.0] as [Float] {
+                let tent = WorldProps3D.makeCampTent(); tent.position = SCNVector3(cx, 0, -7.2); worldRoot.addChildNode(tent)
+                let br = WorldProps3D.makeBrazier3D(); br.position = SCNVector3(cx + 1.2, 0, -5.2); worldRoot.addChildNode(br)
+            }
+            spawnBattleEnemy(.cavalry, name: "Kỵ binh Thanh", x: -2.4, z: -1.6)
+            spawnBattleEnemy(.cavalry, name: "Kỵ binh Thanh", x: 1.6, z: 2.2)
+            spawnBattleEnemy(.archer, name: "Cung thủ Thanh", x: 4.5, z: -3.6)
+            spawnBattleEnemy(.shield, name: "Vệ binh đồn", x: 6.0, z: 0.4)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 10.8, z: 0, hpScale: 1.18)
+
+        case .ngocHoiRampart:
+            // Màn 8: Chiến Lũy Ngọc Hồi – Khói Lửa, Lũy Rơm & Đại Bác 3D
+            scene.background.contents = UIColor(red: 0.34, green: 0.20, blue: 0.16, alpha: 1)
+            scene.fogStartDistance = 15; scene.fogEndDistance = 36; scene.fogColor = UIColor(red: 0.38, green: 0.24, blue: 0.18, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.68, blue: 0.36, alpha: 1)
+            sunLightNode.light?.intensity = 980
+            ambientLightNode.light?.color = UIColor(red: 0.80, green: 0.52, blue: 0.38, alpha: 1)
+            ambientLightNode.light?.intensity = 500
+
+            let ground = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            ground.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.scorchedEarth(), wrapScale: 14)
+            ground.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(ground)
+
+            for x in [-9.0, -3.0, 3.0, 9.0] as [Float] {
+                let bar = WorldProps3D.makeStrawBarricade(); bar.position = SCNVector3(x, 0, -6.6); worldRoot.addChildNode(bar)
+                let cannon = WorldProps3D.makeCannonEmplacement(); cannon.position = SCNVector3(x, 0, -8.2); worldRoot.addChildNode(cannon)
+            }
+            spawnBattleEnemy(.shield, name: "Khiên binh Ngọc Hồi", x: -3.0, z: -1.6)
+            spawnBattleEnemy(.shield, name: "Khiên binh Ngọc Hồi", x: -2.0, z: 2.0)
+            spawnBattleEnemy(.cannoneer, name: "Pháo binh Thanh", x: 3.6, z: -3.8)
+            spawnBattleEnemy(.cannoneer, name: "Pháo binh Thanh", x: 4.2, z: 3.8)
+            spawnBattleEnemy(.elite, name: "Vệ binh chỉ huy", x: 6.8, z: 0.2)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 11.0, z: 0, hpScale: 1.25)
+
+        case .crimsonFortress:
+            // Màn 9: Thành Đống Đa – Hoàng Hôn Rực Lửa + 4 Tháp Canh + Sầm Nghi Đống
+            scene.background.contents = UIColor(red: 0.36, green: 0.11, blue: 0.12, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.56, blue: 0.28, alpha: 1)
+            sunLightNode.light?.intensity = 1040
+            ambientLightNode.light?.color = UIColor(red: 0.88, green: 0.44, blue: 0.34, alpha: 1)
+            ambientLightNode.light?.intensity = 520
+
+            let courtyard = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            courtyard.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 14)
+            courtyard.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(courtyard)
+
+            let wallBack = SCNNode(geometry: SCNBox(width: 32, height: 2.2, length: 1.2, chamferRadius: 0.04))
+            wallBack.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 6)
+            wallBack.position = SCNVector3(0, 1.1, -7.2)
+            worldRoot.addChildNode(wallBack)
+
+            for tx in [-11.5, -3.8, 3.8, 11.5] as [Float] {
+                let tower = WorldProps3D.makeStoneTower3D()
+                tower.position = SCNVector3(tx, 0, -7.6)
+                worldRoot.addChildNode(tower)
+            }
+            for bx in [-8.0, 0.0, 8.0] as [Float] {
+                let br = WorldProps3D.makeBrazier3D(); br.position = SCNVector3(bx, 0, 6.2); worldRoot.addChildNode(br)
+            }
+            spawnBattleEnemy(.shield, x: -3.2, z: -1.8)
+            spawnBattleEnemy(.cavalry, x: -1.8, z: 2.4)
+            spawnBattleEnemy(.archer, x: 2.5, z: -4.0)
+            spawnBattleEnemy(.cannoneer, x: 3.4, z: 3.8)
+            spawnBattleEnemy(.elite, x: 5.8, z: -0.6)
+            spawnBattleEnemy(.elite, x: 7.2, z: 2.2)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 11.0, z: 0, hpScale: 1.32)
+
+        case .thangLongDawn:
+            // Màn 10: Kinh Thành Thăng Long – Bình Minh Mùa Xuân Hoa Đào & Tổng Chỉ Huy Quân Thanh!
+            scene.background.contents = UIColor(red: 0.98, green: 0.80, blue: 0.62, alpha: 1)
+            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.90, blue: 0.70, alpha: 1)
+            sunLightNode.light?.intensity = 1140
+            ambientLightNode.light?.color = UIColor(red: 1.0, green: 0.88, blue: 0.78, alpha: 1)
+            ambientLightNode.light?.intensity = 580
+
+            let palace = SCNNode(geometry: SCNBox(width: 44, height: 0.4, length: 28, chamferRadius: 0))
+            palace.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.palaceTile(), wrapScale: 14)
+            palace.position = SCNVector3(0, -0.2, 0)
+            worldRoot.addChildNode(palace)
+
+            let wall = SCNNode(geometry: SCNBox(width: 34, height: 2.6, length: 1.2, chamferRadius: 0.04))
+            wall.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.redBrickWall(), wrapScale: 8)
+            wall.position = SCNVector3(0, 1.3, -7.4)
+            worldRoot.addChildNode(wall)
+
+            for tx in [-11.5, -3.8, 3.8, 11.5] as [Float] {
+                let tower = WorldProps3D.makeStoneTower3D(redBrick: true)
+                tower.position = SCNVector3(tx, 0, -7.8)
+                worldRoot.addChildNode(tower)
+            }
+            for px in [-9.0, 0.0, 9.0] as [Float] {
+                let blossom = WorldProps3D.makeCozyTree(season: .spring, blossom: true)
+                blossom.position = SCNVector3(px, 0, 7.0)
+                worldRoot.addChildNode(blossom)
+            }
+            spawnBattleEnemy(.cavalry, x: -3.2, z: -2.0)
+            spawnBattleEnemy(.shield, x: -2.4, z: 2.0)
+            spawnBattleEnemy(.cannoneer, x: 2.4, z: -3.8)
+            spawnBattleEnemy(.archer, x: 3.2, z: 3.8)
+            spawnBattleEnemy(.elite, x: 6.2, z: -1.4)
+            spawnBattleEnemy(.elite, x: 6.8, z: 1.8)
+            spawnBattleEnemy(.boss, name: st.bossName, x: 11.2, z: 0, hpScale: 1.48)
+            setupWeatherParticles(for: .blossom)
+        }
+
+        spawnHero(atX: -10.5, z: 0)
+        heroFacing = Float.pi / 2
+        heroRig.root.eulerAngles.y = heroFacing
+        spawnCompanionsForBattle()
+
+        heroHP = GameProgress.shared.maxPlayerHealth
+        heroFury = max(heroFury, GameProgress.shared.startingBattleFury)
+        hud?.updateBattleInfo(enemiesRemaining: enemies.count, combo: 0)
+    }
+}

@@ -1,3 +1,4 @@
+import Foundation
 import SceneKit
 import SpriteKit
 import UIKit
@@ -89,6 +90,63 @@ enum ProceduralTextures3D {
         }
     }
 
+    static func forestFloor() -> UIImage {
+        cached("forest_floor", size: CGSize(width: 64, height: 64)) { g, _ in
+            UIColor(red: 0.25, green: 0.44, blue: 0.22, alpha: 1).setFill()
+            g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            let moss = UIColor(red: 0.34, green: 0.56, blue: 0.26, alpha: 1)
+            let soil = UIColor(red: 0.38, green: 0.28, blue: 0.16, alpha: 1)
+            for y in 0..<16 {
+                for x in 0..<16 {
+                    let h = hash(x, y, 79) % 100
+                    if h < 22 {
+                        moss.setFill()
+                        g.fill(CGRect(x: x * 4, y: y * 4, width: 4, height: 4))
+                    } else if h < 35 {
+                        soil.setFill()
+                        g.fill(CGRect(x: x * 4, y: y * 4, width: 4, height: 4))
+                    }
+                }
+            }
+        }
+    }
+
+    static func palaceTile() -> UIImage {
+        cached("palace_tile", size: CGSize(width: 64, height: 64)) { g, _ in
+            UIColor(red: 0.72, green: 0.62, blue: 0.46, alpha: 1).setFill()
+            g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            let a = UIColor(red: 0.80, green: 0.70, blue: 0.52, alpha: 1)
+            let b = UIColor(red: 0.66, green: 0.54, blue: 0.38, alpha: 1)
+            for r in 0..<4 {
+                for c in 0..<4 {
+                    ((r + c) % 2 == 0 ? a : b).setFill()
+                    g.fill(CGRect(x: c * 16 + 1, y: r * 16 + 1, width: 14, height: 14))
+                }
+            }
+        }
+    }
+
+    static func scorchedEarth() -> UIImage {
+        cached("scorched_earth", size: CGSize(width: 64, height: 64)) { g, _ in
+            UIColor(red: 0.36, green: 0.26, blue: 0.20, alpha: 1).setFill()
+            g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            let ash = UIColor(red: 0.24, green: 0.20, blue: 0.18, alpha: 1)
+            let ember = UIColor(red: 0.64, green: 0.30, blue: 0.14, alpha: 1)
+            for y in 0..<16 {
+                for x in 0..<16 {
+                    let h = hash(x, y, 91) % 100
+                    if h < 24 {
+                        ash.setFill()
+                        g.fill(CGRect(x: x * 4, y: y * 4, width: 4, height: 4))
+                    } else if h == 95 {
+                        ember.setFill()
+                        g.fill(CGRect(x: x * 4, y: y * 4, width: 4, height: 4))
+                    }
+                }
+            }
+        }
+    }
+
     static func dirtPath() -> UIImage {
         cached("dirt_path", size: CGSize(width: 64, height: 64)) { g, _ in
             UIColor(red: 0.82, green: 0.65, blue: 0.42, alpha: 1).setFill()
@@ -124,7 +182,6 @@ enum ProceduralTextures3D {
 
             base.setFill()
             g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
-            // Luống cày ngang rõ nét chuẩn nông trại Stardew
             for row in stride(from: 4, to: 64, by: 16) {
                 ridge.setFill()
                 g.fill(CGRect(x: 0, y: row, width: 64, height: 4))
@@ -145,7 +202,6 @@ enum ProceduralTextures3D {
                 g.fill(CGRect(x: 0, y: row, width: 64, height: 2))
                 grain.setFill()
                 g.fill(CGRect(x: 4, y: row + 5, width: 56, height: 3))
-                // Đinh gỗ
                 seam.setFill()
                 g.fill(CGRect(x: 6, y: row + 7, width: 3, height: 3))
                 g.fill(CGRect(x: 54, y: row + 7, width: 3, height: 3))
@@ -163,6 +219,22 @@ enum ProceduralTextures3D {
                 let offset = (r % 2) * 16
                 for c in -1..<4 {
                     ((r + c) % 2 == 0 ? blockA : blockB).setFill()
+                    g.fill(CGRect(x: c * 32 + offset + 2, y: r * 16 + 2, width: 28, height: 12))
+                }
+            }
+        }
+    }
+
+    static func redBrickWall() -> UIImage {
+        cached("red_brick", size: CGSize(width: 64, height: 64)) { g, _ in
+            UIColor(red: 0.44, green: 0.22, blue: 0.18, alpha: 1).setFill()
+            g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            let a = UIColor(red: 0.66, green: 0.28, blue: 0.22, alpha: 1)
+            let b = UIColor(red: 0.58, green: 0.24, blue: 0.18, alpha: 1)
+            for r in 0..<4 {
+                let offset = (r % 2) * 16
+                for c in -1..<4 {
+                    ((r + c) % 2 == 0 ? a : b).setFill()
                     g.fill(CGRect(x: c * 32 + offset + 2, y: r * 16 + 2, width: 28, height: 12))
                 }
             }
@@ -200,6 +272,23 @@ enum ProceduralTextures3D {
         }
     }
 
+    static func greenRoofTiles() -> UIImage {
+        cached("roof_green", size: CGSize(width: 64, height: 64)) { g, _ in
+            UIColor(red: 0.16, green: 0.46, blue: 0.34, alpha: 1).setFill()
+            g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            let hi = UIColor(red: 0.24, green: 0.58, blue: 0.42, alpha: 1)
+            let dark = UIColor(red: 0.10, green: 0.30, blue: 0.22, alpha: 1)
+            for r in stride(from: 0, to: 64, by: 12) {
+                dark.setFill()
+                g.fill(CGRect(x: 0, y: r + 10, width: 64, height: 2))
+                for c in stride(from: 0, to: 64, by: 16) {
+                    hi.setFill()
+                    g.fill(CGRect(x: c + 2, y: r + 2, width: 10, height: 6))
+                }
+            }
+        }
+    }
+
     static func thatchRoof() -> UIImage {
         cached("roof_thatch", size: CGSize(width: 64, height: 64)) { g, _ in
             UIColor(red: 0.85, green: 0.68, blue: 0.32, alpha: 1).setFill()
@@ -222,15 +311,29 @@ enum ProceduralTextures3D {
     // MARK: - Khuôn mặt pixel ấm áp cho nhân vật 3D Chibi & Chân dung hộp thoại Stardew
 
     enum FaceStyle: String {
-        case hero, nguyenNhac, buiThiXuan, blacksmith, soldier, archer, shield, elite, boss
+        case hero, nguyenNhac, buiThiXuan, blacksmith
+        case tranQuangDieu, voVanDung, ngoVanSo, nguyenLu
+        case tuDien, mai, lyPhuc, doNghia, baMoc, namLuoi, baHuong, monk
+        case soldier, archer, shield, elite, boss
+        case cavalry, cannoneer, elephantBoss
+    }
+
+    private static func isEnemyFace(_ style: FaceStyle) -> Bool {
+        switch style {
+        case .soldier, .archer, .shield, .elite, .boss, .cavalry, .cannoneer, .elephantBoss:
+            return true
+        default:
+            return false
+        }
     }
 
     static func characterFace(_ style: FaceStyle) -> UIImage {
         cached("face_\(style.rawValue)", size: CGSize(width: 32, height: 32)) { g, _ in
             let skin: UIColor
             switch style {
-            case .boss: skin = UIColor(red: 0.90, green: 0.74, blue: 0.58, alpha: 1)
-            default:    skin = UIColor(red: 0.97, green: 0.83, blue: 0.68, alpha: 1)
+            case .boss, .elephantBoss: skin = UIColor(red: 0.90, green: 0.74, blue: 0.58, alpha: 1)
+            case .tuDien, .namLuoi:    skin = UIColor(red: 0.91, green: 0.75, blue: 0.56, alpha: 1)
+            default:                   skin = UIColor(red: 0.97, green: 0.83, blue: 0.68, alpha: 1)
             }
             skin.setFill()
             g.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
@@ -240,19 +343,38 @@ enum ProceduralTextures3D {
             case .hero:
                 UIColor(red: 0.14, green: 0.12, blue: 0.14, alpha: 1).setFill()
                 g.fill(CGRect(x: 0, y: 0, width: 32, height: 6))
-                UIColor(red: 0.84, green: 0.14, blue: 0.14, alpha: 1).setFill() // Khăn trán đỏ Tây Sơn
+                UIColor(red: 0.84, green: 0.14, blue: 0.14, alpha: 1).setFill()
                 g.fill(CGRect(x: 0, y: 5, width: 32, height: 5))
-            case .buiThiXuan:
-                UIColor(red: 0.12, green: 0.10, blue: 0.14, alpha: 1).setFill()
+            case .buiThiXuan, .mai, .baHuong:
+                let hairCol = (style == .baHuong)
+                    ? UIColor(red: 0.24, green: 0.20, blue: 0.20, alpha: 1)
+                    : UIColor(red: 0.12, green: 0.10, blue: 0.14, alpha: 1)
+                hairCol.setFill()
                 g.fill(CGRect(x: 0, y: 0, width: 32, height: 7))
                 g.fill(CGRect(x: 0, y: 7, width: 4, height: 14))
                 g.fill(CGRect(x: 28, y: 7, width: 4, height: 14))
-            case .nguyenNhac:
-                UIColor(red: 0.16, green: 0.14, blue: 0.16, alpha: 1).setFill()
+                if style == .mai {
+                    UIColor(red: 0.24, green: 0.72, blue: 0.42, alpha: 1).setFill()
+                    g.fill(CGRect(x: 0, y: 4, width: 32, height: 3))
+                }
+            case .nguyenNhac, .nguyenLu, .tranQuangDieu, .voVanDung, .ngoVanSo, .lyPhuc, .baMoc:
+                UIColor(red: 0.15, green: 0.13, blue: 0.16, alpha: 1).setFill()
                 g.fill(CGRect(x: 0, y: 0, width: 32, height: 6))
-            case .blacksmith:
-                UIColor(red: 0.34, green: 0.32, blue: 0.34, alpha: 1).setFill()
+                if style == .voVanDung {
+                    UIColor(red: 0.90, green: 0.22, blue: 0.12, alpha: 1).setFill()
+                    g.fill(CGRect(x: 0, y: 5, width: 32, height: 4))
+                } else if style == .tranQuangDieu {
+                    UIColor(red: 0.94, green: 0.76, blue: 0.22, alpha: 1).setFill()
+                    g.fill(CGRect(x: 0, y: 5, width: 32, height: 3))
+                }
+            case .blacksmith, .tuDien, .doNghia, .namLuoi:
+                let grayHair = (style == .doNghia || style == .tuDien)
+                    ? UIColor(red: 0.78, green: 0.78, blue: 0.80, alpha: 1)
+                    : UIColor(red: 0.34, green: 0.32, blue: 0.34, alpha: 1)
+                grayHair.setFill()
                 g.fill(CGRect(x: 0, y: 0, width: 32, height: 5))
+            case .monk:
+                break
             default:
                 break
             }
@@ -262,36 +384,39 @@ enum ProceduralTextures3D {
             eyeColor.setFill()
             g.fill(CGRect(x: 7, y: 13, width: 4, height: 6))
             g.fill(CGRect(x: 21, y: 13, width: 4, height: 6))
-            // Ánh sáng trắng nhỏ trong mắt (tạo nét đáng yêu kiểu Stardew/chibi)
             UIColor.white.setFill()
             g.fill(CGRect(x: 8, y: 14, width: 2, height: 2))
             g.fill(CGRect(x: 22, y: 14, width: 2, height: 2))
 
-            // Má hồng ấm cho phe mình, lông mày chau cho kẻ địch
-            switch style {
-            case .hero, .buiThiXuan, .nguyenNhac, .blacksmith:
-                UIColor(red: 0.96, green: 0.62, blue: 0.58, alpha: 0.65).setFill()
-                g.fill(CGRect(x: 4, y: 20, width: 4, height: 3))
-                g.fill(CGRect(x: 24, y: 20, width: 4, height: 3))
-                // Miệng mỉm cười hoặc cương nghị
-                UIColor(red: 0.56, green: 0.26, blue: 0.22, alpha: 1).setFill()
-                g.fill(CGRect(x: 13, y: 24, width: 6, height: 2))
-            case .boss, .elite, .soldier, .archer, .shield:
+            if isEnemyFace(style) {
                 eyeColor.setFill()
                 g.fill(CGRect(x: 6, y: 10, width: 6, height: 2))
                 g.fill(CGRect(x: 20, y: 10, width: 6, height: 2))
                 UIColor(red: 0.45, green: 0.18, blue: 0.16, alpha: 1).setFill()
                 g.fill(CGRect(x: 12, y: 24, width: 8, height: 2))
+            } else {
+                UIColor(red: 0.96, green: 0.62, blue: 0.58, alpha: 0.65).setFill()
+                g.fill(CGRect(x: 4, y: 20, width: 4, height: 3))
+                g.fill(CGRect(x: 24, y: 20, width: 4, height: 3))
+                UIColor(red: 0.56, green: 0.26, blue: 0.22, alpha: 1).setFill()
+                g.fill(CGRect(x: 13, y: 24, width: 6, height: 2))
             }
 
-            // Râu cho Nguyễn Nhạc, Thợ Rèn & Boss
-            if style == .nguyenNhac || style == .boss {
+            // Râu đặc trưng
+            switch style {
+            case .nguyenNhac, .boss, .elephantBoss, .tranQuangDieu, .ngoVanSo:
                 UIColor(red: 0.14, green: 0.12, blue: 0.14, alpha: 1).setFill()
                 g.fill(CGRect(x: 10, y: 22, width: 12, height: 2))
                 g.fill(CGRect(x: 12, y: 27, width: 8, height: 5))
-            } else if style == .blacksmith {
+            case .blacksmith, .baMoc, .namLuoi:
                 UIColor(red: 0.34, green: 0.32, blue: 0.34, alpha: 1).setFill()
                 g.fill(CGRect(x: 9, y: 22, width: 14, height: 3))
+            case .doNghia, .tuDien, .monk:
+                UIColor(red: 0.86, green: 0.86, blue: 0.88, alpha: 1).setFill()
+                g.fill(CGRect(x: 10, y: 23, width: 12, height: 2))
+                g.fill(CGRect(x: 11, y: 26, width: 10, height: 6))
+            default:
+                break
             }
         }
     }
@@ -299,34 +424,58 @@ enum ProceduralTextures3D {
     /// Chân dung pixel 64x64 cho hộp thoại phong cách Stardew Valley.
     static func makePortraitTexture(for style: FaceStyle) -> SKTexture {
         let img = cached("portrait_\(style.rawValue)", size: CGSize(width: 64, height: 64)) { g, _ in
-            // Nền giấy ấm
             UIColor(red: 0.94, green: 0.85, blue: 0.66, alpha: 1).setFill()
             g.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
 
-            // Vai áo
             let tunicColor: UIColor
             switch style {
-            case .hero:       tunicColor = UIColor(red: 0.78, green: 0.14, blue: 0.14, alpha: 1)
-            case .nguyenNhac: tunicColor = UIColor(red: 0.72, green: 0.46, blue: 0.14, alpha: 1)
-            case .buiThiXuan: tunicColor = UIColor(red: 0.68, green: 0.14, blue: 0.24, alpha: 1)
-            case .blacksmith: tunicColor = UIColor(red: 0.34, green: 0.24, blue: 0.18, alpha: 1)
-            default:          tunicColor = UIColor(red: 0.24, green: 0.32, blue: 0.54, alpha: 1)
+            case .hero:          tunicColor = UIColor(red: 0.78, green: 0.14, blue: 0.14, alpha: 1)
+            case .nguyenNhac:    tunicColor = UIColor(red: 0.72, green: 0.46, blue: 0.14, alpha: 1)
+            case .buiThiXuan:    tunicColor = UIColor(red: 0.68, green: 0.14, blue: 0.24, alpha: 1)
+            case .blacksmith:    tunicColor = UIColor(red: 0.34, green: 0.24, blue: 0.18, alpha: 1)
+            case .tranQuangDieu: tunicColor = UIColor(red: 0.22, green: 0.26, blue: 0.34, alpha: 1)
+            case .voVanDung:     tunicColor = UIColor(red: 0.74, green: 0.22, blue: 0.12, alpha: 1)
+            case .ngoVanSo:      tunicColor = UIColor(red: 0.16, green: 0.44, blue: 0.36, alpha: 1)
+            case .nguyenLu:      tunicColor = UIColor(red: 0.18, green: 0.38, blue: 0.68, alpha: 1)
+            case .tuDien:        tunicColor = UIColor(red: 0.48, green: 0.36, blue: 0.22, alpha: 1)
+            case .mai:           tunicColor = UIColor(red: 0.24, green: 0.62, blue: 0.40, alpha: 1)
+            case .lyPhuc:        tunicColor = UIColor(red: 0.68, green: 0.50, blue: 0.16, alpha: 1)
+            case .doNghia:       tunicColor = UIColor(red: 0.16, green: 0.24, blue: 0.46, alpha: 1)
+            case .baMoc:         tunicColor = UIColor(red: 0.52, green: 0.34, blue: 0.18, alpha: 1)
+            case .namLuoi:       tunicColor = UIColor(red: 0.20, green: 0.50, blue: 0.68, alpha: 1)
+            case .baHuong:       tunicColor = UIColor(red: 0.78, green: 0.36, blue: 0.22, alpha: 1)
+            case .monk:          tunicColor = UIColor(red: 0.84, green: 0.56, blue: 0.16, alpha: 1)
+            default:             tunicColor = UIColor(red: 0.24, green: 0.32, blue: 0.54, alpha: 1)
             }
             tunicColor.setFill()
             g.fill(CGRect(x: 10, y: 44, width: 44, height: 20))
 
-            // Khăn xếp / mũ phía trên đầu
-            if style == .nguyenNhac {
+            // Mũ / khăn xếp đặc trưng
+            switch style {
+            case .nguyenNhac, .lyPhuc:
                 UIColor(red: 0.84, green: 0.62, blue: 0.16, alpha: 1).setFill()
                 g.fill(CGRect(x: 14, y: 6, width: 36, height: 12))
-            } else if style == .buiThiXuan {
+            case .doNghia, .ngoVanSo, .nguyenLu:
+                UIColor(red: 0.14, green: 0.16, blue: 0.24, alpha: 1).setFill()
+                g.fill(CGRect(x: 14, y: 6, width: 36, height: 12))
+            case .buiThiXuan, .mai:
                 UIColor(red: 0.12, green: 0.10, blue: 0.14, alpha: 1).setFill()
                 g.fill(CGRect(x: 24, y: 4, width: 16, height: 10))
                 UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1).setFill()
                 g.fill(CGRect(x: 18, y: 8, width: 28, height: 3))
+            case .tuDien, .namLuoi:
+                UIColor(red: 0.88, green: 0.74, blue: 0.36, alpha: 1).setFill()
+                g.fill(CGRect(x: 8, y: 10, width: 48, height: 6))
+                g.fill(CGRect(x: 18, y: 5, width: 28, height: 6))
+            case .tranQuangDieu, .voVanDung:
+                UIColor(red: 0.50, green: 0.54, blue: 0.60, alpha: 1).setFill()
+                g.fill(CGRect(x: 14, y: 5, width: 36, height: 11))
+                UIColor(red: 0.88, green: 0.16, blue: 0.14, alpha: 1).setFill()
+                g.fill(CGRect(x: 28, y: 1, width: 8, height: 7))
+            default:
+                break
             }
 
-            // Vẽ khuôn mặt pixel ở giữa
             let face = characterFace(style)
             face.draw(in: CGRect(x: 16, y: 14, width: 32, height: 32))
         }

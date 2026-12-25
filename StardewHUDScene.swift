@@ -1,3 +1,4 @@
+import Foundation
 import SpriteKit
 import UIKit
 
@@ -43,6 +44,7 @@ final class StardewHUDScene: SKScene {
     var onJoystickChanged: ((CGVector) -> Void)?
     var onPrimaryAction: (() -> Bool)?
     var onDashAction: (() -> Bool)?
+    var onActiveSkillAction: (() -> Bool)?
     var onSkillAction: (() -> Bool)?
     var onToolSelected: ((ToolSlot) -> Void)?
     var onDialogueChoice: ((String) -> Void)?
@@ -73,6 +75,8 @@ final class StardewHUDScene: SKScene {
     private let clockLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
     private let resourceLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
     private let zoneLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+    private let questPillNode = SKNode()
+    private let questPillLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
     private let soundLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
     private let menuSoundLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
     private let topNavLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
@@ -90,6 +94,7 @@ final class StardewHUDScene: SKScene {
 
     private var primarySpec: ActionButtonSpec?
     private var dashSpec: ActionButtonSpec?
+    private var activeSkillSpec: ActionButtonSpec?
     private var skillSpec: ActionButtonSpec?
 
     private var selectedSlot: ToolSlot = .sword
@@ -215,7 +220,7 @@ final class StardewHUDScene: SKScene {
         ])))
 
         // Hàng nút phụ: Ra Chiến Trường & Hướng Dẫn
-        let battleBtn = makeWoodButton(name: "menu_battle", title: "Chọn Chiến Trường (3)", size: CGSize(width: 192, height: 38), primary: false)
+        let battleBtn = makeWoodButton(name: "menu_battle", title: "Chiến Trường (\(BattleStage3D.all.count))", size: CGSize(width: 196, height: 38), primary: false)
         battleBtn.position = CGPoint(x: cx - 104, y: size.height * 0.16)
         titleLayer.addChild(battleBtn)
 
@@ -328,27 +333,27 @@ final class StardewHUDScene: SKScene {
         furyText.zPosition = 3
         heroCard.addChild(furyText)
 
-        // --- 2. Góc trên phải: Hộp Đồng Hồ, Mùa, Lượng Bạc & Lúa chuẩn Stardew Valley ---
-        let clockW: CGFloat = 186
+        // --- 2. Góc trên phải: Hộp Đồng Hồ, Mùa, Thời Tiết, Lòng Dân, Lượng Bạc & Lúa ---
+        let clockW: CGFloat = 208
         let clockBox = StardewHUDScene.makeStardewPanel(size: CGSize(width: clockW, height: 74), cornerRadius: 10)
         clockBox.position = CGPoint(x: size.width - rightMargin - clockW / 2 - 42, y: size.height - topMargin - 37)
         gameplayLayer.addChild(clockBox)
 
-        dateLabel.fontSize = 11.5
+        dateLabel.fontSize = 10.5
         dateLabel.fontColor = StardewHUDScene.walnutText
-        dateLabel.position = CGPoint(x: 0, y: 18)
+        dateLabel.position = CGPoint(x: 0, y: 19)
         clockBox.addChild(dateLabel)
 
-        clockLabel.fontSize = 12
+        clockLabel.fontSize = 11
         clockLabel.fontColor = StardewHUDScene.crimson
-        clockLabel.position = CGPoint(x: 0, y: 2)
+        clockLabel.position = CGPoint(x: 0, y: 3)
         clockBox.addChild(clockLabel)
 
         let sep = SKSpriteNode(color: StardewHUDScene.cedarMid.withAlphaComponent(0.65), size: CGSize(width: clockW - 22, height: 1.5))
         sep.position = CGPoint(x: 0, y: -7)
         clockBox.addChild(sep)
 
-        resourceLabel.fontSize = 11
+        resourceLabel.fontSize = 10.2
         resourceLabel.fontColor = StardewHUDScene.walnutText
         resourceLabel.position = CGPoint(x: 0, y: -22)
         clockBox.addChild(resourceLabel)
@@ -376,11 +381,24 @@ final class StardewHUDScene: SKScene {
         topButtons.append((name: "top_mute", center: mutePos, hitRadius: 26))
         refreshSoundLabels()
 
-        // Nhãn khu vực / số địch / Combo
+        // Nhãn khu vực / Mục tiêu nhiệm vụ / Số địch / Combo
         zoneLabel.fontSize = 11.5
         zoneLabel.fontColor = StardewHUDScene.goldAccent
         zoneLabel.position = CGPoint(x: size.width / 2, y: size.height - topMargin - 14)
         gameplayLayer.addChild(zoneLabel)
+
+        questPillNode.removeAllChildren()
+        questPillNode.position = CGPoint(x: size.width / 2, y: size.height - topMargin - 38)
+        let qBg = SKShapeNode(rectOf: CGSize(width: 266, height: 22), cornerRadius: 7)
+        qBg.fillColor = UIColor(red: 0.18, green: 0.10, blue: 0.05, alpha: 0.72)
+        qBg.strokeColor = StardewHUDScene.goldAccent.withAlphaComponent(0.70)
+        qBg.lineWidth = 1.0
+        questPillNode.addChild(qBg)
+        questPillLabel.fontSize = 9.8
+        questPillLabel.fontColor = StardewHUDScene.parchment
+        questPillLabel.verticalAlignmentMode = .center
+        questPillNode.addChild(questPillLabel)
+        gameplayLayer.addChild(questPillNode)
 
         enemyCountLabel.fontSize = 13
         enemyCountLabel.fontColor = StardewHUDScene.goldAccent
@@ -495,15 +513,23 @@ final class StardewHUDScene: SKScene {
         self.primarySpec = primarySpec
 
         let dashSpec = addActionButton(
-            name: "act_dash", title: "Lướt", radius: 30, hitRadius: 48,
+            name: "act_dash", title: "Lướt", radius: 30, hitRadius: 46,
             fill: UIColor(red: 0.16, green: 0.44, blue: 0.62, alpha: 0.78),
             stroke: UIColor(red: 0.64, green: 0.92, blue: 1.0, alpha: 0.95),
             position: CGPoint(x: rightX - 96, y: baseY - 2)
         )
         self.dashSpec = dashSpec
 
+        let activeSkillSpec = addActionButton(
+            name: "act_active", title: "Trảm", radius: 29, hitRadius: 45,
+            fill: UIColor(red: 0.22, green: 0.56, blue: 0.34, alpha: 0.82),
+            stroke: UIColor(red: 0.76, green: 0.98, blue: 0.62, alpha: 0.95),
+            position: CGPoint(x: rightX - 90, y: baseY + 76)
+        )
+        self.activeSkillSpec = activeSkillSpec
+
         let skillSpec = addActionButton(
-            name: "act_skill", title: "Tuyệt", radius: 31, hitRadius: 49,
+            name: "act_skill", title: "Tuyệt", radius: 31, hitRadius: 48,
             fill: UIColor(red: 0.90, green: 0.38, blue: 0.08, alpha: 0.82),
             stroke: StardewHUDScene.goldAccent,
             position: CGPoint(x: rightX - 10, y: baseY + 88)
@@ -609,6 +635,18 @@ final class StardewHUDScene: SKScene {
             topNavLabel.text = "☰"
             bossBarNode.isHidden = true
             enemyCountLabel.isHidden = true
+            questPillNode.isHidden = false
+            comboLabel.alpha = 0
+            refreshHotbarCounts()
+            refreshPrimaryLabel(contextOverride: nil)
+        case .expedition:
+            titleLayer.isHidden = true
+            gameplayLayer.isHidden = false
+            zoneLabel.text = "🌲 Rừng Thượng Đạo & Am Cổ"
+            topNavLabel.text = "🏡"
+            bossBarNode.isHidden = true
+            enemyCountLabel.isHidden = false
+            questPillNode.isHidden = false
             comboLabel.alpha = 0
             refreshHotbarCounts()
             refreshPrimaryLabel(contextOverride: nil)
@@ -619,6 +657,7 @@ final class StardewHUDScene: SKScene {
             zoneLabel.text = "⚔ \(st.title)"
             topNavLabel.text = "⌂"
             enemyCountLabel.isHidden = false
+            questPillNode.isHidden = true
             bossBarNode.isHidden = true
             selectedSlot = .sword
             highlightHotbar(slot: .sword)
@@ -627,7 +666,7 @@ final class StardewHUDScene: SKScene {
         }
     }
 
-    func updateHeroStats(hp: Int, maxHP: Int, fury: Int, maxFury: Int, dashReady: Bool) {
+    func updateHeroStats(hp: Int, maxHP: Int, fury: Int, maxFury: Int, dashReady: Bool, activeCooldown: Float = 0) {
         let hpRatio = max(0, CGFloat(hp) / CGFloat(max(1, maxHP)))
         hpFill.xScale = hpRatio
         hpText.text = "\(hp)/\(maxHP)"
@@ -640,24 +679,56 @@ final class StardewHUDScene: SKScene {
             : (canSkill ? StardewHUDScene.goldAccent : UIColor(red: 0.85, green: 0.48, blue: 0.16, alpha: 1))
         furyText.text = fury >= maxFury ? "TỐI ĐA" : (canSkill ? "SẴN SÀNG" : "NỘ \(fury)")
 
-        heroNameLabel.text = "Nguyễn Huệ (C\(GameProgress.shared.swordLevel))"
+        let prog = GameProgress.shared
+        heroNameLabel.text = "Nguyễn Huệ (C\(prog.swordLevel)•\(prog.equippedArmor.displayName.replacingOccurrences(of: "Giáp ", with: "")))"
+        if heroNameLabel.frame.width > 95 {
+            heroNameLabel.text = "Nguyễn Huệ (C\(prog.swordLevel))"
+        }
 
         dashSpec?.node.alpha = dashReady ? 0.90 : 0.40
         skillSpec?.node.alpha = canSkill ? 0.96 : 0.42
+        skillSpec?.label.text = prog.equippedUltimate.shortName
+        if let sl = skillSpec?.label, sl.frame.width > 54 {
+            sl.fontSize = 10.5
+        } else {
+            skillSpec?.label.fontSize = 12.5
+        }
+
+        let activeReady = activeCooldown <= 0.05
+        activeSkillSpec?.node.alpha = activeReady ? 0.92 : 0.42
+        activeSkillSpec?.label.text = activeReady ? prog.equippedActiveSkill.shortName : "\(Int(ceil(activeCooldown)))s"
     }
 
     func updateCalendarAndResources(dayOfSeason: Int, season: GameSeason, hour: Double, silver: Int, rice: Int) {
-        dateLabel.text = "Ngày \(dayOfSeason) • \(season.name)"
+        let prog = GameProgress.shared
+        let festTag = prog.isFestivalDay ? " 🏮" : ""
+        dateLabel.text = "N\(dayOfSeason) • \(season.name) \(prog.weather.icon)\(festTag)"
         let h = Int(hour) % 24
         let m = (Int((hour - floor(hour)) * 60) / 10) * 10
         let periodIcon: String
-        let periodName: String
-        if h < 11 { periodIcon = "☀"; periodName = "Sáng" }
-        else if h < 16 { periodIcon = "☀"; periodName = "Trưa" }
-        else if h < 19 { periodIcon = "🌇"; periodName = "Chiều" }
-        else { periodIcon = "🌙"; periodName = "Đêm" }
-        clockLabel.text = String(format: "%@ %02d:%02d %@", periodIcon, h, m, periodName)
-        resourceLabel.text = "💰 \(silver) Lượng   🌾 \(rice) Lúa"
+        if h < 11 { periodIcon = "☀" }
+        else if h < 16 { periodIcon = "☀" }
+        else if h < 19 { periodIcon = "🌇" }
+        else { periodIcon = "🌙" }
+        clockLabel.text = String(format: "%@ %02d:%02d • ♥%d %@", periodIcon, h, m, prog.morale, prog.moraleTier.title)
+        resourceLabel.text = "💰\(silver)  🌾\(rice)  ★\(prog.skillPoints)SP"
+
+        let ch = prog.currentChapter
+        let sq = prog.currentSideQuest
+        let qText: String
+        if !sq.claimed && sq.isComplete {
+            qText = "✔ Xong: \(sq.title) — Mở Menu ☰ nhận thưởng!"
+        } else if ch.index < StoryChapter.all.count - 1 {
+            qText = "📜 C\(ch.index): \(ch.objectiveTitle)"
+        } else {
+            qText = "📜 Hậu Truyện • \(sq.title) (\(sq.progress)/\(sq.target))"
+        }
+        questPillLabel.text = qText
+        questPillLabel.xScale = 1.0
+        if questPillLabel.frame.width > 252 {
+            questPillLabel.xScale = 252 / questPillLabel.frame.width
+        }
+
         refreshHotbarCounts()
     }
 
@@ -796,9 +867,9 @@ final class StardewHUDScene: SKScene {
         dim.anchorPoint = .zero
         dialogueLayer.addChild(dim)
 
-        let boxW: CGFloat = min(700, size.width - 64)
-        let boxH: CGFloat = 186
-        let center = CGPoint(x: size.width / 2, y: boxH / 2 + 20)
+        let boxW: CGFloat = min(744, size.width - 48)
+        let boxH: CGFloat = 196
+        let center = CGPoint(x: size.width / 2, y: boxH / 2 + 16)
         let panel = StardewHUDScene.makeStardewPanel(size: CGSize(width: boxW, height: boxH), cornerRadius: 14)
         panel.position = center
         dialogueLayer.addChild(panel)
@@ -832,24 +903,27 @@ final class StardewHUDScene: SKScene {
         let textMaxW = boxW - 178
         let body = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
         body.text = payload.text
-        body.fontSize = 13.5
+        body.fontSize = 13.0
         body.fontColor = StardewHUDScene.walnutText
         body.horizontalAlignmentMode = .left
         body.verticalAlignmentMode = .top
         body.preferredMaxLayoutWidth = textMaxW
-        body.numberOfLines = 4
-        body.position = CGPoint(x: textX, y: 68)
+        body.numberOfLines = 5
+        body.position = CGPoint(x: textX, y: 74)
         panel.addChild(body)
 
-        // Hàng nút lựa chọn phía dưới lời thoại (căn đều, chữ tự co vừa vặn khung gỗ!)
+        // Hàng nút lựa chọn phía dưới lời thoại (hỗ trợ 1–4 nút cân đối, gọn đẹp!)
         let count = max(1, payload.choices.count)
-        let btnGap: CGFloat = 10
-        let btnW = (textMaxW - CGFloat(count - 1) * btnGap) / CGFloat(count)
+        let btnGap: CGFloat = count >= 4 ? 7 : 10
+        let rawBtnW = (textMaxW - CGFloat(count - 1) * btnGap) / CGFloat(count)
+        let btnW = count == 1 ? min(240, rawBtnW) : rawBtnW
         let btnH: CGFloat = 38
-        let btnY = center.y - 50
+        let btnY = center.y - 54
+        let totalRowW = CGFloat(count) * btnW + CGFloat(count - 1) * btnGap
+        let rowStartX = center.x + textX + (textMaxW - totalRowW) / 2
 
         for (i, choice) in payload.choices.enumerated() {
-            let bx = center.x + textX + btnW / 2 + CGFloat(i) * (btnW + btnGap)
+            let bx = rowStartX + btnW / 2 + CGFloat(i) * (btnW + btnGap)
             let btn = makeWoodButton(name: "dlg_\(choice.id)", title: choice.title, size: CGSize(width: btnW, height: btnH), primary: choice.isPrimary, fontSize: 12.5)
             btn.position = CGPoint(x: bx, y: btnY)
             dialogueLayer.addChild(btn)
@@ -1020,6 +1094,7 @@ final class StardewHUDScene: SKScene {
         switch spec.name {
         case "act_primary": accepted = onPrimaryAction?() ?? false
         case "act_dash":    accepted = onDashAction?() ?? false
+        case "act_active":  accepted = onActiveSkillAction?() ?? false
         case "act_skill":   accepted = onSkillAction?() ?? false
         default:            accepted = false
         }
@@ -1027,7 +1102,7 @@ final class StardewHUDScene: SKScene {
         spec.node.removeAction(forKey: "bounce")
         if accepted {
             if spec.name == "act_skill" { heavyHaptic.impactOccurred() }
-            else if spec.name == "act_dash" { mediumHaptic.impactOccurred() }
+            else if spec.name == "act_dash" || spec.name == "act_active" { mediumHaptic.impactOccurred() }
             else { lightHaptic.impactOccurred() }
 
             spec.node.run(.sequence([.scale(to: 0.86, duration: 0.04), .scale(to: 1.0, duration: 0.08)]), withKey: "bounce")
@@ -1054,8 +1129,8 @@ final class StardewHUDScene: SKScene {
     private func showGuideDialogue() {
         showDialogue(DialoguePayload(
             speaker: "Bí Kíp Tây Sơn 3D",
-            portrait: .nguyenNhac,
-            text: "• Làng Tây Sơn: Dùng Joystick 360° đi dạo làng, chọn Cuốc/Tưới/Gặt để trồng lúa kiếm Lúa & Lượng Bạc, rèn Kiếm/Giáp tại Lò Rèn Ông Năm, nghỉ ngơi qua ngày mới.\n• Chiến Trường 3D: Đi qua Cổng Xuất Quân phía đông làng để đánh 3 trận lịch sử (Combo 3 đòn, Lướt né 8 hướng, Tuyệt Chiêu Hỏa Long Trảm)!",
+            portrait: .doNghia,
+            text: "• Cốt truyện 9 Chương & Lòng Dân: Mở Menu ☰ để xem Nhiệm Vụ, Sử Ký, học Võ Kỹ / Bị Động / Tuyệt Kỹ bằng điểm ★SP.\n• Làng 10 Khu Vực: Trồng 12 ô lúa, câu cá Bến Nước, rèn 6 Bộ Giáp (Lò Rèn), nâng 6 Công Trình (Ba Mộc), vào Rừng Thượng Đạo phía Bắc hái thảo dược & thiền Am Cổ!\n• 11 Chiến Trường: Chọn Tướng đồng hành ở Kỳ Đài, dùng Combo + Lướt + Võ Kỹ + 4 Tuyệt Kỹ Nộ!",
             choices: [DialogueChoice(id: "close", title: "Đã Hiểu!", isPrimary: true)]
         ))
     }

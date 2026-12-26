@@ -53,62 +53,62 @@ enum HD2DSpriteLibrary {
         }
     }
 
-    /// Ánh xạ vai trò nhân vật -> bộ tranh HD-2D + kích thước mét chuẩn + tông nhuộm phân biệt tinh tế.
+    /// Ánh xạ vai trò nhân vật -> bộ tranh mực tàu màu nước HD-2D + kích thước gọn gàng (Lính địch < Nhân vật/NPC < Tinh binh << Boss!).
     static func spec(for role: CharacterRig3D.Role, mounted: Bool = false) -> (id: HD2DSpriteID, planeSize: Float, tint: TSPVColor) {
         if role == .hero && mounted {
-            return (.heroMounted, 3.45, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
+            return (.heroMounted, 2.62, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
         }
         switch role {
         case .hero:
-            return (.heroNguyenHue, 2.75, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
+            return (.heroNguyenHue, 2.12, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
         case .npcNguyenNhac:
-            return (.npcNguyenNhac, 2.52, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
+            return (.npcNguyenNhac, 2.02, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
         case .npcBuiThiXuan:
-            return (.npcBuiThiXuan, 2.48, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
+            return (.npcBuiThiXuan, 1.98, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
         case .npcTranQuangDieu:
-            return (.npcGeneral, 2.58, TSPVColor(red: 0.88, green: 0.92, blue: 1.0, alpha: 1))
+            return (.npcGeneral, 2.04, TSPVColor(red: 0.90, green: 0.93, blue: 1.0, alpha: 1))
         case .npcVoVanDung:
-            return (.npcGeneral, 2.62, TSPVColor(red: 1.0, green: 0.94, blue: 0.88, alpha: 1))
+            return (.npcGeneral, 2.06, TSPVColor(red: 1.0, green: 0.95, blue: 0.90, alpha: 1))
         case .npcNgoVanSo:
-            return (.npcGeneral, 2.54, TSPVColor(red: 0.86, green: 0.98, blue: 0.92, alpha: 1))
+            return (.npcGeneral, 2.02, TSPVColor(red: 0.88, green: 0.98, blue: 0.92, alpha: 1))
         case .npcNguyenLu:
-            return (.npcGeneral, 2.50, TSPVColor(red: 0.84, green: 0.94, blue: 1.0, alpha: 1))
+            return (.npcGeneral, 2.00, TSPVColor(red: 0.86, green: 0.94, blue: 1.0, alpha: 1))
         case .npcLyPhuc:
-            return (.npcVillager, 2.34, TSPVColor(red: 1.0, green: 0.98, blue: 0.92, alpha: 1))
+            return (.npcVillager, 1.88, TSPVColor(red: 1.0, green: 0.98, blue: 0.92, alpha: 1))
         case .npcTuDien:
-            return (.npcVillager, 2.32, TSPVColor(red: 0.96, green: 0.90, blue: 0.82, alpha: 1))
+            return (.npcVillager, 1.86, TSPVColor(red: 0.96, green: 0.90, blue: 0.82, alpha: 1))
         case .npcBlacksmith:
-            return (.npcVillager, 2.38, TSPVColor(red: 0.86, green: 0.82, blue: 0.80, alpha: 1))
+            return (.npcVillager, 1.92, TSPVColor(red: 0.88, green: 0.84, blue: 0.82, alpha: 1))
         case .npcBaMoc:
-            return (.npcVillager, 2.34, TSPVColor(red: 0.95, green: 0.88, blue: 0.78, alpha: 1))
+            return (.npcVillager, 1.88, TSPVColor(red: 0.95, green: 0.88, blue: 0.80, alpha: 1))
         case .npcNamLuoi:
-            return (.npcVillager, 2.32, TSPVColor(red: 0.84, green: 0.95, blue: 1.0, alpha: 1))
+            return (.npcVillager, 1.86, TSPVColor(red: 0.86, green: 0.95, blue: 1.0, alpha: 1))
         case .npcMai:
-            return (.npcBuiThiXuan, 2.28, TSPVColor(red: 0.86, green: 0.98, blue: 0.90, alpha: 1))
+            return (.npcBuiThiXuan, 1.86, TSPVColor(red: 0.88, green: 0.98, blue: 0.90, alpha: 1))
         case .npcBaHuong:
-            return (.npcBuiThiXuan, 2.28, TSPVColor(red: 1.0, green: 0.92, blue: 0.84, alpha: 1))
+            return (.npcBuiThiXuan, 1.86, TSPVColor(red: 1.0, green: 0.92, blue: 0.86, alpha: 1))
         case .npcDoNghia:
-            return (.npcNguyenNhac, 2.42, TSPVColor(red: 0.84, green: 0.90, blue: 1.0, alpha: 1))
+            return (.npcNguyenNhac, 1.94, TSPVColor(red: 0.86, green: 0.91, blue: 1.0, alpha: 1))
         case .npcMonk:
-            return (.npcNguyenNhac, 2.44, TSPVColor(red: 1.0, green: 0.94, blue: 0.76, alpha: 1))
+            return (.npcNguyenNhac, 1.96, TSPVColor(red: 1.0, green: 0.94, blue: 0.78, alpha: 1))
         case .enemySoldier:
-            return (.enemySoldier, 2.42, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
+            return (.enemySoldier, 1.72, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
         case .enemySpearman:
-            return (.enemySoldier, 2.48, TSPVColor(red: 0.92, green: 0.88, blue: 1.0, alpha: 1))
+            return (.enemySoldier, 1.76, TSPVColor(red: 0.92, green: 0.89, blue: 1.0, alpha: 1))
         case .enemyArcher:
-            return (.enemySoldier, 2.38, TSPVColor(red: 0.88, green: 0.96, blue: 0.86, alpha: 1))
+            return (.enemySoldier, 1.68, TSPVColor(red: 0.90, green: 0.96, blue: 0.88, alpha: 1))
         case .enemyShield:
-            return (.enemySoldier, 2.52, TSPVColor(red: 0.86, green: 0.92, blue: 1.0, alpha: 1))
+            return (.enemySoldier, 1.78, TSPVColor(red: 0.88, green: 0.93, blue: 1.0, alpha: 1))
         case .enemyElite:
-            return (.enemyBoss, 2.46, TSPVColor(red: 0.92, green: 0.86, blue: 1.0, alpha: 1))
+            return (.enemyBoss, 1.88, TSPVColor(red: 0.92, green: 0.86, blue: 1.0, alpha: 1))
         case .enemyCavalry:
-            return (.heroMounted, 3.05, TSPVColor(red: 0.72, green: 0.74, blue: 0.86, alpha: 1))
+            return (.heroMounted, 2.28, TSPVColor(red: 0.74, green: 0.76, blue: 0.88, alpha: 1))
         case .enemyCannoneer:
-            return (.enemySoldier, 2.46, TSPVColor(red: 0.86, green: 0.82, blue: 0.84, alpha: 1))
+            return (.enemySoldier, 1.74, TSPVColor(red: 0.88, green: 0.84, blue: 0.86, alpha: 1))
         case .enemyElephant:
-            return (.enemyBoss, 2.80, TSPVColor(red: 1.0, green: 0.90, blue: 0.82, alpha: 1))
+            return (.enemyBoss, 2.42, TSPVColor(red: 1.0, green: 0.92, blue: 0.84, alpha: 1))
         case .enemyBoss:
-            return (.enemyBoss, 2.55, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
+            return (.enemyBoss, 2.30, TSPVColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
         }
     }
 
@@ -142,13 +142,13 @@ enum HD2DSpriteLibrary {
         mat.diffuse.wrapS = .clamp
         mat.diffuse.wrapT = .clamp
 
-        // Giữ tranh cổ trang luôn sáng rõ giàu chiều sâu dưới mọi góc nắng (26% tự phát sáng mềm + 74% ánh sáng PBR thật!)
+        // Giữ tranh vẽ tay mực tàu màu nước luôn lì tự nhiên như giấy dó (0 bóng nhựa, 34% tự phát sáng mềm!)
         mat.emission.contents = image
-        mat.emission.intensity = 0.26
+        mat.emission.intensity = 0.34
 
         mat.multiply.contents = tint
-        mat.roughness.contents = 0.78
-        mat.metalness.contents = 0.06
+        mat.roughness.contents = 0.96
+        mat.metalness.contents = 0.0
         mat.isDoubleSided = true
         mat.transparencyMode = .aOne
         mat.writesToDepthBuffer = true
@@ -157,7 +157,7 @@ enum HD2DSpriteLibrary {
         return mat
     }
 
-    /// Alpha-cutout sắc nét (loại bỏ hoàn toàn khung chữ nhật khi đổ bóng `.deferred`) + uốn nhẹ pháp tuyến dạng trụ 3D!
+    /// Alpha-cutout sắc nét (loại bỏ hoàn toàn khung chữ nhật khi đổ bóng `.deferred`) + giữ chất lì màu nước không bóng nhựa!
     private static let hd2dSurfaceShader = """
     #pragma body
     if (_surface.diffuse.a < 0.42) {
@@ -165,7 +165,7 @@ enum HD2DSpriteLibrary {
     }
     _surface.diffuse.a = 1.0;
     vec2 uv = _surface.diffuseTexcoord;
-    vec3 bump = vec3((uv.x - 0.5) * 0.34, (0.5 - uv.y) * 0.20, 0.35);
+    vec3 bump = vec3((uv.x - 0.5) * 0.12, (0.5 - uv.y) * 0.08, 0.45);
     _surface.normal = normalize(_surface.normal + bump);
     """
 }

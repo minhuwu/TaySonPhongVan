@@ -1816,7 +1816,7 @@ final class CharacterRig3D {
                 mat.emission.intensity = 0.28 + pulse * 0.36
                 mat.multiply.contents = UIColor(red: 1.0, green: 0.86 - 0.18 * pulse, blue: 0.82 - 0.22 * pulse, alpha: 1)
             } else {
-                mat.emission.intensity = 0.26
+                mat.emission.intensity = 0.34
                 mat.multiply.contents = hd2dBaseTint
             }
         }
@@ -1850,7 +1850,7 @@ final class CharacterRig3D {
         }
         if let orb = spiritOrbNode {
             orb.eulerAngles.y += dt * 1.65
-            orb.position.y = (hasActiveMount ? 2.30 : 1.92) + sin(walkPhase * 1.4) * 0.10
+            orb.position.y = (hasActiveMount ? 2.02 : 1.68) + sin(walkPhase * 1.4) * 0.08
         }
         if let shield = parryShieldNode, !shield.isHidden {
             let pulse = 1.0 + sin(walkPhase * 4.5) * 0.05

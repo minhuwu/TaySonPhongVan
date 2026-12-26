@@ -202,6 +202,7 @@ jobs:
           }
 
           capture_mode "village_clean" 7
+          capture_mode "village_horse" 5
           capture_mode "inventory" 5
           capture_mode "questmap" 5
           capture_mode "settings" 5
@@ -210,8 +211,8 @@ jobs:
 
           ls -lh screenshots/
           COUNT=$(ls -1 screenshots/*.png 2>/dev/null | wc -l | tr -d ' ')
-          if [ "$COUNT" -lt 6 ]; then
-            echo "ERROR: Expected 6 screenshots, got $COUNT"
+          if [ "$COUNT" -lt 7 ]; then
+            echo "ERROR: Expected 7 screenshots, got $COUNT"
             exit 1
           fi
 

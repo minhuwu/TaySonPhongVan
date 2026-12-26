@@ -171,11 +171,11 @@ jobs:
 
           capture_mode "village_clean" 7
           capture_mode "village_horse" 5
+          capture_mode "freeroam_valley" 6
+          capture_mode "battle_vfx" 5
+          capture_mode "battle_boss" 6
           capture_mode "inventory" 5
           capture_mode "questmap" 5
-          capture_mode "settings" 5
-          capture_mode "freeroam_valley" 6
-          capture_mode "battle_boss" 6
 
           ls -lh screenshots/
           COUNT=$(ls -1 screenshots/*.png 2>/dev/null | wc -l | tr -d ' ')

@@ -849,7 +849,7 @@ final class World3DController {
             case .ngoVanSo:      role = .npcNgoVanSo
             case .nguyenLu:      role = .npcNguyenLu
             }
-            let rig = CharacterRig3D(role: role, scale: 1.02)
+            let rig = CharacterRig3D(role: role, scale: 0.96)
             let offsetZ: Float = (i == 0) ? -1.8 : ((i == 1) ? 1.8 : -3.4)
             rig.root.position = SCNVector3(heroX - 1.2, 0, heroZ + offsetZ)
             rig.root.eulerAngles.y = Float.pi / 2
@@ -883,16 +883,17 @@ final class World3DController {
         let rng: Float
         let defaultName: String
 
+        // Tỷ lệ 3D gọn gàng: Lính địch (0.88–0.92) nhỏ hơn Hero (1.0) và nhỏ hơn Boss (1.48) rõ rệt!
         switch kind {
-        case .soldier:   role = .enemySoldier;   scale = 0.94; hp = 42;  dmg = 10; spd = 2.6; rng = 1.6; defaultName = "Lính bộ"
-        case .spearman:  role = .enemySpearman;  scale = 0.96; hp = 56;  dmg = 13; spd = 2.7; rng = 2.3; defaultName = "Lính thương"
-        case .archer:    role = .enemyArcher;    scale = 0.94; hp = 36;  dmg = 12; spd = 2.3; rng = 8.4; defaultName = "Cung thủ"
-        case .shield:    role = .enemyShield;    scale = 0.98; hp = 80;  dmg = 14; spd = 2.1; rng = 1.6; defaultName = "Lính khiên"
-        case .elite:     role = .enemyElite;     scale = 1.04; hp = 110; dmg = 18; spd = 3.0; rng = 1.9; defaultName = "Tinh binh"
-        case .cavalry:   role = .enemyCavalry;   scale = 1.02; hp = 125; dmg = 19; spd = 4.2; rng = 2.2; defaultName = "Kỵ binh"
-        case .cannoneer: role = .enemyCannoneer; scale = 0.96; hp = 72;  dmg = 22; spd = 1.8; rng = 9.0; defaultName = "Pháo binh"
-        case .elephant:  role = .enemyElephant;  scale = 1.24; hp = 290; dmg = 26; spd = 2.4; rng = 2.6; defaultName = "Tượng binh Xiêm"
-        case .boss:      role = .enemyBoss;      scale = 1.36; hp = 360; dmg = 22; spd = 3.1; rng = 2.4; defaultName = "Đại Tướng"
+        case .soldier:   role = .enemySoldier;   scale = 0.88; hp = 42;  dmg = 10; spd = 2.6; rng = 1.6; defaultName = "Lính bộ"
+        case .spearman:  role = .enemySpearman;  scale = 0.90; hp = 56;  dmg = 13; spd = 2.7; rng = 2.3; defaultName = "Lính thương"
+        case .archer:    role = .enemyArcher;    scale = 0.88; hp = 36;  dmg = 12; spd = 2.3; rng = 8.4; defaultName = "Cung thủ"
+        case .shield:    role = .enemyShield;    scale = 0.92; hp = 80;  dmg = 14; spd = 2.1; rng = 1.6; defaultName = "Lính khiên"
+        case .elite:     role = .enemyElite;     scale = 1.02; hp = 110; dmg = 18; spd = 3.0; rng = 1.9; defaultName = "Tinh binh"
+        case .cavalry:   role = .enemyCavalry;   scale = 1.00; hp = 125; dmg = 19; spd = 4.2; rng = 2.2; defaultName = "Kỵ binh"
+        case .cannoneer: role = .enemyCannoneer; scale = 0.90; hp = 72;  dmg = 22; spd = 1.8; rng = 9.0; defaultName = "Pháo binh"
+        case .elephant:  role = .enemyElephant;  scale = 1.28; hp = 290; dmg = 26; spd = 2.4; rng = 2.6; defaultName = "Tượng binh Xiêm"
+        case .boss:      role = .enemyBoss;      scale = 1.48; hp = 360; dmg = 22; spd = 3.1; rng = 2.4; defaultName = "Đại Tướng"
         }
 
         let finalHP = max(25, Int(round(Float(hp) * hpScale)))
@@ -1832,7 +1833,7 @@ final class World3DController {
             spawn3DSparks(at: SCNVector3(heroX, 1.0, heroZ), color: UIColor(red: 1.0, green: 0.45, blue: 0.10, alpha: 1), count: 12)
 
         case .longAnhXuyenKich:
-            activeComboAnimStyle = 0
+            activeComboAnimStyle = 5
             AudioManager.shared.play(.dash, volume: 0.94)
             invulnTimer = max(invulnTimer, 0.40)
             showFloating3D("LONG ẢNH XUYÊN KÍCH!", at: SCNVector3(heroX, 2.1, heroZ), color: StardewHUDScene.goldAccent, big: true)
@@ -1875,7 +1876,7 @@ final class World3DController {
                                  damage: scaledHeroDamage(30 + bonus, isHeavy: true), breaksShield: true, slow: true, stun: true)
 
         case .thuyLongQuyen:
-            activeComboAnimStyle = 3
+            activeComboAnimStyle = 5
             swingDuration = 0.36
             swingTimer = swingDuration
             AudioManager.shared.play(.waterSplash, volume: 0.94)
@@ -1890,7 +1891,7 @@ final class World3DController {
                                  damage: scaledHeroDamage(36 + bonus, isHeavy: true), breaksShield: true, slow: true, stun: false)
 
         case .loiDinhTram:
-            activeComboAnimStyle = 4
+            activeComboAnimStyle = 6
             swingDuration = 0.34
             swingTimer = swingDuration
             AudioManager.shared.play(.guardBreak, volume: 0.94)
@@ -2027,7 +2028,7 @@ final class World3DController {
             }
 
         case .bacBinhLoiHoa:
-            activeComboAnimStyle = 4
+            activeComboAnimStyle = 6
             showFloating3D("⚡🔥 BẮC BÌNH VƯƠNG LÔI HỎA!", at: SCNVector3(heroX, 2.4, heroZ), color: StardewHUDScene.goldAccent, big: true)
             // 3 Cột Thiên Lôi giáng quanh thân + 1 Rồng Lửa lao vút về trước!
             let boltAngles: [Float] = [heroFacing, heroFacing + 2.09, heroFacing - 2.09]
@@ -2678,7 +2679,20 @@ final class World3DController {
     }
 
     private func addLootDrop(_ kind: LootDrop3D.Kind, color: UIColor, isGear: Bool, x: Float, z: Float) {
-        let node = WorldProps3D.makeLootDropNode(color: color, isGear: isGear)
+        let style: WorldProps3D.LootVisualStyle
+        switch kind {
+        case .silver:     style = .silver
+        case .healOrb:    style = .healOrb
+        case .guildToken: style = .guildToken
+        case .essence:    style = .essence
+        case .gear(let item):
+            switch item.slot {
+            case .jadeCharm:   style = .jadeCharm
+            case .warRing:     style = .warRing
+            case .battleCloak: style = .battleCloak
+            }
+        }
+        let node = WorldProps3D.makeLootDropNode(style: style, color: color, isGear: isGear)
         node.position = SCNVector3(x, 0.65, z)
         worldRoot.addChildNode(node)
         let ang = Float.random(in: 0...(2 * .pi))
@@ -3332,9 +3346,9 @@ final class World3DController {
         var tags: [OverheadTagData] = []
         tags.reserveCapacity(26)
 
-        // 1. Bảng tên nhân vật chính Nguyễn Huệ (căn chuẩn phía trên đầu tranh HD-2D gọn gàng!)
+        // 1. Bảng tên nhân vật chính Nguyễn Huệ (căn chuẩn phía trên đầu nhân vật 3D gọn gàng!)
         let prog = GameProgress.shared
-        let heroY: Float = prog.isMounted ? 2.68 : 2.16
+        let heroY: Float = prog.isMounted ? 2.38 : 1.88
         if let hp = projectToHUD(SCNVector3(heroX, heroY, heroZ)) {
             let tagColor = (heroFury >= 100) ? StardewHUDScene.goldAccent : UIColor(red: 0.56, green: 1.0, blue: 0.62, alpha: 1)
             tags.append(OverheadTagData(screenPoint: hp, title: "Nguyễn Huệ • Lv.\(prog.heroLevel)", color: tagColor, hpRatio: nil, isBoss: false))
@@ -3382,7 +3396,7 @@ final class World3DController {
             if tags.count >= 22 { break }
             let isBoss = (enemy.kind == .boss || enemy.kind == .elephant)
             let isMid = (enemy.kind == .elite || enemy.kind == .cavalry)
-            let ey: Float = isBoss ? 3.12 : (isMid ? 2.12 : 1.76)
+            let ey: Float = isBoss ? 2.88 : (isMid ? 1.98 : 1.58)
             let pos = SCNVector3(enemy.rig.root.position.x, ey, enemy.rig.root.position.z)
             if let ep = projectToHUD(pos), ep.y < topBarLimitY {
                 let tagW: CGFloat = isBoss ? 154 : 104
@@ -3414,7 +3428,7 @@ final class World3DController {
         for npc in villageNPCTags {
             if tags.count >= 26 { break }
             if hypot(heroX - npc.x, heroZ - npc.z) <= 11.5,
-               let np = projectToHUD(SCNVector3(npc.x, 2.04, npc.z)),
+               let np = projectToHUD(SCNVector3(npc.x, 1.82, npc.z)),
                isClearOfHUDControls(np) {
                 tags.append(OverheadTagData(screenPoint: np, title: npc.name, color: npc.color, hpRatio: nil, isBoss: false))
             }

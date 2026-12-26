@@ -86,7 +86,7 @@ final class GameSettings {
             d.set(true, forKey: kShowCombatText)
             d.set(false, forKey: kLargeControls)
             d.set(true, forKey: kAutoAim)
-            d.set(false, forKey: kUse3DUSDZ)
+            d.set(true, forKey: kUse3DUSDZ)
         }
     }
 
@@ -146,8 +146,8 @@ final class GameSettings {
     }
 
     var use3DUSDZCharacters: Bool {
-        get { d.bool(forKey: kUse3DUSDZ) }
-        set { d.set(newValue, forKey: kUse3DUSDZ) }
+        get { true }
+        set { d.set(true, forKey: kUse3DUSDZ) }
     }
 }
 
@@ -325,13 +325,12 @@ final class SettingsOverlay: SKNode {
             width: colW, panelCenter: panel.position
         )
 
-        // --- Thanh nút chân trang (Cỡ nút + Chế độ HD-2D/3D USDZ + Sổ Kết Cục + Về Menu/Đóng) ---
+        // --- Thanh nút chân trang (Cỡ nút điều khiển + Sổ Kết Cục + Về Menu/Đóng) ---
         let footY = -panelH / 2 + 28
         let btnH: CGFloat = 30
         var footBtns: [(id: String, title: String, primary: Bool)] = [
-            ("toggle_ctrl_size", cfg.largeControls ? "🎮 Nút: LỚN" : "🎮 Nút: VỪA", false),
-            ("toggle_art_mode",  cfg.use3DUSDZCharacters ? "🗿 Hình: 3D USDZ" : "🎨 Hình: HD-2D", false),
-            ("settings_endings", "📜 Kết Cục (\(GameProgress.shared.unlockedEndings.count)/8)", false)
+            ("toggle_ctrl_size", cfg.largeControls ? "🎮 Cỡ Nút: LỚN" : "🎮 Cỡ Nút: VỪA", false),
+            ("settings_endings", "📜 Sổ Kết Cục (\(GameProgress.shared.unlockedEndings.count)/8)", false)
         ]
         if showReturnToMenu {
             footBtns.append(("settings_to_menu", "🏡 Về Menu Chính", false))

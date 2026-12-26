@@ -366,7 +366,14 @@ extension World3DController {
     }
 
     private func placeVillageNPC(role: CharacterRig3D.Role, id: String, x: Float, z: Float, yaw: Float, prompt: String, buttonTitle: String) {
-        let rig = CharacterRig3D(role: role)
+        let isGeneral: Bool
+        switch role {
+        case .npcNguyenNhac, .npcBuiThiXuan, .npcTranQuangDieu, .npcVoVanDung, .npcNgoVanSo, .npcNguyenLu:
+            isGeneral = true
+        default:
+            isGeneral = false
+        }
+        let rig = CharacterRig3D(role: role, scale: isGeneral ? 0.94 : 0.88)
         rig.root.position = SCNVector3(x, 0, z)
         rig.root.eulerAngles.y = yaw
         worldRoot.addChildNode(rig.root)

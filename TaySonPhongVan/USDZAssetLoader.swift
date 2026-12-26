@@ -108,10 +108,8 @@ enum USDZColliderSpec {
 final class USDZAssetLoader {
     static let shared = USDZAssetLoader()
 
-    /// Bật `true` nếu muốn ép dùng `.usdz` ngay cả khi có tranh HD-2D.
-    /// Ngoài ra, chỉ cần thả file điêu khắc chất lượng cao tên `custom_hero_nguyen_hue.usdz`,
-    /// `custom_horse_mount.usdz` hoặc `custom_npc_soldier.usdz` vào `Assets/USDZ/` là game tự động nâng cấp sang 3D `.usdz`!
-    static var preferSculptedUSDZOverHD2D: Bool = false
+    /// Luôn ưu tiên dựng 100% nhân vật 3D thật (`.usdz` + khung xương khớp động PBR, không dùng standee 2D!).
+    static var preferSculptedUSDZOverHD2D: Bool = true
 
     private var templateCache: [String: SCNNode] = [:]
     private var missingAssets = Set<String>()

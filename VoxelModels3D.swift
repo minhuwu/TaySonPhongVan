@@ -266,20 +266,8 @@ final class CharacterRig3D {
         let beltMat  = VFX3DFactory.pbrMaterial(color: beltColor, metalness: 0.68, roughness: 0.26)
         let goldTrimMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.98, green: 0.80, blue: 0.24, alpha: 1), metalness: 0.86, roughness: 0.20)
 
-        // Kiểm tra ưu tiên:
-        // 1) Nếu người dùng đã thêm file `.usdz` điêu khắc tùy chỉnh (`custom_hero_nguyen_hue.usdz`...) hoặc bật cờ `preferSculptedUSDZOverHD2D`, nạp 3D `.usdz` trước!
-        // 2) Mặc định nạp Tranh Cổ Trang HD-2D sắc nét (Octopath-style standee + alpha-cutout đổ bóng thật lên địa hình Metal!).
-        // 3) Fallback an toàn về `.usdz` cơ bản / `SCNGeometry` nếu thiếu ảnh HD-2D.
-        let customUSDZAsset: USDZAssetID? = (role == .hero) ? .heroNguyenHue
-            : ((role == .enemySoldier || role == .enemySpearman || role == .enemyShield || role == .enemyArcher || role == .enemyElite) ? .npcSoldier : nil)
-        let wantsSculptedUSDZ = USDZAssetLoader.preferSculptedUSDZOverHD2D
-            || (customUSDZAsset.map { USDZAssetLoader.shared.hasCustomSculptedUSDZ(for: $0) } ?? false)
-
-        if !wantsSculptedUSDZ, tryAttachHD2DCharacter(for: role) {
-            return
-        }
-
-        // Thú cưỡi 3D cho Kỵ Binh & Tượng Binh Xiêm (chỉ dùng cho nhánh 3D `.usdz` / fallback)!
+        // 100% Nhân Vật 3D Thật (`.usdz` PBR + Khung Xương Khớp Động 3D — không dùng bìa 2D standee!)
+        // Thú cưỡi 3D cho Kỵ Binh & Tượng Binh Xiêm:
         let riderOffsetY: Float
         if role == .enemyCavalry {
             addVoxelHorse(to: mountPivot)
@@ -293,7 +281,7 @@ final class CharacterRig3D {
             riderOffsetY = 0.0
         }
 
-        // Ưu tiên nạp asset `.usdz` thật từ `Assets/USDZ/` (Nguyễn Huệ & Quân lính cổ trang), tự fallback về SCNGeometry nếu thiếu file!
+        // Ưu tiên nạp asset `.usdz` thật từ `Assets/USDZ/` (Nguyễn Huệ & Quân lính cổ trang), tự fallback về 3D điêu khắc khớp động!
         if tryAttachUSDZCharacter(for: role, tunicColor: tunicColor, beltColor: beltColor, riderOffsetY: riderOffsetY) {
             return
         }
@@ -674,7 +662,8 @@ final class CharacterRig3D {
             return false
         }
 
-        let targetH: Float = (role == .hero) ? 1.78 : (role == .enemyElite ? 1.84 : 1.72)
+        // Kích thước 3D gọn gàng: Lính địch (1.36m) nhỏ hơn Hero (1.56m) và nhỏ hơn Boss (~2.45m) rõ rệt!
+        let targetH: Float = (role == .hero) ? 1.56 : (role == .enemyElite ? 1.54 : 1.36)
         guard let usdzNode = USDZAssetLoader.shared.instantiate(assetID,
                                                                 targetHeight: targetH,
                                                                 attachPhysicsCollider: false,
@@ -693,6 +682,22 @@ final class CharacterRig3D {
         usdzLeftLeg   = usdzNode.childNode(withName: "leg_left", recursively: true)
         usdzRightLeg  = usdzNode.childNode(withName: "leg_right", recursively: true)
         usdzCapePivot = usdzNode.childNode(withName: "cape_pivot", recursively: true)
+
+        // Gắn đặc trưng hình dáng 3D lên đầu cho từng binh chủng địch (Nón lá Cung thủ / Chùm lông vàng Tinh binh)!
+        if let hp = usdzHeadPivot {
+            if role == .enemyArcher {
+                let hat = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.36, height: 0.18))
+                hat.geometry?.firstMaterial = ProceduralTextures3D.material(image: ProceduralTextures3D.thatchRoof(), wrapScale: 1.4, roughness: 0.88)
+                hat.position = SCNVector3(0, 0.24, 0)
+                hp.addChildNode(hat)
+            } else if role == .enemyElite {
+                let plume = SCNNode(geometry: SCNCone(topRadius: 0.02, bottomRadius: 0.075, height: 0.30))
+                plume.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.88, green: 0.16, blue: 0.16, alpha: 1), metalness: 0.1, roughness: 0.55)
+                plume.position = SCNVector3(0, 0.34, -0.04)
+                plume.eulerAngles.x = -0.35
+                hp.addChildNode(plume)
+            }
+        }
 
         torsoNode = usdzNode.childNode(withName: "torso_tunic", recursively: true)
         beltNode  = usdzNode.childNode(withName: "waist_belt", recursively: true) ?? usdzNode.childNode(withName: "belt_buckle", recursively: true)
@@ -766,9 +771,9 @@ final class CharacterRig3D {
                                hasHorns: Bool = false) {
         mountLegPivots.removeAll()
 
-        // Ưu tiên nạp chiến mã hữu cơ chuẩn PBR từ `Assets/USDZ/horse_mount.usdz`!
+        // Ưu tiên nạp chiến mã hữu cơ chuẩn PBR từ `Assets/USDZ/horse_mount.usdz` (tỷ lệ gọn hợp với Hero 1.56m!)
         if let horseUSDZ = USDZAssetLoader.shared.instantiate(.horseMount,
-                                                              targetHeight: 1.56,
+                                                              targetHeight: 1.38,
                                                               attachPhysicsCollider: false,
                                                               cloneMaterials: true) {
             let safeCoat = USDZAssetLoader.clampPBRAlbedo(coat)
@@ -1406,48 +1411,85 @@ final class CharacterRig3D {
         if usesHD2D { return }
         heldItemAnchor.childNodes.forEach { $0.removeFromParentNode() }
         fireBladeOverlay = nil
+        let woodMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.46, green: 0.28, blue: 0.14, alpha: 1), metalness: 0.04, roughness: 0.78)
+        let ironMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.68, green: 0.72, blue: 0.78, alpha: 1), metalness: 0.86, roughness: 0.26)
+        let goldMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.86, green: 0.70, blue: 0.24, alpha: 1), metalness: 0.88, roughness: 0.22)
         switch slot {
         case .sword:
             setHeldSword(level: swordLevel)
         case .hoe:
-            let handle = SCNNode(geometry: SCNBox(width: 0.06, height: 0.06, length: 0.76, chamferRadius: 0.01))
-            handle.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.54, green: 0.34, blue: 0.16, alpha: 1))
-            handle.position = SCNVector3(0, 0, 0.28)
-            let blade = SCNNode(geometry: SCNBox(width: 0.22, height: 0.18, length: 0.06, chamferRadius: 0.01))
-            blade.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.68, green: 0.72, blue: 0.76, alpha: 1))
-            blade.position = SCNVector3(0, -0.08, 0.62)
+            let handle = SCNNode(geometry: SCNCylinder(radius: 0.028, height: 0.82))
+            handle.geometry?.firstMaterial = woodMat
+            handle.eulerAngles.x = .pi / 2
+            handle.position = SCNVector3(0, 0, 0.30)
+            let collar = SCNNode(geometry: SCNCylinder(radius: 0.042, height: 0.07))
+            collar.geometry?.firstMaterial = ironMat
+            collar.eulerAngles.x = .pi / 2
+            collar.position = SCNVector3(0, 0, 0.64)
+            let blade = SCNNode(geometry: SCNBox(width: 0.22, height: 0.19, length: 0.045, chamferRadius: 0.012))
+            blade.geometry?.firstMaterial = ironMat
+            blade.position = SCNVector3(0, -0.09, 0.66)
+            blade.eulerAngles.x = 0.18
             heldItemAnchor.addChildNode(handle)
+            heldItemAnchor.addChildNode(collar)
             heldItemAnchor.addChildNode(blade)
         case .wateringCan:
-            let pot = SCNNode(geometry: SCNCylinder(radius: 0.16, height: 0.24))
-            pot.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.26, green: 0.60, blue: 0.84, alpha: 1))
-            pot.position = SCNVector3(0, -0.04, 0.20)
-            let spout = SCNNode(geometry: SCNCylinder(radius: 0.04, height: 0.24))
-            spout.geometry?.firstMaterial = pot.geometry?.firstMaterial
-            spout.position = SCNVector3(0, 0.02, 0.36)
-            spout.eulerAngles.x = 1.0
+            let copperMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.26, green: 0.56, blue: 0.74, alpha: 1), metalness: 0.55, roughness: 0.34)
+            let pot = SCNNode(geometry: SCNCylinder(radius: 0.15, height: 0.24))
+            pot.geometry?.firstMaterial = copperMat
+            pot.position = SCNVector3(0, -0.05, 0.20)
+            let rim = SCNNode(geometry: SCNTorus(ringRadius: 0.15, pipeRadius: 0.016))
+            rim.geometry?.firstMaterial = goldMat
+            rim.position = SCNVector3(0, 0.07, 0.20)
+            let handleLoop = SCNNode(geometry: SCNTorus(ringRadius: 0.11, pipeRadius: 0.018))
+            handleLoop.geometry?.firstMaterial = goldMat
+            handleLoop.eulerAngles.z = .pi / 2
+            handleLoop.position = SCNVector3(0, 0.02, 0.08)
+            let spout = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 0.26))
+            spout.geometry?.firstMaterial = copperMat
+            spout.position = SCNVector3(0, 0.01, 0.36)
+            spout.eulerAngles.x = 1.05
+            let rose = SCNNode(geometry: SCNCone(topRadius: 0.03, bottomRadius: 0.068, height: 0.06))
+            rose.geometry?.firstMaterial = goldMat
+            rose.position = SCNVector3(0, 0.08, 0.48)
+            rose.eulerAngles.x = 1.05
             heldItemAnchor.addChildNode(pot)
+            heldItemAnchor.addChildNode(rim)
+            heldItemAnchor.addChildNode(handleLoop)
             heldItemAnchor.addChildNode(spout)
+            heldItemAnchor.addChildNode(rose)
         case .sickle:
-            let handle = SCNNode(geometry: SCNBox(width: 0.06, height: 0.06, length: 0.42, chamferRadius: 0.01))
-            handle.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.54, green: 0.34, blue: 0.16, alpha: 1))
-            handle.position = SCNVector3(0, 0, 0.16)
-            let arc = SCNNode(geometry: SCNBox(width: 0.32, height: 0.04, length: 0.12, chamferRadius: 0.02))
-            arc.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.90, green: 0.92, blue: 0.96, alpha: 1))
-            arc.position = SCNVector3(-0.10, 0, 0.36)
+            let handle = SCNNode(geometry: SCNCylinder(radius: 0.028, height: 0.38))
+            handle.geometry?.firstMaterial = woodMat
+            handle.eulerAngles.x = .pi / 2
+            handle.position = SCNVector3(0, 0, 0.14)
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 0.0, y: 0.0))
+            path.addQuadCurve(to: CGPoint(x: -0.26, y: 0.28), controlPoint: CGPoint(x: 0.04, y: 0.26))
+            path.addQuadCurve(to: CGPoint(x: -0.02, y: 0.06), controlPoint: CGPoint(x: -0.04, y: 0.20))
+            path.close()
+            let shape = SCNShape(path: path, extrusionDepth: 0.026)
+            shape.chamferRadius = 0.008
+            shape.firstMaterial = ironMat
+            let blade = SCNNode(geometry: shape)
+            blade.eulerAngles.x = .pi / 2
+            blade.position = SCNVector3(0, 0, 0.30)
             heldItemAnchor.addChildNode(handle)
-            heldItemAnchor.addChildNode(arc)
+            heldItemAnchor.addChildNode(blade)
         case .banhTet:
-            let cake = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.30))
-            cake.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.22, green: 0.64, blue: 0.28, alpha: 1))
+            let leafMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.22, green: 0.54, blue: 0.24, alpha: 1), metalness: 0.02, roughness: 0.72)
+            let cake = SCNNode(geometry: SCNCapsule(capRadius: 0.10, height: 0.34))
+            cake.geometry?.firstMaterial = leafMat
             cake.eulerAngles.z = .pi / 2
             cake.position = SCNVector3(0, 0, 0.14)
-            let tie = SCNNode(geometry: SCNCylinder(radius: 0.128, height: 0.05))
-            tie.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.96, green: 0.84, blue: 0.34, alpha: 1))
-            tie.eulerAngles.z = .pi / 2
-            tie.position = SCNVector3(0, 0, 0.14)
             heldItemAnchor.addChildNode(cake)
-            heldItemAnchor.addChildNode(tie)
+            for tx in [-0.08, 0.0, 0.08] as [Float] {
+                let tie = SCNNode(geometry: SCNTorus(ringRadius: 0.102, pipeRadius: 0.012))
+                tie.geometry?.firstMaterial = goldMat
+                tie.eulerAngles.z = .pi / 2
+                tie.position = SCNVector3(tx, 0, 0.14)
+                heldItemAnchor.addChildNode(tie)
+            }
         }
     }
 
@@ -1456,52 +1498,118 @@ final class CharacterRig3D {
     }
 
     private func setHeldHammer() {
-        let handle = SCNNode(geometry: SCNBox(width: 0.07, height: 0.07, length: 0.56, chamferRadius: 0.01))
-        handle.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.52, green: 0.32, blue: 0.14, alpha: 1))
+        let handle = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 0.58))
+        handle.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.46, green: 0.28, blue: 0.14, alpha: 1), metalness: 0.04, roughness: 0.78)
+        handle.eulerAngles.x = .pi / 2
         handle.position = SCNVector3(0, 0, 0.22)
-        let head = SCNNode(geometry: SCNBox(width: 0.26, height: 0.18, length: 0.16, chamferRadius: 0.02))
-        head.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.36, green: 0.38, blue: 0.42, alpha: 1))
+        let head = SCNNode(geometry: SCNBox(width: 0.26, height: 0.17, length: 0.16, chamferRadius: 0.03))
+        head.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.36, green: 0.38, blue: 0.42, alpha: 1), metalness: 0.85, roughness: 0.32)
         head.position = SCNVector3(0, 0, 0.48)
         heldItemAnchor.addChildNode(handle)
         heldItemAnchor.addChildNode(head)
     }
 
     private func setHeldFishingRod() {
-        let rod = SCNNode(geometry: SCNCylinder(radius: 0.025, height: 1.35))
-        rod.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.66, green: 0.46, blue: 0.20, alpha: 1))
+        let rod = SCNNode(geometry: SCNCylinder(radius: 0.022, height: 1.38))
+        rod.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.62, green: 0.44, blue: 0.20, alpha: 1), metalness: 0.02, roughness: 0.74)
         rod.eulerAngles.x = 1.05
         rod.position = SCNVector3(0, 0.24, 0.54)
         heldItemAnchor.addChildNode(rod)
     }
 
     private func setHeldHandCannon() {
-        let barrel = SCNNode(geometry: SCNCylinder(radius: 0.10, height: 0.85))
-        barrel.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.20, green: 0.22, blue: 0.25, alpha: 1), shininess: 0.5)
+        let bronzeMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.24, green: 0.24, blue: 0.27, alpha: 1), metalness: 0.88, roughness: 0.32)
+        let bandMat   = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.78, green: 0.62, blue: 0.24, alpha: 1), metalness: 0.90, roughness: 0.24)
+        let barrel = SCNNode(geometry: SCNCone(topRadius: 0.115, bottomRadius: 0.085, height: 0.88))
+        barrel.geometry?.firstMaterial = bronzeMat
         barrel.eulerAngles.x = .pi / 2
         barrel.position = SCNVector3(0, 0.04, 0.42)
         heldItemAnchor.addChildNode(barrel)
+        for bz in [0.18, 0.52, 0.80] as [Float] {
+            let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.105, pipeRadius: 0.016))
+            ring.geometry?.firstMaterial = bandMat
+            ring.eulerAngles.x = .pi / 2
+            ring.position = SCNVector3(0, 0.04, bz)
+            heldItemAnchor.addChildNode(ring)
+        }
+        let ember = SCNNode(geometry: SCNSphere(radius: 0.036))
+        ember.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.48, blue: 0.12, alpha: 1), intensity: 0.95)
+        ember.position = SCNVector3(0, 0.12, 0.08)
+        heldItemAnchor.addChildNode(ember)
     }
 
     private func setHeldSpear(isElite: Bool) {
-        let shaft = SCNNode(geometry: SCNCylinder(radius: 0.035, height: 1.25))
-        shaft.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.52, green: 0.32, blue: 0.14, alpha: 1))
+        let woodMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.44, green: 0.26, blue: 0.12, alpha: 1), metalness: 0.05, roughness: 0.74)
+        let goldMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.88, green: 0.72, blue: 0.26, alpha: 1), metalness: 0.90, roughness: 0.22)
+        let steelMat = VFX3DFactory.pbrMaterial(color: isElite ? UIColor(red: 0.92, green: 0.82, blue: 0.42, alpha: 1) : UIColor(red: 0.80, green: 0.84, blue: 0.88, alpha: 1),
+                                                metalness: 0.92, roughness: 0.18)
+        let tasselMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.80, green: 0.14, blue: 0.14, alpha: 1), metalness: 0.04, roughness: 0.65)
+
+        let shaft = SCNNode(geometry: SCNCylinder(radius: 0.028, height: 1.32))
+        shaft.geometry?.firstMaterial = woodMat
         shaft.eulerAngles.x = .pi / 2
         shaft.position = SCNVector3(0, 0, 0.36)
-        let tip = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.08, height: 0.26))
-        tip.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(
-            isElite ? UIColor(red: 1.0, green: 0.84, blue: 0.34, alpha: 1) : UIColor(white: 0.90, alpha: 1)
-        )
+        let collar = SCNNode(geometry: SCNCylinder(radius: 0.042, height: 0.08))
+        collar.geometry?.firstMaterial = goldMat
+        collar.eulerAngles.x = .pi / 2
+        collar.position = SCNVector3(0, 0, 0.98)
+        let tip = SCNNode(geometry: SCNCone(topRadius: 0.0, bottomRadius: 0.068, height: 0.34))
+        tip.scale = SCNVector3(1.15, 1.0, 0.45)
+        tip.geometry?.firstMaterial = steelMat
         tip.eulerAngles.x = .pi / 2
-        tip.position = SCNVector3(0, 0, 1.06)
+        tip.position = SCNVector3(0, 0, 1.18)
+        let tassel = SCNNode(geometry: SCNCone(topRadius: 0.024, bottomRadius: 0.065, height: 0.20))
+        tassel.geometry?.firstMaterial = tasselMat
+        tassel.position = SCNVector3(0, -0.10, 0.94)
+        tassel.eulerAngles.x = -0.35
+
         heldItemAnchor.addChildNode(shaft)
+        heldItemAnchor.addChildNode(collar)
         heldItemAnchor.addChildNode(tip)
+        heldItemAnchor.addChildNode(tassel)
     }
 
     private func setHeldBow() {
-        let bow = SCNNode(geometry: SCNBox(width: 0.06, height: 0.68, length: 0.10, chamferRadius: 0.03))
-        bow.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.54, green: 0.32, blue: 0.14, alpha: 1))
-        bow.position = SCNVector3(0, 0.05, 0.24)
-        heldItemAnchor.addChildNode(bow)
+        let woodMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.48, green: 0.28, blue: 0.13, alpha: 1), metalness: 0.06, roughness: 0.68)
+        let goldMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.86, green: 0.70, blue: 0.24, alpha: 1), metalness: 0.85, roughness: 0.24)
+        let stringMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.86, green: 0.82, blue: 0.72, alpha: 1), metalness: 0.0, roughness: 0.85)
+
+        // Cung gỗ uốn cong 2 cánh đối xứng + dây cung + mũi tên sẵn sàng bắn!
+        let bowRoot = SCNNode()
+        bowRoot.position = SCNVector3(0, 0.04, 0.22)
+        for sign in [-1.0, 1.0] as [Float] {
+            let limb = SCNNode(geometry: SCNCapsule(capRadius: 0.024, height: 0.42))
+            limb.geometry?.firstMaterial = woodMat
+            limb.position = SCNVector3(0, sign * 0.19, 0.04)
+            limb.eulerAngles.x = sign * 0.48
+            bowRoot.addChildNode(limb)
+            let tip = SCNNode(geometry: SCNCapsule(capRadius: 0.018, height: 0.22))
+            tip.geometry?.firstMaterial = goldMat
+            tip.position = SCNVector3(0, sign * 0.38, -0.06)
+            tip.eulerAngles.x = sign * 0.86
+            bowRoot.addChildNode(tip)
+        }
+        let grip = SCNNode(geometry: SCNCylinder(radius: 0.032, height: 0.14))
+        grip.geometry?.firstMaterial = goldMat
+        grip.position = SCNVector3(0, 0, 0.09)
+        bowRoot.addChildNode(grip)
+
+        let bowstring = SCNNode(geometry: SCNCylinder(radius: 0.008, height: 0.84))
+        bowstring.geometry?.firstMaterial = stringMat
+        bowstring.position = SCNVector3(0, 0, -0.10)
+        bowRoot.addChildNode(bowstring)
+
+        let arrowShaft = SCNNode(geometry: SCNCylinder(radius: 0.012, height: 0.62))
+        arrowShaft.geometry?.firstMaterial = woodMat
+        arrowShaft.eulerAngles.x = .pi / 2
+        arrowShaft.position = SCNVector3(0.03, 0, 0.18)
+        let arrowTip = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.032, height: 0.11))
+        arrowTip.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.82, green: 0.86, blue: 0.90, alpha: 1), metalness: 0.90, roughness: 0.20)
+        arrowTip.eulerAngles.x = .pi / 2
+        arrowTip.position = SCNVector3(0.03, 0, 0.52)
+        bowRoot.addChildNode(arrowShaft)
+        bowRoot.addChildNode(arrowTip)
+        heldItemAnchor.addChildNode(bowRoot)
     }
 
     private func addLeftShield() {
@@ -1744,6 +1852,47 @@ final class CharacterRig3D {
                 leftForearm.eulerAngles.x = -0.20
                 if !hasActiveMount {
                     leftShin.eulerAngles.x = 0.85 * arc
+                    rightShin.eulerAngles.x = 0.85 * arc
+                }
+            case 5:
+                // Đòn Đâm Xuyên Phá (Xuyên Tâm / Thủy Long Quyển): Cúi thấp lao mũi kiếm thẳng tắp phía trước!
+                let thrust = easeOutCubic(min(1.0, p * 1.4)) * sin(p * .pi)
+                targetTorsoPitch = 0.44 * thrust
+                targetTorsoYaw = 0.58 * thrust
+                rightArm.eulerAngles.x = -1.56 * thrust
+                rightArm.eulerAngles.y = -0.22 * thrust
+                rightArm.eulerAngles.z = 0.08 * thrust
+                rightForearm.eulerAngles.x = -0.08
+                leftArm.eulerAngles.x = 0.92 * thrust
+                leftForearm.eulerAngles.x = -0.45 * thrust
+                if !hasActiveMount {
+                    leftLeg.eulerAngles.x = -0.58 * thrust
+                    rightLeg.eulerAngles.x = 0.62 * thrust
+                }
+            case 6:
+                // Đòn Thiên Lôi Chém Bổ (Lôi Đình Trảm / Bắc Bình Vương Lôi Hỏa): Nhảy cao vung 2 tay bổ sấm sét!
+                let arc = sin(p * .pi)
+                jumpHopY = arc * (hasActiveMount ? 0.42 : 1.12)
+                if p < 0.36 {
+                    let up = easeOutCubic(p / 0.36)
+                    targetTorsoPitch = -0.42 * up
+                    rightArm.eulerAngles.x = -2.92 * up
+                    leftArm.eulerAngles.x = -2.65 * up
+                    rightForearm.eulerAngles.x = -0.45 * up
+                    leftForearm.eulerAngles.x = -0.45 * up
+                } else {
+                    let down = easeOutCubic((p - 0.36) / 0.64)
+                    targetTorsoPitch = -0.42 + down * 0.98
+                    rightArm.eulerAngles.x = -2.92 + down * 3.72
+                    leftArm.eulerAngles.x = -2.65 + down * 3.15
+                    rightForearm.eulerAngles.x = -0.45 + down * 0.40
+                    leftForearm.eulerAngles.x = -0.45 + down * 0.40
+                }
+                targetTorsoYaw = 0
+                rightArm.eulerAngles.y = 0
+                rightArm.eulerAngles.z = 0
+                if !hasActiveMount {
+                    leftShin.eulerAngles.x = 0.95 * arc
                     rightShin.eulerAngles.x = 0.85 * arc
                 }
             default:
@@ -2396,48 +2545,99 @@ enum WorldProps3D {
         return root
     }
 
-    /// Bụi thảo dược phát sáng xanh ngọc (Rừng Thượng Đạo).
+    /// Bụi thảo dược 3D điêu khắc hữu cơ (Lá ngọc cong xòe + Bông Linh Chi / Nhân Sâm phát sáng dịu!).
     static func makeHerbBush() -> SCNNode {
         let root = SCNNode()
-        let leafMat = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 0.22, green: 0.76, blue: 0.44, alpha: 1),
-            emission: UIColor(red: 0.08, green: 0.34, blue: 0.18, alpha: 1)
-        )
-        let budMat = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 0.96, green: 0.90, blue: 0.36, alpha: 1),
-            emission: UIColor(red: 0.55, green: 0.46, blue: 0.12, alpha: 1)
-        )
-        for (x, z, r) in [(-0.22, 0.0, 0.34), (0.22, 0.08, 0.30), (0.0, -0.18, 0.32)] as [(Float, Float, CGFloat)] {
-            let b = SCNNode(geometry: SCNSphere(radius: r))
-            b.geometry?.firstMaterial = leafMat
-            b.position = SCNVector3(x, Float(r), z)
-            root.addChildNode(b)
+        let leafDark  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.16, green: 0.44, blue: 0.24, alpha: 1), metalness: 0.02, roughness: 0.72)
+        let leafBright = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.24, green: 0.62, blue: 0.36, alpha: 1), metalness: 0.02, roughness: 0.66,
+                                                  emission: UIColor(red: 0.04, green: 0.16, blue: 0.08, alpha: 1))
+        let stemMat   = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.32, green: 0.48, blue: 0.22, alpha: 1), metalness: 0.0, roughness: 0.80)
+        let blossomMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.92, green: 0.84, blue: 0.34, alpha: 1), metalness: 0.08, roughness: 0.40,
+                                                  emission: UIColor(red: 0.48, green: 0.38, blue: 0.08, alpha: 1))
+
+        // Đế đất rêu nhỏ
+        let mound = SCNNode(geometry: SCNCylinder(radius: 0.36, height: 0.08))
+        mound.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.28, green: 0.24, blue: 0.16, alpha: 1), metalness: 0.0, roughness: 0.92)
+        mound.position = SCNVector3(0, 0.04, 0)
+        root.addChildNode(mound)
+
+        // 10 chiếc lá thảo dược mảnh xòe tròn 2 tầng
+        for i in 0..<10 {
+            let ang = Float(i) * (Float.pi * 2.0 / 10.0)
+            let isUpper = (i % 2 == 1)
+            let len: CGFloat = isUpper ? 0.42 : 0.54
+            let leaf = SCNNode(geometry: SCNCone(topRadius: 0.006, bottomRadius: 0.075, height: len))
+            leaf.scale = SCNVector3(1.0, 1.0, 0.36)
+            leaf.geometry?.firstMaterial = isUpper ? leafBright : leafDark
+            let rDist: Float = isUpper ? 0.12 : 0.20
+            leaf.position = SCNVector3(cos(ang) * rDist, isUpper ? 0.26 : 0.18, sin(ang) * rDist)
+            leaf.eulerAngles = SCNVector3(sin(ang) * (isUpper ? 0.55 : 0.95), -ang, -cos(ang) * (isUpper ? 0.55 : 0.95))
+            leaf.castsShadow = true
+            root.addChildNode(leaf)
         }
-        let bud = SCNNode(geometry: SCNSphere(radius: 0.14))
-        bud.geometry?.firstMaterial = budMat
-        bud.position = SCNVector3(0, 0.64, 0)
-        root.addChildNode(bud)
+
+        // 3 nhánh hoa Linh Chi vàng ngọc phát sáng lung linh
+        for (bx, bz, h) in [(Float(0.0), Float(0.0), CGFloat(0.56)), (Float(-0.12), Float(0.09), CGFloat(0.44)), (Float(0.13), Float(-0.08), CGFloat(0.46))] {
+            let stem = SCNNode(geometry: SCNCylinder(radius: 0.014, height: h))
+            stem.geometry?.firstMaterial = stemMat
+            stem.position = SCNVector3(bx, Float(h) * 0.5, bz)
+            root.addChildNode(stem)
+            let bud = SCNNode(geometry: SCNSphere(radius: 0.075))
+            bud.scale = SCNVector3(1.2, 0.72, 1.2)
+            bud.geometry?.firstMaterial = blossomMat
+            bud.position = SCNVector3(bx, Float(h) + 0.02, bz)
+            root.addChildNode(bud)
+        }
+        let glow = VFX3DFactory.makeSoftSparkNode(color: UIColor(red: 0.42, green: 0.96, blue: 0.62, alpha: 1), size: 0.58)
+        glow.position = SCNVector3(0, 0.58, 0)
+        root.addChildNode(glow)
         return root
     }
 
-    /// Mỏ quặng sắt ánh kim (Núi Đá / Thượng Đạo).
+    /// Mỏ quặng sắt 3D điêu khắc đá granite PBR + các tinh thể quặng thép xanh góc cạnh (xóa hoàn toàn khối hộp xám!).
     static func makeIronOreNode() -> SCNNode {
         let root = SCNNode()
-        let rockMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.42, green: 0.44, blue: 0.48, alpha: 1))
-        let oreMat  = ProceduralTextures3D.solidMaterial(
-            UIColor(red: 0.78, green: 0.86, blue: 0.96, alpha: 1),
-            emission: UIColor(red: 0.22, green: 0.34, blue: 0.48, alpha: 1),
-            shininess: 0.7
+        let rockMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 1.5, roughness: 0.88)
+        let oreMat  = VFX3DFactory.pbrMaterial(
+            color: UIColor(red: 0.56, green: 0.74, blue: 0.90, alpha: 1),
+            metalness: 0.88, roughness: 0.20,
+            emission: UIColor(red: 0.14, green: 0.28, blue: 0.44, alpha: 1)
         )
-        let rock = SCNNode(geometry: SCNBox(width: 1.05, height: 0.76, length: 0.95, chamferRadius: 0.14))
-        rock.geometry?.firstMaterial = rockMat
-        rock.position = SCNVector3(0, 0.38, 0)
-        root.addChildNode(rock)
-        for (ox, oy, oz) in [(-0.25, 0.66, 0.20), (0.28, 0.58, -0.14), (0.05, 0.78, 0.02)] as [(Float, Float, Float)] {
-            let vein = SCNNode(geometry: SCNBox(width: 0.24, height: 0.24, length: 0.24, chamferRadius: 0.04))
-            vein.geometry?.firstMaterial = oreMat
-            vein.position = SCNVector3(ox, oy, oz)
-            root.addChildNode(vein)
+
+        // Cụm 3 khối đá vát góc tự nhiên xếp chồng (đa giác nhám PBR)
+        let boulders: [(Float, Float, Float, CGFloat, CGFloat, Float, Float)] = [
+            (0.0, 0.34, 0.0, 0.48, 0.72, 0.14, 0.20),
+            (-0.34, 0.24, 0.18, 0.36, 0.52, -0.25, 0.95),
+            (0.32, 0.22, -0.16, 0.34, 0.48, 0.22, -0.60)
+        ]
+        for (bx, by, bz, r, h, tilt, yaw) in boulders {
+            let g = SCNCone(topRadius: r * 0.52, bottomRadius: r, height: h)
+            g.radialSegmentCount = 6
+            g.firstMaterial = rockMat
+            let b = SCNNode(geometry: g)
+            b.position = SCNVector3(bx, by, bz)
+            b.eulerAngles = SCNVector3(tilt, yaw, tilt * 0.5)
+            b.castsShadow = true
+            root.addChildNode(b)
+        }
+
+        // 5 tinh thể quặng sắt nhọn ló ra từ khe đá ánh kim PBR!
+        let crystals: [(Float, Float, Float, Float, Float, CGFloat)] = [
+            (-0.18, 0.62, 0.16, 0.36, 0.4, 0.36),
+            (0.22, 0.56, -0.10, -0.32, 1.8, 0.32),
+            (0.02, 0.76, -0.02, 0.10, 0.9, 0.42),
+            (-0.36, 0.42, 0.22, 0.55, 2.5, 0.26),
+            (0.34, 0.38, 0.12, -0.45, -0.7, 0.24)
+        ]
+        for (cx, cy, cz, tilt, yaw, h) in crystals {
+            let cGeo = SCNCone(topRadius: 0.0, bottomRadius: 0.095, height: h)
+            cGeo.radialSegmentCount = 5
+            cGeo.firstMaterial = oreMat
+            let cry = SCNNode(geometry: cGeo)
+            cry.position = SCNVector3(cx, cy, cz)
+            cry.eulerAngles = SCNVector3(tilt, yaw, tilt * 0.4)
+            cry.castsShadow = true
+            root.addChildNode(cry)
         }
         return root
     }
@@ -2463,22 +2663,54 @@ enum WorldProps3D {
         return root
     }
 
-    /// Khẩu đại bác 3D cho chiến trường Ngọc Hồi & Đống Đa.
+    /// Khẩu thần công 3D cổ trang (giá gỗ bánh xe viền sắt + nòng đồng loe + đạn pháo xếp chồng!).
     static func makeCannonEmplacement() -> SCNNode {
         let root = SCNNode()
-        let woodMat = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks())
-        let ironMat = ProceduralTextures3D.solidMaterial(UIColor(red: 0.18, green: 0.20, blue: 0.24, alpha: 1), shininess: 0.5)
+        let woodMat   = ProceduralTextures3D.material(image: ProceduralTextures3D.woodPlanks(), wrapScale: 1.2, roughness: 0.82)
+        let bronzeMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.22, green: 0.24, blue: 0.27, alpha: 1), metalness: 0.88, roughness: 0.32)
+        let goldBand  = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.78, green: 0.60, blue: 0.24, alpha: 1), metalness: 0.90, roughness: 0.24)
 
-        let base = SCNNode(geometry: SCNBox(width: 1.2, height: 0.42, length: 0.85, chamferRadius: 0.04))
+        let base = SCNNode(geometry: SCNBox(width: 1.32, height: 0.34, length: 0.74, chamferRadius: 0.04))
         base.geometry?.firstMaterial = woodMat
-        base.position = SCNVector3(0, 0.21, 0)
+        base.position = SCNVector3(0, 0.30, 0)
+        base.castsShadow = true
         root.addChildNode(base)
 
-        let barrel = SCNNode(geometry: SCNCylinder(radius: 0.20, height: 1.55))
-        barrel.geometry?.firstMaterial = ironMat
-        barrel.eulerAngles.z = .pi / 2
-        barrel.position = SCNVector3(-0.18, 0.58, 0)
+        for wz in [-0.42, 0.42] as [Float] {
+            let wheel = SCNNode(geometry: SCNTorus(ringRadius: 0.28, pipeRadius: 0.045))
+            wheel.geometry?.firstMaterial = woodMat
+            wheel.eulerAngles.x = .pi / 2
+            wheel.position = SCNVector3(-0.22, 0.30, wz)
+            let hub = SCNNode(geometry: SCNCylinder(radius: 0.08, height: 0.12))
+            hub.geometry?.firstMaterial = goldBand
+            hub.eulerAngles.x = .pi / 2
+            hub.position = SCNVector3(-0.22, 0.30, wz)
+            root.addChildNode(wheel)
+            root.addChildNode(hub)
+        }
+
+        let barrel = SCNNode(geometry: SCNCone(topRadius: 0.16, bottomRadius: 0.24, height: 1.65))
+        barrel.geometry?.firstMaterial = bronzeMat
+        barrel.eulerAngles.z = .pi / 2 - 0.12
+        barrel.position = SCNVector3(-0.18, 0.62, 0)
+        barrel.castsShadow = true
         root.addChildNode(barrel)
+
+        for bx in [-0.75, -0.18, 0.35] as [Float] {
+            let band = SCNNode(geometry: SCNTorus(ringRadius: 0.21, pipeRadius: 0.024))
+            band.geometry?.firstMaterial = goldBand
+            band.eulerAngles.z = .pi / 2
+            band.position = SCNVector3(bx, 0.62 - bx * 0.12, 0)
+            root.addChildNode(band)
+        }
+
+        // 3 quả đạn pháo xếp cạnh bệ gỗ
+        for (px, py, pz) in [(0.72, 0.12, -0.12), (0.72, 0.12, 0.14), (0.72, 0.30, 0.01)] as [(Float, Float, Float)] {
+            let ball = SCNNode(geometry: SCNSphere(radius: 0.12))
+            ball.geometry?.firstMaterial = bronzeMat
+            ball.position = SCNVector3(px, py, pz)
+            root.addChildNode(ball)
+        }
         return root
     }
 
@@ -2493,17 +2725,46 @@ enum WorldProps3D {
         return root
     }
 
-    /// Lều doanh trại cho Đồn Hà Hồi & Phú Yên.
+    /// Lều doanh trại 3D PBR cổ trang (mái vải bạt viền đỏ vàng + khung cột gỗ + cửa lều + cờ hiệu bay!).
     static func makeCampTent() -> SCNNode {
         let root = SCNNode()
-        let tent = SCNNode(geometry: SCNPyramid(width: 2.8, height: 2.0, length: 2.8))
-        tent.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.90, green: 0.84, blue: 0.68, alpha: 1))
-        tent.position = SCNVector3(0, 0, 0)
-        tent.castsShadow = true
-        root.addChildNode(tent)
-        let flag = SCNNode(geometry: SCNBox(width: 0.65, height: 0.36, length: 0.05, chamferRadius: 0.01))
-        flag.geometry?.firstMaterial = ProceduralTextures3D.solidMaterial(UIColor(red: 0.20, green: 0.32, blue: 0.64, alpha: 1))
-        flag.position = SCNVector3(0.32, 2.2, 0)
+        let canvasMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.82, green: 0.76, blue: 0.62, alpha: 1), metalness: 0.0, roughness: 0.88)
+        let trimMat   = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.72, green: 0.16, blue: 0.14, alpha: 1), metalness: 0.05, roughness: 0.65)
+        let woodMat   = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.42, green: 0.25, blue: 0.13, alpha: 1), metalness: 0.02, roughness: 0.80)
+
+        let wallGeo = SCNCylinder(radius: 1.48, height: 1.05)
+        wallGeo.radialSegmentCount = 8
+        wallGeo.firstMaterial = canvasMat
+        let wall = SCNNode(geometry: wallGeo)
+        wall.position = SCNVector3(0, 0.52, 0)
+        wall.castsShadow = true
+        root.addChildNode(wall)
+
+        let roofGeo = SCNCone(topRadius: 0.06, bottomRadius: 1.72, height: 1.38)
+        roofGeo.radialSegmentCount = 8
+        roofGeo.firstMaterial = canvasMat
+        let roof = SCNNode(geometry: roofGeo)
+        roof.position = SCNVector3(0, 1.72, 0)
+        roof.castsShadow = true
+        root.addChildNode(roof)
+
+        let eaveTrim = SCNNode(geometry: SCNTorus(ringRadius: 1.66, pipeRadius: 0.055))
+        eaveTrim.geometry?.firstMaterial = trimMat
+        eaveTrim.position = SCNVector3(0, 1.04, 0)
+        root.addChildNode(eaveTrim)
+
+        let pole = SCNNode(geometry: SCNCylinder(radius: 0.045, height: 2.95))
+        pole.geometry?.firstMaterial = woodMat
+        pole.position = SCNVector3(0, 1.48, 0)
+        root.addChildNode(pole)
+
+        let flag = SCNNode(geometry: SCNBox(width: 0.72, height: 0.36, length: 0.03, chamferRadius: 0.01))
+        flag.geometry?.firstMaterial = trimMat
+        flag.position = SCNVector3(0.36, 2.74, 0)
+        flag.runAction(.repeatForever(.sequence([
+            .rotateBy(x: 0, y: 0.22, z: 0, duration: 0.65),
+            .rotateBy(x: 0, y: -0.22, z: 0, duration: 0.65)
+        ])))
         root.addChildNode(flag)
         return root
     }
@@ -3159,25 +3420,34 @@ enum WorldProps3D {
         return (root, orb)
     }
 
-    /// Tảng đá rêu phong & bụi hoa dại ven đường/bờ sông.
+    /// Tảng đá granite 3D đa diện phủ rêu phong & bụi cỏ mềm PBR ven đường/bờ sông.
     static func makeScenicRock() -> SCNNode {
         let root = SCNNode()
-        let rockMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.46, green: 0.49, blue: 0.50, alpha: 1), metalness: 0.06, roughness: 0.85)
-        let mossMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.28, green: 0.56, blue: 0.24, alpha: 1), metalness: 0.02, roughness: 0.88)
-        let main = SCNNode(geometry: SCNSphere(radius: 0.46))
-        main.scale = SCNVector3(1.25, 0.72, 1.05)
-        main.geometry?.firstMaterial = rockMat
-        main.position = SCNVector3(0, 0.22, 0)
+        let rockMat = ProceduralTextures3D.material(image: ProceduralTextures3D.stoneCobble(), wrapScale: 1.2, roughness: 0.88)
+        let mossMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.26, green: 0.44, blue: 0.20, alpha: 1), metalness: 0.0, roughness: 0.90)
+
+        let g1 = SCNCone(topRadius: 0.26, bottomRadius: 0.50, height: 0.54)
+        g1.radialSegmentCount = 6
+        g1.firstMaterial = rockMat
+        let main = SCNNode(geometry: g1)
+        main.scale = SCNVector3(1.22, 0.88, 0.98)
+        main.position = SCNVector3(0, 0.24, 0)
+        main.castsShadow = true
         root.addChildNode(main)
-        let side = SCNNode(geometry: SCNSphere(radius: 0.28))
-        side.scale = SCNVector3(1.15, 0.68, 1.0)
-        side.geometry?.firstMaterial = rockMat
-        side.position = SCNVector3(0.42, 0.14, 0.18)
+
+        let g2 = SCNCone(topRadius: 0.14, bottomRadius: 0.32, height: 0.36)
+        g2.radialSegmentCount = 5
+        g2.firstMaterial = rockMat
+        let side = SCNNode(geometry: g2)
+        side.position = SCNVector3(0.42, 0.16, 0.16)
+        side.eulerAngles = SCNVector3(0.15, 0.8, -0.18)
+        side.castsShadow = true
         root.addChildNode(side)
-        let moss = SCNNode(geometry: SCNSphere(radius: 0.30))
-        moss.scale = SCNVector3(1.15, 0.35, 0.95)
+
+        let moss = SCNNode(geometry: SCNSphere(radius: 0.26))
+        moss.scale = SCNVector3(1.15, 0.28, 0.95)
         moss.geometry?.firstMaterial = mossMat
-        moss.position = SCNVector3(-0.05, 0.42, -0.02)
+        moss.position = SCNVector3(-0.04, 0.44, -0.02)
         root.addChildNode(moss)
         return root
     }
@@ -3474,18 +3744,121 @@ enum WorldProps3D {
         return root
     }
 
-    /// Vật phẩm rơi cổ trang phát sáng mềm (Ngọc bích / Kim nguyên bảo có quầng hào quang tròn & cột sáng phẩm chất, hết khối vuông vàng!).
-    static func makeLootDropNode(color: UIColor, isGear: Bool) -> SCNNode {
-        let root = SCNNode()
-        let orb = SCNNode(geometry: SCNSphere(radius: isGear ? 0.16 : 0.12))
-        orb.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: color, metalness: 0.65, roughness: 0.22,
-                                                               emission: color.withAlphaComponent(0.55))
-        orb.position = SCNVector3(0, 0.30, 0)
-        root.addChildNode(orb)
+    enum LootVisualStyle {
+        case silver       // Kim Nguyên Bảo / Thỏi Bạc cổ trang
+        case healOrb      // Bình Hồ Lô Linh Dược ngọc bích
+        case guildToken   // Lệnh Bài Bang Hội đỏ viền vàng
+        case essence      // Cụm Pha Lê Tinh Thiết xanh lam
+        case jadeCharm    // Bảo Ngọc tròn viền vàng + tua lụa đỏ
+        case warRing      // Nhẫn Võ Tướng vàng đính bảo thạch
+        case battleCloak  // Rương Báu Chiến Bào cổ trang viền vàng
+    }
 
-        // Quầng hào quang mềm billboarded bao quanh vật phẩm rơi!
-        let halo = VFX3DFactory.makeSoftSparkNode(color: color, size: isGear ? 0.82 : 0.56)
-        halo.position = SCNVector3(0, 0.30, 0)
+    /// Vật phẩm rơi 3D điêu khắc riêng cho từng loại đồ (Kim Nguyên Bảo, Hồ Lô, Lệnh Bài, Pha Lê, Bội Ngọc, Nhẫn, Rương Báu!).
+    static func makeLootDropNode(style: LootVisualStyle = .silver, color: UIColor, isGear: Bool) -> SCNNode {
+        let root = SCNNode()
+        let itemHolder = SCNNode()
+        itemHolder.position = SCNVector3(0, 0.34, 0)
+        let goldMat = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.92, green: 0.76, blue: 0.26, alpha: 1), metalness: 0.90, roughness: 0.20,
+                                               emission: UIColor(red: 0.22, green: 0.15, blue: 0.02, alpha: 1))
+        let accentMat = VFX3DFactory.pbrMaterial(color: color, metalness: 0.55, roughness: 0.24,
+                                                 emission: color.withAlphaComponent(0.42))
+
+        switch style {
+        case .silver:
+            // Kim Nguyên Bảo / Nén Bạc hình thuyền cổ truyền!
+            let boat = SCNNode(geometry: SCNBox(width: 0.28, height: 0.12, length: 0.16, chamferRadius: 0.05))
+            boat.geometry?.firstMaterial = goldMat
+            let dome = SCNNode(geometry: SCNSphere(radius: 0.085))
+            dome.scale = SCNVector3(1.15, 0.75, 0.90)
+            dome.geometry?.firstMaterial = goldMat
+            dome.position = SCNVector3(0, 0.06, 0)
+            itemHolder.addChildNode(boat)
+            itemHolder.addChildNode(dome)
+
+        case .healOrb:
+            // Bình Hồ Lô Linh Dược 2 bầu xanh ngọc + nút gỗ!
+            let lower = SCNNode(geometry: SCNSphere(radius: 0.12))
+            lower.geometry?.firstMaterial = accentMat
+            lower.position = SCNVector3(0, -0.06, 0)
+            let upper = SCNNode(geometry: SCNSphere(radius: 0.082))
+            upper.geometry?.firstMaterial = accentMat
+            upper.position = SCNVector3(0, 0.09, 0)
+            let cork = SCNNode(geometry: SCNCylinder(radius: 0.035, height: 0.07))
+            cork.geometry?.firstMaterial = goldMat
+            cork.position = SCNVector3(0, 0.18, 0)
+            itemHolder.addChildNode(lower)
+            itemHolder.addChildNode(upper)
+            itemHolder.addChildNode(cork)
+
+        case .guildToken:
+            // Kim Bài Bang Hội vát cạnh viền vàng + tua đỏ
+            let plaque = SCNNode(geometry: SCNBox(width: 0.20, height: 0.30, length: 0.045, chamferRadius: 0.016))
+            plaque.geometry?.firstMaterial = accentMat
+            let crest = SCNNode(geometry: SCNCylinder(radius: 0.065, height: 0.055))
+            crest.geometry?.firstMaterial = goldMat
+            crest.eulerAngles.x = .pi / 2
+            itemHolder.addChildNode(plaque)
+            itemHolder.addChildNode(crest)
+
+        case .essence:
+            // 3 Tinh Thể Pha Lê Tinh Thiết chụm góc cạnh phát sáng!
+            for (ex, tilt, h) in [(Float(-0.07), Float(0.32), CGFloat(0.24)), (Float(0.0), Float(0.0), CGFloat(0.34)), (Float(0.08), Float(-0.28), CGFloat(0.22))] {
+                let cryGeo = SCNCone(topRadius: 0, bottomRadius: 0.065, height: h)
+                cryGeo.radialSegmentCount = 5
+                cryGeo.firstMaterial = accentMat
+                let cry = SCNNode(geometry: cryGeo)
+                cry.position = SCNVector3(ex, 0.02, 0)
+                cry.eulerAngles.z = tilt
+                itemHolder.addChildNode(cry)
+            }
+
+        case .jadeCharm:
+            // Bảo Ngọc vòng tròn chạm vàng + tua lụa đỏ!
+            let disc = SCNNode(geometry: SCNTorus(ringRadius: 0.14, pipeRadius: 0.045))
+            disc.geometry?.firstMaterial = accentMat
+            disc.eulerAngles.x = .pi / 2
+            let rim = SCNNode(geometry: SCNTorus(ringRadius: 0.17, pipeRadius: 0.018))
+            rim.geometry?.firstMaterial = goldMat
+            rim.eulerAngles.x = .pi / 2
+            let tassel = SCNNode(geometry: SCNCone(topRadius: 0.018, bottomRadius: 0.055, height: 0.18))
+            tassel.geometry?.firstMaterial = VFX3DFactory.pbrMaterial(color: UIColor(red: 0.84, green: 0.14, blue: 0.14, alpha: 1), metalness: 0.05, roughness: 0.60)
+            tassel.position = SCNVector3(0, -0.22, 0)
+            itemHolder.addChildNode(disc)
+            itemHolder.addChildNode(rim)
+            itemHolder.addChildNode(tassel)
+
+        case .warRing:
+            // Nhẫn Võ Tướng vàng khối đính bảo thạch lấp lánh!
+            let band = SCNNode(geometry: SCNTorus(ringRadius: 0.13, pipeRadius: 0.032))
+            band.geometry?.firstMaterial = goldMat
+            band.eulerAngles.x = 0.72
+            let gem = SCNNode(geometry: SCNSphere(radius: 0.075))
+            gem.scale = SCNVector3(1.1, 1.3, 1.1)
+            gem.geometry?.firstMaterial = accentMat
+            gem.position = SCNVector3(0, 0.12, 0.08)
+            itemHolder.addChildNode(band)
+            itemHolder.addChildNode(gem)
+
+        case .battleCloak:
+            // Rương Báu Trang Bị cổ trang bọc viền đồng vàng!
+            let body = SCNNode(geometry: SCNBox(width: 0.34, height: 0.20, length: 0.24, chamferRadius: 0.025))
+            body.geometry?.firstMaterial = accentMat
+            let lid = SCNNode(geometry: SCNCylinder(radius: 0.12, height: 0.34))
+            lid.geometry?.firstMaterial = accentMat
+            lid.eulerAngles.z = .pi / 2
+            lid.position = SCNVector3(0, 0.10, 0)
+            let clasp = SCNNode(geometry: SCNBox(width: 0.08, height: 0.09, length: 0.26, chamferRadius: 0.015))
+            clasp.geometry?.firstMaterial = goldMat
+            clasp.position = SCNVector3(0, 0.05, 0)
+            itemHolder.addChildNode(body)
+            itemHolder.addChildNode(lid)
+            itemHolder.addChildNode(clasp)
+        }
+        root.addChildNode(itemHolder)
+
+        let halo = VFX3DFactory.makeSoftSparkNode(color: color, size: isGear ? 0.78 : 0.52)
+        halo.position = SCNVector3(0, 0.34, 0)
         root.addChildNode(halo)
 
         let groundRing = SCNNode(geometry: SCNTorus(ringRadius: isGear ? 0.34 : 0.24, pipeRadius: 0.018))
@@ -3494,9 +3867,9 @@ enum WorldProps3D {
         root.addChildNode(groundRing)
 
         if isGear {
-            let beam = SCNNode(geometry: SCNCylinder(radius: 0.055, height: 2.2))
-            beam.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(color, intensity: 0.36)
-            beam.position = SCNVector3(0, 1.18, 0)
+            let beam = SCNNode(geometry: SCNCylinder(radius: 0.05, height: 2.1))
+            beam.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(color, intensity: 0.34)
+            beam.position = SCNVector3(0, 1.12, 0)
             root.addChildNode(beam)
         }
         return root

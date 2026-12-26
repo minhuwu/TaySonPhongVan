@@ -90,9 +90,11 @@ final class GameViewController: UIViewController {
                 world.enterMode(.village)
                 world.closeDialogue()
                 let prog = GameProgress.shared
-                if prog.bagGearItems.isEmpty {
-                    _ = prog.collectDroppedGear(DroppedGearItem.generate(tier: 3, forcedMinRarity: .epic, guildLuckBonus: 15))
-                    _ = prog.collectDroppedGear(DroppedGearItem.generate(tier: 5, forcedMinRarity: .legendary, guildLuckBonus: 25))
+                if prog.bagGearItems.count < 3 {
+                    for tier in [2, 3, 4, 5, 6] {
+                        let minR: LootRarity = tier >= 5 ? .legendary : (tier >= 3 ? .epic : .rare)
+                        _ = prog.collectDroppedGear(DroppedGearItem.generate(tier: tier, forcedMinRarity: minR, guildLuckBonus: 20))
+                    }
                 }
                 world.openAnimatedInventory()
             case "questmap":

@@ -180,6 +180,13 @@ jobs:
           xcrun simctl install "$SIM_UDID" "$APP_PATH"
           mkdir -p screenshots
 
+          # Làm nóng Metal/SceneKit shader & USDZ cache trước lần chụp đầu tiên
+          echo "Warming up Metal/USDZ shaders..."
+          xcrun simctl launch "$SIM_UDID" app.TaySonPhongVan -mode village_clean
+          sleep 8
+          xcrun simctl terminate "$SIM_UDID" app.TaySonPhongVan >/dev/null 2>&1 || true
+          sleep 1
+
           capture_mode() {
             MODE="$1"
             WAIT_SEC="$2"
@@ -188,10 +195,13 @@ jobs:
             sleep 1
             xcrun simctl launch "$SIM_UDID" app.TaySonPhongVan -mode "$MODE"
             sleep "$WAIT_SEC"
-            xcrun simctl io "$SIM_UDID" screenshot "screenshots/test_${MODE}.png"
+            OUT="screenshots/test_${MODE}.png"
+            xcrun simctl io "$SIM_UDID" screenshot "$OUT"
+            # Xoay ảnh chụp dọc từ headless Simulator về đúng chiều ngang Landscape chuẩn mắt người xem
+            sips -r 270 "$OUT" >/dev/null
           }
 
-          capture_mode "village_clean" 6
+          capture_mode "village_clean" 7
           capture_mode "inventory" 5
           capture_mode "questmap" 5
           capture_mode "settings" 5

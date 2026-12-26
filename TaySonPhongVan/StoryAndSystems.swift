@@ -967,25 +967,103 @@ struct StoryChapter {
             ],
             outroLines: [
                 StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
-                                  text: "Biển Đông đã lặng sóng, Hải Đồ Đại Việt đã trọn vẹn! Từ núi rừng Thượng Đạo tới kinh đô Thăng Long và hải đảo xa xôi, giang sơn nay thái bình thịnh trị!")
+                                  text: "Biển Đông đã lặng sóng, Hải Đồ Đại Việt đã trọn vẹn! Từ núi rừng Thượng Đạo tới kinh đô Thăng Long và hải đảo xa xôi, giang sơn nay thái bình thịnh trị!"),
+                StoryDialogueLine(speaker: "Thần Kim Quy (Ảo Ảnh)", portrait: .kimQuy,
+                                  text: "Khoan đã, Hoàng đế Quang Trung! Giặc ngoại xâm đã lui, nhưng vết nứt Long Mạch ngàn năm dưới Đàn Nam Giao vừa thức tỉnh — Hắc Long Ma Đế cổ đại đang mượn khói binh đao để phá phong ấn Hồng Bàng! Hãy đến Đàn Nam Giao tiếp nhận thử thách Huyền Sử!")
             ],
-            chronicleText: "Chương 10 (1791): Triều Quang Trung chú trọng xây dựng thủy quân hùng mạnh, bảo vệ thương thuyền và giữ vững chủ quyền vùng biển Đại Việt. Hải Tặc Vương là boss hư cấu tổng kết tuyến chiến đấu biển."
+            chronicleText: "Chương 10 (1791): Triều Quang Trung chú trọng xây dựng thủy quân hùng mạnh, bảo vệ thương thuyền và giữ vững chủ quyền vùng biển Đại Việt. Hải Tặc Vương là boss hư cấu khép lại tuyến hải chiến và mở ra Tam Chương Huyền Sử."
         ),
 
-        // 11: Hậu truyện mở rộng
+        // 11: Huyền Sử I – Đàn Nam Giao & Thần Kim Quy
         StoryChapter(
             index: 11,
-            title: "Hậu Truyện – Đại Việt Thịnh Trị",
-            period: "Kiến Thiết Non Sông • 45 ★",
-            theme: "Tự do xây dựng làng, sưu tầm đủ 5 Cổ Vật, nâng Tình Nghĩa 5 Tướng lên 5★, rèn Kiếm Cấp 4 & cày ải vô tận!",
-            objectiveTitle: "Chinh phục 45 ★, 5 Cổ Vật Tây Sơn & Tình Nghĩa 5 Tướng Tối Đa",
+            title: "Chương 11 – Huyền Sử Hồ Gươm & Thần Kim Quy",
+            period: "Huyền Sử I • Đàn Nam Giao – Hồ Lục Thủy",
+            theme: "Thần Kim Quy tái hiện giữa màn sương kim quang, thử thách chân mệnh vị Hoàng đế áo vải.",
+            objectiveTitle: "Chiến thắng Trận 15 – Đàn Nam Giao · Thần Kim Quy (Boss 3 Giai Đoạn)",
+            requiredStages: [15],
+            requiredTotalBuildingLevels: 0,
+            requiredMorale: 0,
+            rewardSilver: 560, rewardRice: 18, rewardSP: 4, rewardMorale: 15,
+            introLines: [
+                StoryDialogueLine(speaker: "Thần Kim Quy", portrait: .kimQuy,
+                                  text: "Ta là sứ giả của Lạc Long Quân, từng trao thần kiếm cho Lê Thái Tổ. Nay Long Mạch Đại Việt rạn vỡ bởi Hắc Long Ma Đế — kẻ đứng sau mọi cơn binh đao chia cắt suốt hai trăm năm!"),
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Dù là ngoại xâm hay ma thần cổ đại, kẻ nào xâm phạm non sông con cháu Lạc Hồng đều phải bước qua thanh kiếm Quang Trung!"),
+                StoryDialogueLine(speaker: "Thần Kim Quy", portrait: .kimQuy,
+                                  text: "Khí phách lắm! Hãy đánh bại Thạch Long Tướng Hộ Đàn để chứng tỏ bản lĩnh gánh vác Thiên Mệnh — đừng quên rèn Giáp, Cường Hóa +5 và cầu nguyện tại Miếu Huyền Sử trong làng!")
+            ],
+            outroLines: [
+                StoryDialogueLine(speaker: "Thần Kim Quy", portrait: .kimQuy,
+                                  text: "Xuất sắc! Kim Quy Thần Kiếm Ấn đã nhận chủ, Linh Thú Phượng Hoàng Tái Sinh thức tỉnh! Hãy tiến về Ngũ Hành Sơn thanh tẩy ngọn lửa Cửu U đang ăn mòn long mạch miền Trung!")
+            ],
+            chronicleText: "Chương 11 (Huyền Sử I): Kết hợp truyền thuyết Thần Kim Quy Hồ Gươm với huyền thoại Quang Trung. Thắng Trận 15 mở khóa Cổ Vật Kim Quy Thần Kiếm Ấn & Linh Thú Phượng Hoàng Tái Sinh."
+        ),
+
+        // 12: Huyền Sử II – Ngũ Hành Sơn & Sơn Thần Thức Giấc
+        StoryChapter(
+            index: 12,
+            title: "Chương 12 – Sơn Thần Thức Giấc · Ngũ Hành Sơn",
+            period: "Huyền Sử II • Đỉnh Ngũ Hành Sơn – Hỏa Long",
+            theme: "Hội tụ uy linh Tản Viên Sơn Thánh & Phù Đổng Thiên Vương, thanh tẩy Xích Hỏa Ma Tướng.",
+            objectiveTitle: "Chiến thắng Trận 16 – Ngũ Hành Sơn · Hỏa Long Hộ Quốc",
+            requiredStages: [16],
+            requiredTotalBuildingLevels: 0,
+            requiredMorale: 0,
+            rewardSilver: 680, rewardRice: 20, rewardSP: 5, rewardMorale: 15,
+            introLines: [
+                StoryDialogueLine(speaker: "Sứ Giả Hồng Bàng", portrait: .sonThan,
+                                  text: "Hỡi Quang Trung Hoàng đế! Tản Viên Sơn Thánh và Phù Đổng Thiên Vương đang trấn giữ mạch núi Ngũ Hành, nhưng Xích Hỏa Ma Tướng đã phóng hỏa Cửu U khóa kín đường lên Thiên Đàn!"),
+                StoryDialogueLine(speaker: "Bùi Thị Xuân", portrait: .buiThiXuan,
+                                  text: "Tỷ cùng các tướng Tây Sơn đã chuẩn bị xong đội hình! Hỏa lực trên đỉnh Ngũ Hành cực kỳ hung mãnh — hãy quan sát vòng cảnh báo Thiên Lôi và tận dụng Lướt né đòn!")
+            ],
+            outroLines: [
+                StoryDialogueLine(speaker: "Sứ Giả Hồng Bàng", portrait: .sonThan,
+                                  text: "Ngọn lửa tà ác đã tan! Tản Viên Sơn Thần Ngọc hòa vào huyết mạch Đại Việt. Cánh cổng mây dẫn lên Thiên Đàn Hồng Bàng — nơi Hắc Long Ma Đế đang ngự trị — đã rộng mở!")
+            ],
+            chronicleText: "Chương 12 (Huyền Sử II): Tôn vinh tinh thần Tứ Bất Tử (Sơn Tinh, Thánh Gióng) hòa cùng hào khí Tây Sơn. Thắng Trận 16 nhận Cổ Vật Tản Viên Sơn Thần Ngọc."
+        ),
+
+        // 13: Huyền Sử III – Thiên Đàn Hồng Bàng · Trận Chiến Thiên Mệnh
+        StoryChapter(
+            index: 13,
+            title: "Chương 13 – Thiên Đàn Hồng Bàng · Hắc Long Đế",
+            period: "Huyền Sử III • Trận Chiến Cuối Cùng Của Thiên Mệnh",
+            theme: "Quang Trung cùng Tứ Linh & các danh tướng Tây Sơn quyết chiến Hắc Long Ma Đế định đoạt vận mệnh Đại Việt.",
+            objectiveTitle: "Chiến thắng Trận 17 – Thiên Đàn Hồng Bàng (Mở Kết Cục Huyền Sử / Chân Long!)",
+            requiredStages: [17],
+            requiredTotalBuildingLevels: 0,
+            requiredMorale: 0,
+            rewardSilver: 950, rewardRice: 25, rewardSP: 6, rewardMorale: 20,
+            introLines: [
+                StoryDialogueLine(speaker: "Hắc Long Ma Đế", portrait: .hacLong,
+                                  text: "Ha ha ha! Một kẻ áo vải phàm trần mà dám bước lên Thiên Đàn Hồng Bàng? Hai trăm năm chia cắt, năm vạn quân Xiêm, hai mươi chín vạn quân Thanh đều là bàn cờ của ta để nuốt trọn Long Mạch cõi Nam này!"),
+                StoryDialogueLine(speaker: "Nguyễn Huệ", portrait: .hero,
+                                  text: "Ngươi sai rồi! Sức mạnh của đất nước này không nằm ở ngai vàng hay ma khí — mà nằm ở từng hạt lúa dân cày, từng giọt mồ hôi dựng làng và lòng bất khuất bốn nghìn năm con cháu Rồng Tiên!"),
+                StoryDialogueLine(speaker: "Trần Quang Diệu", portrait: .tranQuangDieu,
+                                  text: "Toàn quân Tây Sơn nghe lệnh! Theo chân Hoàng đế Quang Trung chém tan Hắc Long, mở ra kỷ nguyên thái bình muôn đời!")
+            ],
+            outroLines: [
+                StoryDialogueLine(speaker: "Sứ Giả Hồng Bàng", portrait: .sonThan,
+                                  text: "Hắc Long Ma Đế đã tan thành tro bụi! Long Mạch Đại Việt rực sáng từ đỉnh Lĩnh Nam tới biển khơi. Huyền Sử Tây Sơn Phong Vân đã chạm tới đỉnh cao bất diệt!")
+            ],
+            chronicleText: "Chương 13 (Huyền Sử III – Đại Kết Cục): Trận quyết chiến Huyền Sử 3 giai đoạn tại Thiên Đàn Hồng Bàng. Thắng với Lòng Dân ≥ 80, Long Khí ≥ 75 và ≥ 4 Cổ Vật sẽ mở khóa Kết Cục Ẩn Chân Long Bất Diệt!"
+        ),
+
+        // 14: Hậu truyện Huyền Sử mở rộng
+        StoryChapter(
+            index: 14,
+            title: "Hậu Truyện – Huyền Sử Đại Việt Bất Diệt",
+            period: "Kiến Thiết Non Sông • 54 ★ • 8 Kết Cục",
+            theme: "Tự do xây dựng làng, sưu tầm đủ 8 Cổ Vật & 8 Kết Cục Thắng/Thua, Tứ Linh Hộ Mệnh, Tình Nghĩa 5★ & cày ải vô tận!",
+            objectiveTitle: "Chinh phục 54 ★, 8 Cổ Vật, 4 Linh Thú & 8 Kết Cục Huyền Sử",
             requiredStages: [],
             requiredTotalBuildingLevels: 0,
             requiredMorale: 0,
             rewardSilver: 0, rewardRice: 0, rewardSP: 0, rewardMorale: 0,
             introLines: [],
             outroLines: [],
-            chronicleText: "Hậu Truyện – Đại Việt Thịnh Trị: Chế độ tự do hoàn chỉnh với 15 Chiến Trường lịch sử, 5 Cổ Vật Tây Sơn, Tình Nghĩa 5 Tướng, Cày Ải vô tận, Bang Hội và Lễ Hội 4 Mùa."
+            chronicleText: "Hậu Truyện – Huyền Sử Đại Việt Bất Diệt: Hoàn thành trọn vẹn 18 Chiến Trường từ Lịch Sử tới Huyền Sử (54 ★), 8 Cổ Vật, 4 Linh Thú Tứ Linh, 4 Lựa Chọn Thiên Mệnh và Sổ 8 Kết Cục Thắng/Thua."
         )
     ]
 

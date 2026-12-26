@@ -20,6 +20,24 @@
     { "path": "World3DController.swift", "target-membership": [ "TaySonPhongVan/compile-sources" ] },
     {
       "kind": "folder",
+      "path": "Assets/USDZ",
+      "target-membership": [
+        "TaySonPhongVan",
+      ],
+    }, {
+      "kind": "folder",
+      "path": "Assets/HD2D",
+      "target-membership": [
+        "TaySonPhongVan",
+      ],
+    }, {
+      "kind": "folder",
+      "path": "Assets/Textures",
+      "target-membership": [
+        "TaySonPhongVan",
+      ],
+    }, {
+      "kind": "folder",
       "path": "TaySonPhongVan",
       "target-membership": [
         "TaySonPhongVan",
@@ -32,8 +50,7 @@
           ],
         },
       ],
-    },
-    {
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [

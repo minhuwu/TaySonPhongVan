@@ -42,16 +42,38 @@ final class AudioManager {
     private var currentTrack: BGMTrack?
     private var isEngineReady = false
 
-    var isMuted: Bool {
-        get { GameProgress.shared.isSoundMuted }
+    var isSFXMuted: Bool {
+        get { GameSettings.shared.isSFXMuted }
+        set { GameSettings.shared.isSFXMuted = newValue }
+    }
+
+    var sfxVolume: Float {
+        get { GameSettings.shared.sfxVolume }
+        set { GameSettings.shared.sfxVolume = newValue }
+    }
+
+    var isMusicMuted: Bool {
+        get { GameSettings.shared.isMusicMuted }
         set {
-            GameProgress.shared.isSoundMuted = newValue
-            engine.mainMixerNode.outputVolume = newValue ? 0.0 : 1.0
-            if newValue {
-                bgmPlayer.pause()
-            } else if let track = currentTrack {
-                playBGM(track, restart: true)
-            }
+            GameSettings.shared.isMusicMuted = newValue
+            refreshMusicVolume()
+        }
+    }
+
+    var musicVolume: Float {
+        get { GameSettings.shared.musicVolume }
+        set {
+            GameSettings.shared.musicVolume = newValue
+            refreshMusicVolume()
+        }
+    }
+
+    /// Tương thích ngược: tắt/bật chung cả SFX lẫn Nhạc nền.
+    var isMuted: Bool {
+        get { isSFXMuted && isMusicMuted }
+        set {
+            isSFXMuted = newValue
+            isMusicMuted = newValue
         }
     }
 
@@ -60,7 +82,19 @@ final class AudioManager {
         format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
         buildGraph()
         buildAllBuffers()
-        engine.mainMixerNode.outputVolume = isMuted ? 0.0 : 1.0
+        engine.mainMixerNode.outputVolume = 1.0
+        refreshMusicVolume()
+    }
+
+    func refreshMusicVolume() {
+        if isMusicMuted || musicVolume <= 0.001 {
+            bgmPlayer.pause()
+        } else {
+            bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier * musicVolume
+            if let track = currentTrack, !bgmPlayer.isPlaying {
+                playBGM(track, restart: true)
+            }
+        }
     }
 
     private func setupAudioSession() {
@@ -105,11 +139,11 @@ final class AudioManager {
         let target: Float = ducked ? 0.42 : 1.0
         guard abs(target - bgmDuckMultiplier) > 0.01 else { return }
         bgmDuckMultiplier = target
-        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier
+        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier * musicVolume
     }
 
     func play(_ effect: SoundEffect, volume: Float = 0.80) {
-        guard !isMuted, let buffer = sfxBuffers[effect] else { return }
+        guard !isSFXMuted && sfxVolume > 0.001, let buffer = sfxBuffers[effect] else { return }
         ensureStarted()
         guard isEngineReady else { return }
 
@@ -130,7 +164,7 @@ final class AudioManager {
         let volJitter: Float = shouldVaryPitch ? Float.random(in: 0.95...1.05) : 1.0
 
         player.stop()
-        player.volume = min(1.0, volume * volJitter)
+        player.volume = min(1.0, volume * sfxVolume * volJitter)
         player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
         player.play()
     }
@@ -138,7 +172,7 @@ final class AudioManager {
     func playBGM(_ track: BGMTrack, restart: Bool = false) {
         if !restart, currentTrack == track, bgmPlayer.isPlaying { return }
         currentTrack = track
-        guard !isMuted else { return }
+        guard !isMusicMuted && musicVolume > 0.001 else { return }
         let buffer = bgmBuffer(for: track)
         ensureStarted()
         guard isEngineReady else { return }
@@ -150,7 +184,7 @@ final class AudioManager {
         case .battle:  bgmBaseVolume = 0.48
         case .boss:    bgmBaseVolume = 0.54
         }
-        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier
+        bgmPlayer.volume = bgmBaseVolume * bgmDuckMultiplier * musicVolume
         bgmPlayer.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
         bgmPlayer.play()
     }

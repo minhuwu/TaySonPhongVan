@@ -183,16 +183,17 @@ extension World3DController {
             ))
 
         case "npc_donghia":
-            let text = "Cụ Đồ Nghĩa mừng đại tướng ghé Trường Học! Cổ Vật Tây Sơn đã sưu tầm: \(prog.unlockedRelicsCount)/5 • Sử Ký mở tới Chương \(prog.currentChapterIndex). Ta có thể giảng đạo lý (+1 ★SP & +6 Lòng Dân)!"
+            let relicTotal = HistoricalRelic.allCases.count
+            let text = "Cụ Đồ Nghĩa mừng đại tướng ghé Trường Học! Cổ Vật Huyền Sử: \(prog.unlockedRelicsCount)/\(relicTotal) • Kết Cục: \(prog.unlockedEndings.count)/\(GameEnding.allCases.count) • Sử Ký mở tới Chương \(prog.currentChapterIndex)."
             hud?.showDialogue(DialoguePayload(
                 speaker: "Cụ Đồ Nghĩa (Thầy Đồ)",
                 portrait: .doNghia,
                 text: text,
                 choices: [
-                    DialogueChoice(id: "open_relics", title: "🏺 5 Cổ Vật (\(prog.unlockedRelicsCount)/5)", isPrimary: true),
-                    DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký Tây Sơn", isPrimary: false),
-                    DialogueChoice(id: "study_lesson", title: "🎓 Học (+1SP, 50B)", isPrimary: true),
-                    DialogueChoice(id: "open_skills_passive", title: "📘 Bị Động (\(prog.skillPoints)SP)", isPrimary: false)
+                    DialogueChoice(id: "open_relics", title: "🏺 Cổ Vật (\(prog.unlockedRelicsCount)/\(relicTotal))", isPrimary: true),
+                    DialogueChoice(id: "open_endings", title: "📜 Kết Cục (\(prog.unlockedEndings.count)/8)", isPrimary: true),
+                    DialogueChoice(id: "study_lesson", title: "🎓 Học (+1SP, 50B)", isPrimary: false),
+                    DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký", isPrimary: false)
                 ]
             ))
 
@@ -289,8 +290,11 @@ extension World3DController {
             enterMode(.village)
 
         case "battle_gate":
-            battleMenuPage = min(3, prog.currentChapterIndex / 2)
+            battleMenuPage = min((BattleStage3D.all.count - 1) / 3, prog.highestUnlockedStageIndex / 3)
             openBattleSelectionDialogue()
+
+        case "mythic_shrine":
+            openMythicShrineDialogue()
 
         case "horse_stable":
             mountMenuPage = 0
@@ -433,12 +437,12 @@ extension World3DController {
         var choices: [DialogueChoice] = [
             DialogueChoice(id: "relic_next", title: "Cổ Vật Kế ▶", isPrimary: true)
         ]
-        if !unlocked {
+        if !unlocked && prog.isStageUnlocked(r.unlockStageIndex) {
             choices.append(DialogueChoice(id: "battle_\(r.unlockStageIndex)", title: "⚔ Ra Trận \(r.unlockStageIndex)", isPrimary: true))
         }
         choices.append(DialogueChoice(id: "open_chronicle", title: "📖 Sử Ký", isPrimary: false))
         choices.append(DialogueChoice(id: "close", title: "Đóng", isPrimary: false))
-        hud?.showDialogue(DialoguePayload(speaker: "🏺 5 Cổ Vật Tây Sơn (\(prog.unlockedRelicsCount)/5)", portrait: .doNghia, text: text, choices: choices))
+        hud?.showDialogue(DialoguePayload(speaker: "🏺 \(all.count) Cổ Vật & Linh Vật (\(prog.unlockedRelicsCount)/\(all.count))", portrait: .doNghia, text: text, choices: choices))
     }
 
     // MARK: - Tình Nghĩa & Tâm Sự Tướng Đồng Hành (1-5 ★)
@@ -693,7 +697,76 @@ extension World3DController {
         hud?.showDialogue(DialoguePayload(speaker: speaker, portrait: portrait, text: "\(quote)\nĐang chọn: \(names)", choices: choices))
     }
 
-    // MARK: - Chọn 11 Chiến Trường Lịch Sử (Phân trang 4 trang)
+    // MARK: - Miếu Huyền Sử, Tứ Linh Hộ Mệnh, Lựa Chọn Thiên Mệnh & Sổ Kết Cục
+
+    func openMythicShrineDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        let spiritStr = prog.equippedSpirit.map { "\($0.icon) \($0.title) (\($0.effectSummary))" } ?? "Chưa khai mở (thắng Trận 1 mở Thanh Long!)"
+        let nextDil = prog.nextAvailableDilemma()
+        let trueReady = prog.isTrueMythicEndingQualified ? "✔ ĐỦ ĐIỀU KIỆN KẾT CỤC CHÂN LONG!" : "Cần Lòng Dân ≥80, Long Khí ≥75 & ≥4 Cổ Vật cho Kết Cục Ẩn Chân Long."
+        let text = "⚖ Thiên Mệnh: \(prog.destinyAlignment.title) • 🐉 Long Khí: \(prog.dragonQi)/100 • ♥ Lòng Dân: \(prog.morale)/100.\nHộ Mệnh đang dùng: \(spiritStr).\n\(trueReady)"
+
+        var choices: [DialogueChoice] = [
+            DialogueChoice(id: "open_spirits", title: "🐉 Tứ Linh (\(prog.unlockedSpiritsCount)/4)", isPrimary: true)
+        ]
+        if let dil = nextDil {
+            activeMythicDilemma = dil
+            choices.append(DialogueChoice(id: "open_dilemma", title: "⚖ Thiên Mệnh Mới!", isPrimary: true))
+        } else {
+            choices.append(DialogueChoice(id: "pray_dragon_vein", title: "🙏 Cầu Long Khí (35B)", isPrimary: true))
+        }
+        choices.append(DialogueChoice(id: "open_endings", title: "📜 Sổ Kết Cục (\(prog.unlockedEndings.count)/8)", isPrimary: false))
+        choices.append(DialogueChoice(id: "close", title: "Rời Miếu", isPrimary: false))
+        hud?.showDialogue(DialoguePayload(speaker: "🐉 Miếu Huyền Sử Hồng Bàng", portrait: .kimQuy, text: text, choices: choices))
+    }
+
+    func openSacredSpiritsDialogue() {
+        isDialogueBlocking = true
+        let prog = GameProgress.shared
+        var lines = ["Tứ Linh Hộ Mệnh Huyền Sử — Chọn 1 Linh Thú đồng hành chiến đấu (Đang dùng: \(prog.equippedSpirit?.title ?? "Chưa có")):"]
+        var choices: [DialogueChoice] = []
+        for sp in SacredSpiritBlessing.allCases {
+            let unlocked = prog.isSpiritUnlocked(sp)
+            let isEq = (prog.equippedSpirit == sp)
+            let lockNote = unlocked ? sp.effectSummary : "🔒 Thắng Trận \(sp.unlockStageRequired) để khai mở"
+            lines.append("• \(sp.icon) \(sp.title): \(lockNote)")
+            let btnTitle = !unlocked ? "🔒 \(sp.shortName) (T\(sp.unlockStageRequired))" : (isEq ? "✔ \(sp.shortName)" : "Chọn \(sp.shortName)")
+            choices.append(DialogueChoice(id: "spirit_\(sp.rawValue)", title: btnTitle, isPrimary: isEq))
+        }
+        hud?.showDialogue(DialoguePayload(speaker: "🐉 Tứ Linh Hộ Mệnh (\(prog.unlockedSpiritsCount)/4)", portrait: .sonThan, text: lines.joined(separator: "\n"), choices: choices))
+    }
+
+    func openMythicDilemmaDialogue(_ dilemma: MythicDilemma) {
+        isDialogueBlocking = true
+        activeMythicDilemma = dilemma
+        hud?.showDialogue(DialoguePayload(
+            speaker: dilemma.title,
+            portrait: dilemma.portrait,
+            text: dilemma.prompt,
+            choices: [
+                DialogueChoice(id: "dilemma_noble", title: dilemma.nobleOptionTitle, isPrimary: true),
+                DialogueChoice(id: "dilemma_ruthless", title: dilemma.ruthlessOptionTitle, isPrimary: false)
+            ]
+        ))
+    }
+
+    func openEndingCodex(initial: GameEnding? = nil) {
+        isDialogueBlocking = true
+        hud?.showEndingCodex(initialSelection: initial)
+    }
+
+    func returnToVillageAfterEnding() {
+        let prog = GameProgress.shared
+        // Đảm bảo người chơi không bao giờ kẹt vòng lặp thua do Lòng Dân quá thấp sau khi xem Kết Cục Thua
+        if prog.morale < 30 {
+            prog.morale = 30
+        }
+        prog.consecutiveDefeats = 0
+        enterMode(.village)
+    }
+
+    // MARK: - Chọn 18 Chiến Trường Tăng Tiến Độ Khó (Mở Khóa Tuần Tự)
 
     func openBattleSelectionDialogue() {
         isDialogueBlocking = true
@@ -706,21 +779,58 @@ extension World3DController {
         let start = page * perPage
         let end = min(BattleStage3D.all.count, start + perPage)
         var choices: [DialogueChoice] = []
+        var previewLines: [String] = []
         for idx in start..<end {
             let st = BattleStage3D.stage(at: idx)
-            let stars = String(repeating: "★", count: prog.stars(for: idx))
-            let label = "\(idx). \(st.shortTitle) \(stars)"
-            choices.append(DialogueChoice(id: "battle_\(idx)", title: label, isPrimary: true))
+            let prof = StageDifficultyProfile.profile(for: idx)
+            let unlocked = prog.isStageUnlocked(idx)
+            let starCount = prog.stars(for: idx)
+            let stars = starCount > 0 ? " " + String(repeating: "★", count: starCount) : ""
+            let prefix = unlocked ? "\(idx)." : "🔒\(idx)."
+            let label = "\(prefix) \(st.shortTitle)\(stars)"
+            choices.append(DialogueChoice(id: "battle_\(idx)", title: label, isPrimary: unlocked && starCount == 0))
+            previewLines.append("• Trận \(idx) [\(prof.tier.badgeText) · Lv.\(prof.recommendedLevel)+]: \(prof.modifierTitle)")
         }
         choices.append(DialogueChoice(id: "battle_next_page", title: "Trang \(page + 1)/\(totalPages) ▶", isPrimary: false))
 
         let companionsStr = prog.selectedCompanions.map { $0.displayName }.joined(separator: ", ")
+        let body = "Đội hình: \(companionsStr) • Bạn đang Lv.\(prog.heroLevel).\n" + previewLines.joined(separator: "\n")
         hud?.showDialogue(DialoguePayload(
             speaker: "Cổng Xuất Quân (\(prog.totalStars)/\(prog.maxPossibleStars) ★)",
             portrait: .hero,
-            text: "Chương hiện tại: \(prog.currentChapter.title).\nTướng đồng hành: \(companionsStr). Chọn chiến trường 3D để xuất kích:",
+            text: body,
             choices: choices
         ))
+    }
+
+    func attemptLaunchStage(_ idx: Int, bypassWarning: Bool = false) {
+        let prog = GameProgress.shared
+        guard prog.isStageUnlocked(idx) else {
+            AudioManager.shared.play(.playerHurt, volume: 0.5)
+            hud?.showBanner("🔒 Trận \(idx) Chưa Mở Khóa", subtitle: "Hãy chinh phục Trận \(max(0, idx - 1)) trước để tiến lên độ khó cao hơn!")
+            if mode != .menu {
+                showFloating3D("🔒 Vượt Trận \(max(0, idx - 1)) trước!", at: SCNVector3(heroX, 2.2, heroZ), color: .orange, big: true)
+            }
+            return
+        }
+        let prof = StageDifficultyProfile.profile(for: idx)
+        if !bypassWarning && prog.heroLevel + 2 < prof.recommendedLevel && prog.stars(for: idx) == 0 {
+            pendingWarningStageIndex = idx
+            isDialogueBlocking = true
+            let st = BattleStage3D.stage(at: idx)
+            hud?.showDialogue(DialoguePayload(
+                speaker: "⚠ CẢNH BÁO ĐỘ KHÓ CAO",
+                portrait: .buiThiXuan,
+                text: "[\(st.title)] thuộc \(prof.tier.badgeText) (Đề nghị Lv.\(prof.recommendedLevel), bạn đang Lv.\(prog.heroLevel))!\nĐặc tính: \(prof.modifierSummary)\nNếu thất bại sẽ mất Lòng Dân và có thể kích hoạt Kết Cục Thất Bại. Vẫn xuất quân chứ?",
+                choices: [
+                    DialogueChoice(id: "confirm_hard_battle", title: "⚔ Vẫn Xuất Quân!", isPrimary: true),
+                    DialogueChoice(id: "open_battles", title: "◀ Chọn Trận Khác", isPrimary: false),
+                    DialogueChoice(id: "close", title: "🏡 Ở Lại Luyện Cấp", isPrimary: false)
+                ]
+            ))
+            return
+        }
+        enterMode(.battle(levelIndex: idx))
     }
 
     // MARK: - Cây Kỹ Năng (7 Chủ Động · 8 Bị Động · 4 Tuyệt Kỹ · 4 Đời Sống)
@@ -914,11 +1024,11 @@ extension World3DController {
         hud?.showDialogue(DialoguePayload(
             speaker: "Làng Tây Sơn • \(ch.title)",
             portrait: .nguyenNhac,
-            text: "Ngày \(prog.dayOfSeason) \(prog.season.name) (\(prog.weather.displayName)) • Lòng Dân: \(prog.morale) • Cổ Vật: \(prog.unlockedRelicsCount)/5 • Sao: \(prog.totalStars)/\(prog.maxPossibleStars) ★.\(sqReady)",
+            text: "Ngày \(prog.dayOfSeason) \(prog.season.name) • Lòng Dân: \(prog.morale) • Long Khí: \(prog.dragonQi) • Cổ Vật: \(prog.unlockedRelicsCount)/\(HistoricalRelic.allCases.count) • Kết Cục: \(prog.unlockedEndings.count)/8.\(sqReady)",
             choices: [
                 DialogueChoice(id: "open_quest_map", title: sqReady.isEmpty ? "🗺 Bản Đồ & NV" : "🗺 Bản Đồ (🎁NV!)", isPrimary: true),
-                DialogueChoice(id: "open_skills_active", title: "⚔ Kỹ Năng (\(prog.skillPoints)SP)", isPrimary: true),
-                DialogueChoice(id: "open_relics", title: "🏺 Cổ Vật (\(prog.unlockedRelicsCount)/5)", isPrimary: false),
+                DialogueChoice(id: "open_mythic_shrine", title: "🐉 Huyền Sử & Tứ Linh", isPrimary: true),
+                DialogueChoice(id: "open_endings", title: "📜 Kết Cục (\(prog.unlockedEndings.count)/8)", isPrimary: false),
                 DialogueChoice(id: "to_menu", title: "Về Menu Chính", isPrimary: false)
             ]
         ))
@@ -950,7 +1060,7 @@ extension World3DController {
         ))
     }
 
-    // MARK: - Kết Thúc Trận Chiến
+    // MARK: - Kết Thúc Trận Chiến (Kết Cục Thắng / Thua + Huyền Sử Điện Ảnh!)
 
     func finishBattle(won: Bool) {
         guard !battleFinished else { return }
@@ -961,6 +1071,7 @@ extension World3DController {
 
         let prog = GameProgress.shared
         let st = BattleStage3D.stage(at: currentStageIndex)
+        let prof = StageDifficultyProfile.profile(for: currentStageIndex)
 
         if won {
             collectAllRemainingLootDrops()
@@ -978,35 +1089,70 @@ extension World3DController {
             prog.skillPoints += spGain
             prog.morale += 6
             _ = prog.recordSideQuestProgress(.winBattle)
+            for g in prog.selectedCompanions { _ = prog.addCompanionBond(g, points: 15) }
+
+            let victoryEnding = prog.evaluateVictoryEnding(stageIndex: currentStageIndex)
             syncHUDImmediately()
 
             let starStr = String(repeating: "★", count: stars) + String(repeating: "☆", count: 3 - stars)
-            let spStr = spGain > 0 ? " • +\(spGain) ★SP" : ""
-            for g in prog.selectedCompanions { _ = prog.addCompanionBond(g, points: 15) }
-            var relicNote = ""
-            if firstClear, let unlockedRelic = HistoricalRelic.allCases.first(where: { $0.unlockStageIndex == currentStageIndex }) {
-                relicNote = "\n🏺 MỞ CỔ VẬT: \(unlockedRelic.icon) \(unlockedRelic.title) (\(unlockedRelic.bonusSummary))!"
+            let nextIdx: Int? = (currentStageIndex + 1 < BattleStage3D.all.count) ? (currentStageIndex + 1) : nil
+
+            // Nếu là mốc Kết Cục Chiến Thắng lớn (Trận 10 Thăng Long, Trận 14 Biển Đông, Trận 17 Thiên Đàn Huyền Sử) -> Mở màn hình Kết Cục Điện Ảnh!
+            if let ending = victoryEnding {
+                let summary = "\(st.shortTitle) \(starStr) • +\(silverGain)B +\(prof.victoryDragonQiGain) Long Khí"
+                hud?.showEndingCinematic(ending: ending, stageSummary: summary, nextStageIndex: nextIdx)
+                return
             }
-            var choices = [DialogueChoice(id: "to_village", title: "🏡 Về Làng Nhận Thưởng", isPrimary: true)]
-            if currentStageIndex + 1 < BattleStage3D.all.count {
-                choices.append(DialogueChoice(id: "battle_\(currentStageIndex + 1)", title: "⚔ Trận Tiếp Theo", isPrimary: true))
+
+            let spStr = spGain > 0 ? " • +\(spGain) ★SP" : ""
+            var unlockNotes: [String] = []
+            if firstClear, let unlockedRelic = HistoricalRelic.allCases.first(where: { $0.unlockStageIndex == currentStageIndex }) {
+                unlockNotes.append("🏺 Cổ Vật: \(unlockedRelic.icon) \(unlockedRelic.title)")
+            }
+            if firstClear, let unlockedSpirit = SacredSpiritBlessing.allCases.first(where: { $0.unlockStageRequired == currentStageIndex }) {
+                if prog.equippedSpirit == nil { prog.equippedSpirit = unlockedSpirit }
+                unlockNotes.append("🐉 Mở Tứ Linh: \(unlockedSpirit.icon) \(unlockedSpirit.title)!")
+            }
+            if firstClear, let nIdx = nextIdx {
+                let nextProf = StageDifficultyProfile.profile(for: nIdx)
+                unlockNotes.append("🔓 Mở Trận \(nIdx) [\(nextProf.tier.badgeText) · Lv.\(nextProf.recommendedLevel)+]")
+            }
+            let extraStr = unlockNotes.isEmpty ? "" : "\n" + unlockNotes.joined(separator: " • ")
+
+            var choices = [DialogueChoice(id: "to_village", title: "🏡 Về Làng", isPrimary: true)]
+            if let nIdx = nextIdx {
+                choices.append(DialogueChoice(id: "battle_\(nIdx)", title: "⚔ Trận \(nIdx) Kế Tiếp", isPrimary: true))
             }
             choices.append(DialogueChoice(id: "retry_battle", title: "Đánh Lại", isPrimary: false))
 
             hud?.showDialogue(DialoguePayload(
-                speaker: "ĐẠI THẮNG!  \(starStr)",
+                speaker: "ĐẠI THẮNG!  \(starStr)  (\(prof.tier.badgeText))",
                 portrait: .hero,
-                text: "Chiến công lẫy lừng tại \(st.shortTitle)! Điểm: \(battleScore) • Combo: \(battleMaxCombo)x · +15 Tình Nghĩa Tướng.\nChiến lợi phẩm: +\(silverGain) Bạc • +\(st.rewardRice) Lúa • +6 Lòng Dân\(spStr)!\(relicNote)",
+                text: "\(prof.victoryOutcomeText)\nThưởng: +\(silverGain)B • +\(st.rewardRice)L • +\(prof.victoryDragonQiGain) Long Khí\(spStr).\(extraStr)",
                 choices: choices
             ))
         } else {
+            let defeatEnding = prog.evaluateDefeatEnding(stageIndex: currentStageIndex)
+            syncHUDImmediately()
+
+            // Nếu thua ở ải quyết định (Phương Nam, Thăng Long, Huyền Sử) hoặc Lòng Dân sụp đổ -> Mở màn hình Kết Cục Thất Bại Điện Ảnh!
+            if let ending = defeatEnding {
+                let summary = "Thất thủ tại \(st.shortTitle) (\(prof.tier.badgeText)) • -\(prof.defeatMoralePenalty) Lòng Dân"
+                hud?.showEndingCinematic(ending: ending, stageSummary: summary, nextStageIndex: nil)
+                return
+            }
+
+            let levelHint = prog.heroLevel < prof.recommendedLevel
+                ? "Mẹo: Trận này đề nghị Lv.\(prof.recommendedLevel) (bạn đang Lv.\(prog.heroLevel)) — hãy cày ải, rèn giáp và dùng Tứ Linh!"
+                : "Mẹo: Dùng Phản Kiếm, Lướt né vòng cảnh báo đỏ và mang thêm Bánh Tét / Tướng Đồng Hành!"
             hud?.showDialogue(DialoguePayload(
-                speaker: "Tạm Rút Quân",
+                speaker: "THẤT TRẬN • \(st.shortTitle) (-\(prof.defeatMoralePenalty) Lòng Dân)",
                 portrait: .buiThiXuan,
-                text: "Đừng nản chí! Hãy rút về Làng Tây Sơn trồng lúa, học thêm Võ Kỹ & Bị Động, rèn bộ giáp mới và chọn Tướng đồng hành mạnh hơn rồi quay lại phục thù!",
+                text: "\(prof.defeatOutcomeText)\n\(levelHint)",
                 choices: [
-                    DialogueChoice(id: "to_village", title: "🏡 Về Làng Tây Sơn", isPrimary: true),
-                    DialogueChoice(id: "retry_battle", title: "⚔ Đánh Lại Ngay", isPrimary: false)
+                    DialogueChoice(id: "retry_battle", title: "⚔ Phục Thù Ngay", isPrimary: true),
+                    DialogueChoice(id: "to_village", title: "🏡 Về Làng Rèn Binh", isPrimary: true),
+                    DialogueChoice(id: "open_endings", title: "📜 Sổ Kết Cục (\(prog.unlockedEndings.count)/8)", isPrimary: false)
                 ]
             ))
         }
@@ -1023,7 +1169,28 @@ extension World3DController {
         }
 
         if id.hasPrefix("battle_"), let idx = Int(id.replacingOccurrences(of: "battle_", with: "")) {
-            enterMode(.battle(levelIndex: idx))
+            attemptLaunchStage(idx)
+            return
+        }
+
+        if id.hasPrefix("spirit_") {
+            let raw = id.replacingOccurrences(of: "spirit_", with: "")
+            if let sp = SacredSpiritBlessing(rawValue: raw) {
+                if prog.isSpiritUnlocked(sp) {
+                    let oldMax = max(1, prog.maxPlayerHealth)
+                    let hpRatio = Double(heroHP) / Double(oldMax)
+                    prog.equippedSpirit = sp
+                    heroRig?.applySpiritOrb(sp)
+                    heroHP = min(prog.maxPlayerHealth, max(1, Int(round(hpRatio * Double(prog.maxPlayerHealth)))))
+                    AudioManager.shared.play(.morningChime, volume: 0.90)
+                    spawn3DSparks(at: SCNVector3(heroX, 1.4, heroZ), color: sp.auraColor, count: 14)
+                    showFloating3D("\(sp.icon) Hộ Mệnh: \(sp.title)!", at: SCNVector3(heroX, 2.2, heroZ), color: sp.auraColor, big: true)
+                    syncHUDImmediately()
+                } else {
+                    showFloating3D("🔒 Thắng Trận \(sp.unlockStageRequired) để mở!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+                }
+            }
+            openSacredSpiritsDialogue()
             return
         }
 
@@ -1308,6 +1475,56 @@ extension World3DController {
             enterMode(.menu)
         case "open_battles":
             openBattleSelectionDialogue()
+        case "confirm_hard_battle":
+            if let idx = pendingWarningStageIndex {
+                pendingWarningStageIndex = nil
+                attemptLaunchStage(idx, bypassWarning: true)
+            }
+        case "open_mythic_shrine":
+            openMythicShrineDialogue()
+        case "open_spirits":
+            openSacredSpiritsDialogue()
+        case "open_endings":
+            openEndingCodex()
+        case "open_dilemma":
+            if let dil = activeMythicDilemma ?? prog.nextAvailableDilemma() {
+                openMythicDilemmaDialogue(dil)
+            } else {
+                openMythicShrineDialogue()
+            }
+        case "dilemma_noble", "dilemma_ruthless":
+            if let dil = activeMythicDilemma {
+                let noble = (id == "dilemma_noble")
+                let resultText = prog.resolveDilemma(dil, noble: noble)
+                activeMythicDilemma = nil
+                AudioManager.shared.play(noble ? .morningChime : .bossSlam, volume: 0.90)
+                spawn3DSparks(at: SCNVector3(heroX, 1.6, heroZ), color: noble ? StardewHUDScene.goldAccent : .red, count: 16)
+                syncHUDImmediately()
+                hud?.showDialogue(DialoguePayload(
+                    speaker: "⚖ Thiên Mệnh Đã Định (\(prog.destinyAlignment.title))",
+                    portrait: dil.portrait,
+                    text: "\(resultText)\nHiện tại — Lòng Dân: \(prog.morale)/100 • Long Khí: \(prog.dragonQi)/100 • ★SP: \(prog.skillPoints).",
+                    choices: [
+                        DialogueChoice(id: "open_mythic_shrine", title: "🐉 Về Miếu Huyền Sử", isPrimary: true),
+                        DialogueChoice(id: "close", title: "Tiếp Tục Hành Trình", isPrimary: false)
+                    ]
+                ))
+            } else {
+                closeDialogue()
+            }
+        case "pray_dragon_vein":
+            if prog.silver >= 35 {
+                prog.silver -= 35
+                prog.dragonQi += 10
+                prog.morale += 4
+                AudioManager.shared.play(.morningChime, volume: 0.90)
+                spawn3DSparks(at: SCNVector3(heroX, 1.5, heroZ), color: UIColor(red: 0.34, green: 0.96, blue: 0.80, alpha: 1), count: 14)
+                showFloating3D("🐉 +10 Long Khí  +4 Lòng Dân!", at: SCNVector3(heroX, 2.2, heroZ), color: StardewHUDScene.goldAccent, big: true)
+                syncHUDImmediately()
+            } else {
+                showFloating3D("Cần 35 Bạc!", at: SCNVector3(heroX, 2.0, heroZ), color: .orange)
+            }
+            openMythicShrineDialogue()
         case "battle_next_page":
             battleMenuPage += 1
             openBattleSelectionDialogue()

@@ -51,6 +51,7 @@ final class QuestMapOverlay: SKNode {
 
     private static let villagePins: [VillagePin] = [
         VillagePin(id: "dinh_lang", icon: "🏛", name: "Đình Làng", detail: "Nguyễn Nhạc (Nhiệm Vụ · Nộp Lúa) & Ba Mộc (Nâng Công Trình)", worldX: 0.2, worldZ: -7.8, travelX: 0.2, travelZ: -4.2, color: UIColor(red: 0.86, green: 0.22, blue: 0.16, alpha: 1)),
+        VillagePin(id: "mieu_huyen_su", icon: "🐉", name: "Miếu Huyền Sử", detail: "Đàn Tứ Linh — Tứ Linh Hộ Mệnh, Chọn Thiên Mệnh & Sổ 8 Kết Cục!", worldX: -3.4, worldZ: -6.8, travelX: -3.4, travelZ: -4.4, color: UIColor(red: 0.18, green: 0.76, blue: 0.64, alpha: 1)),
         VillagePin(id: "vo_duong", icon: "⚔", name: "Võ Đường", detail: "Bùi Thị Xuân (Hồi Phục · Học Võ Kỹ/Tuyệt Kỹ) & Trần Quang Diệu", worldX: -8.0, worldZ: -6.6, travelX: -6.6, travelZ: -3.4, color: UIColor(red: 0.78, green: 0.18, blue: 0.28, alpha: 1)),
         VillagePin(id: "truong_hoc", icon: "📖", name: "Trường Học", detail: "Cụ Đồ Nghĩa — Sử Ký Tây Sơn, Học Bị Động & ★SP", worldX: -13.8, worldZ: -6.2, travelX: -12.0, travelZ: -3.2, color: UIColor(red: 0.22, green: 0.34, blue: 0.66, alpha: 1)),
         VillagePin(id: "tau_ngua", icon: "🐴", name: "Tàu Ngựa", detail: "5 Thú Cưỡi 3D (từ Ngựa Nâu tới Hỏa Long Kỳ Lân)", worldX: -13.4, worldZ: -2.4, travelX: -10.8, travelZ: -2.4, color: UIColor(red: 0.62, green: 0.36, blue: 0.16, alpha: 1)),
@@ -71,7 +72,7 @@ final class QuestMapOverlay: SKNode {
         VillagePin(id: "thung_lung", icon: "🌾", name: "Cổng Thung Lũng", detail: "Cột Chuyển Khu Đông Nam — Sang Thung Lũng Lúa Vàng cày EXP & săn Mini-Boss!", worldX: 14.2, worldZ: 6.0, travelX: 11.8, travelZ: 5.4, color: UIColor(red: 0.88, green: 0.72, blue: 0.18, alpha: 1))
     ]
 
-    // Tọa độ tương đối 15 Chiến Trường trên bản đồ chiến dịch Đại Việt (Trung Bộ -> Nam Bộ -> Bắc Bộ & Biển Đông)
+    // Tọa độ tương đối 18 Chiến Trường trên bản đồ chiến dịch & Huyền Sử Đại Việt
     private static let campaignPins: [CampaignPin] = [
         CampaignPin(stageIndex: 0,  normX: 0.42, normY: 0.44), // Làng Tây Sơn
         CampaignPin(stageIndex: 1,  normX: 0.54, normY: 0.49), // Đồn Bình Định
@@ -80,14 +81,17 @@ final class QuestMapOverlay: SKNode {
         CampaignPin(stageIndex: 4,  normX: 0.60, normY: 0.31), // Phú Yên
         CampaignPin(stageIndex: 5,  normX: 0.44, normY: 0.21), // Gia Định
         CampaignPin(stageIndex: 6,  normX: 0.28, normY: 0.13), // Rạch Gầm – Xoài Mút
-        CampaignPin(stageIndex: 7,  normX: 0.52, normY: 0.72), // Đồn Hà Hồi
-        CampaignPin(stageIndex: 8,  normX: 0.40, normY: 0.79), // Ngọc Hồi
-        CampaignPin(stageIndex: 9,  normX: 0.58, normY: 0.85), // Gò Đống Đa
-        CampaignPin(stageIndex: 10, normX: 0.46, normY: 0.92), // Kinh Thành Thăng Long
-        CampaignPin(stageIndex: 11, normX: 0.78, normY: 0.41), // Cửa Biển Thị Nại
+        CampaignPin(stageIndex: 7,  normX: 0.52, normY: 0.71), // Đồn Hà Hồi
+        CampaignPin(stageIndex: 8,  normX: 0.40, normY: 0.78), // Ngọc Hồi
+        CampaignPin(stageIndex: 9,  normX: 0.58, normY: 0.84), // Gò Đống Đa
+        CampaignPin(stageIndex: 10, normX: 0.46, normY: 0.91), // Kinh Thành Thăng Long
+        CampaignPin(stageIndex: 11, normX: 0.78, normY: 0.40), // Cửa Biển Thị Nại
         CampaignPin(stageIndex: 12, normX: 0.48, normY: 0.59), // Kinh Đô Phú Xuân
         CampaignPin(stageIndex: 13, normX: 0.34, normY: 0.66), // Sông Gianh & Đèo Ngang
-        CampaignPin(stageIndex: 14, normX: 0.77, normY: 0.20)  // Trấn Ải Biển Đông
+        CampaignPin(stageIndex: 14, normX: 0.77, normY: 0.20), // Trấn Ải Biển Đông
+        CampaignPin(stageIndex: 15, normX: 0.75, normY: 0.82), // Huyền Sử I: Đàn Nam Giao
+        CampaignPin(stageIndex: 16, normX: 0.81, normY: 0.58), // Huyền Sử II: Ngũ Hành Sơn
+        CampaignPin(stageIndex: 17, normX: 0.21, normY: 0.88)  // Huyền Sử III: Thiên Đàn Hồng Bàng
     ]
 
     func present(inSize size: CGSize, heroX: Float, heroZ: Float, isInVillage: Bool, initialTab: MapTab? = nil) {
@@ -171,7 +175,7 @@ final class QuestMapOverlay: SKNode {
 
         // --- Thanh Tiêu Đề + 2 Tab + Nút Đóng ---
         let headerY = panelH / 2 - 24
-        let title = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let title = SKLabelNode(fontNamed: VNFont.heavy)
         title.text = "🗺 BẢN ĐỒ & NHIỆM VỤ TÂY SƠN"
         title.fontSize = 14.5
         title.fontColor = StardewHUDScene.crimson
@@ -193,7 +197,7 @@ final class QuestMapOverlay: SKNode {
         closeBtn.lineWidth = 1.6
         closeBtn.position = closeLocal
         panel.addChild(closeBtn)
-        let closeLbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let closeLbl = SKLabelNode(fontNamed: VNFont.heavy)
         closeLbl.text = "✕"
         closeLbl.fontSize = 13
         closeLbl.fontColor = .white
@@ -236,13 +240,6 @@ final class QuestMapOverlay: SKNode {
         let w = size.width
         let h = size.height
 
-        // Nền đồng cỏ bản đồ cổ + viền gỗ đậm
-        let bg = SKShapeNode(rectOf: size, cornerRadius: 10)
-        bg.fillColor = UIColor(red: 0.78, green: 0.85, blue: 0.62, alpha: 1)
-        bg.strokeColor = StardewHUDScene.oakDark
-        bg.lineWidth = 2.0
-        holder.addChild(bg)
-
         func mapPoint(wx: Float, wz: Float) -> CGPoint {
             let nx = CGFloat((wx + 16.5) / 33.0)
             let nz = CGFloat((wz + 9.5) / 21.0)
@@ -251,47 +248,55 @@ final class QuestMapOverlay: SKNode {
             return CGPoint(x: px, y: py)
         }
 
-        // Dải núi rừng phía Bắc (màu xanh rêu mềm)
-        let northForest = SKSpriteNode(color: UIColor(red: 0.44, green: 0.64, blue: 0.36, alpha: 0.45), size: CGSize(width: w - 8, height: 26))
-        northForest.position = CGPoint(x: 0, y: h / 2 - 16)
-        holder.addChild(northForest)
+        // Tranh bản đồ Làng Tây Sơn vẽ hội họa độ nét cao (đồng cỏ chuyển sắc, núi rừng Bắc, sông uốn & 12 ô lúa vàng!)
+        let mapTex = QuestMapOverlay.makeVillageCanvasTexture(size: size)
+        let mapSprite = SKSpriteNode(texture: mapTex, size: size)
+        mapSprite.zPosition = 0
+        holder.addChild(mapSprite)
 
-        // Dòng sông phía Nam + cây cầu gỗ
-        let riverPt = mapPoint(wx: 0, wz: 10.3)
-        let riverBand = SKSpriteNode(color: UIColor(red: 0.24, green: 0.62, blue: 0.82, alpha: 0.88), size: CGSize(width: w - 8, height: 24))
-        riverBand.position = CGPoint(x: 0, y: riverPt.y)
-        holder.addChild(riverBand)
+        let frame = SKShapeNode(rectOf: size, cornerRadius: 10)
+        frame.fillColor = .clear
+        frame.strokeColor = StardewHUDScene.oakDark
+        frame.lineWidth = 2.4
+        frame.zPosition = 2
+        holder.addChild(frame)
 
-        let bridgePt = mapPoint(wx: 0.4, wz: 10.3)
-        let bridgeRect = SKSpriteNode(color: UIColor(red: 0.64, green: 0.36, blue: 0.16, alpha: 1), size: CGSize(width: 22, height: 26))
-        bridgeRect.position = bridgePt
-        holder.addChild(bridgeRect)
+        // Đường dẫn ánh sáng vàng nối từ vị trí của bạn tới địa điểm đang chọn!
+        if isInVillage, let selPin = QuestMapOverlay.villagePins.first(where: { $0.id == selectedVillagePinID }) {
+            let fromPt = mapPoint(wx: heroX, wz: heroZ)
+            let toPt = mapPoint(wx: selPin.worldX, wz: selPin.worldZ)
+            let guidePath = UIBezierPath()
+            guidePath.move(to: fromPt)
+            guidePath.addLine(to: toPt)
+            let guideLine = SKShapeNode(path: guidePath.cgPath)
+            guideLine.strokeColor = StardewHUDScene.goldAccent.withAlphaComponent(0.85)
+            guideLine.lineWidth = 2.2
+            guideLine.zPosition = 4
+            holder.addChild(guideLine)
+        }
 
-        // Đường đất chữ thập trong làng
-        let roadH = SKSpriteNode(color: UIColor(red: 0.86, green: 0.72, blue: 0.48, alpha: 0.92), size: CGSize(width: w - 24, height: 14))
-        roadH.position = CGPoint(x: 0, y: mapPoint(wx: 0, wz: -0.2).y)
-        holder.addChild(roadH)
-
-        let roadV = SKSpriteNode(color: UIColor(red: 0.86, green: 0.72, blue: 0.48, alpha: 0.92), size: CGSize(width: 14, height: h - 38))
-        roadV.position = CGPoint(x: mapPoint(wx: 0.2, wz: 0).x, y: 2)
-        holder.addChild(roadV)
-
-        // Khối 12 ô ruộng lúa
-        let farmPt = mapPoint(wx: -5.2, wz: 3.8)
-        let farmBox = SKShapeNode(rectOf: CGSize(width: 68, height: 42), cornerRadius: 4)
-        farmBox.fillColor = UIColor(red: 0.56, green: 0.40, blue: 0.22, alpha: 0.65)
-        farmBox.strokeColor = UIColor(red: 0.92, green: 0.76, blue: 0.26, alpha: 0.8)
-        farmBox.lineWidth = 1.2
-        farmBox.position = farmPt
-        holder.addChild(farmBox)
-
-        // La bàn nhỏ góc trên trái bản đồ
-        let compass = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        // La bàn cổ & chú thích gọn nhẹ góc bản đồ
+        let compass = SKLabelNode(fontNamed: VNFont.heavy)
         compass.text = "🧭 B↑"
         compass.fontSize = 9.5
-        compass.fontColor = StardewHUDScene.oakDark.withAlphaComponent(0.75)
+        compass.fontColor = StardewHUDScene.oakDark.withAlphaComponent(0.85)
         compass.position = CGPoint(x: -w / 2 + 24, y: h / 2 - 14)
+        compass.zPosition = 8
         holder.addChild(compass)
+
+        let legendBg = SKShapeNode(rectOf: CGSize(width: 176, height: 14), cornerRadius: 5)
+        legendBg.fillColor = UIColor(red: 0.14, green: 0.08, blue: 0.04, alpha: 0.72)
+        legendBg.strokeColor = StardewHUDScene.goldAccent.withAlphaComponent(0.45)
+        legendBg.lineWidth = 0.8
+        legendBg.position = CGPoint(x: w / 2 - 96, y: h / 2 - 13)
+        legendBg.zPosition = 8
+        holder.addChild(legendBg)
+        let legendLbl = SKLabelNode(fontNamed: VNFont.bold)
+        legendLbl.text = "🔴 NV Chính  🟢 NV Ngày  🔵 Bạn"
+        legendLbl.fontSize = 7.4
+        legendLbl.fontColor = UIColor(red: 1.0, green: 0.95, blue: 0.82, alpha: 1)
+        legendLbl.verticalAlignmentMode = .center
+        legendBg.addChild(legendLbl)
 
         let mainQuestPin = activeMainQuestVillagePinID()
         let sideQuestPin = activeSideQuestVillagePinID()
@@ -325,7 +330,7 @@ final class QuestMapOverlay: SKNode {
             dot.zPosition = isSelected ? 12 : 6
             holder.addChild(dot)
 
-            let ico = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            let ico = SKLabelNode(fontNamed: VNFont.bold)
             ico.text = pin.icon
             ico.fontSize = isSelected ? 11.5 : 10.0
             ico.verticalAlignmentMode = .center
@@ -340,7 +345,7 @@ final class QuestMapOverlay: SKNode {
                 qBadge.position = CGPoint(x: 9, y: 9)
                 qBadge.zPosition = 3
                 dot.addChild(qBadge)
-                let ex = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+                let ex = SKLabelNode(fontNamed: VNFont.heavy)
                 ex.text = "!"
                 ex.fontSize = 8.5
                 ex.fontColor = StardewHUDScene.goldAccent
@@ -357,7 +362,7 @@ final class QuestMapOverlay: SKNode {
             lblBg.zPosition = isSelected ? 11 : 5
             holder.addChild(lblBg)
 
-            let lbl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            let lbl = SKLabelNode(fontNamed: VNFont.bold)
             lbl.text = pin.name
             lbl.fontSize = 7.4
             lbl.fontColor = isSelected ? StardewHUDScene.goldAccent : .white
@@ -381,7 +386,7 @@ final class QuestMapOverlay: SKNode {
             heroDot.run(.repeatForever(.sequence([.scale(to: 1.25, duration: 0.5), .scale(to: 1.0, duration: 0.5)])))
             holder.addChild(heroDot)
 
-            let youTag = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            let youTag = SKLabelNode(fontNamed: VNFont.heavy)
             youTag.text = "★ Bạn"
             youTag.fontSize = 8.2
             youTag.fontColor = UIColor(red: 0.06, green: 0.24, blue: 0.42, alpha: 1)
@@ -397,41 +402,34 @@ final class QuestMapOverlay: SKNode {
         let prog = GameProgress.shared
         let ch = prog.currentChapter
 
-        // Nền biển Đông xanh cổ điển + dải đất chữ S Đại Việt
-        let sea = SKShapeNode(rectOf: size, cornerRadius: 10)
-        sea.fillColor = UIColor(red: 0.62, green: 0.78, blue: 0.80, alpha: 1)
-        sea.strokeColor = StardewHUDScene.oakDark
-        sea.lineWidth = 2.0
-        holder.addChild(sea)
+        // Tranh bản đồ cổ Sơn Hà Đại Việt (Biển Đông gợn sóng, dãy Trường Sơn, Sông Hồng, Sông Tiền & hào quang Huyền Sử!)
+        let campaignTex = QuestMapOverlay.makeCampaignCanvasTexture(size: size)
+        let mapSprite = SKSpriteNode(texture: campaignTex, size: size)
+        mapSprite.zPosition = 0
+        holder.addChild(mapSprite)
 
-        let landPath = UIBezierPath()
-        landPath.move(to: CGPoint(x: -w * 0.24, y: h * 0.46))
-        landPath.addQuadCurve(to: CGPoint(x: w * 0.16, y: h * 0.42), controlPoint: CGPoint(x: 0, y: h * 0.48))
-        landPath.addQuadCurve(to: CGPoint(x: w * 0.24, y: -h * 0.04), controlPoint: CGPoint(x: w * 0.28, y: h * 0.16))
-        landPath.addQuadCurve(to: CGPoint(x: -w * 0.18, y: -h * 0.42), controlPoint: CGPoint(x: w * 0.14, y: -h * 0.34))
-        landPath.addQuadCurve(to: CGPoint(x: -w * 0.28, y: -h * 0.28), controlPoint: CGPoint(x: -w * 0.28, y: -h * 0.40))
-        landPath.addQuadCurve(to: CGPoint(x: -w * 0.06, y: h * 0.12), controlPoint: CGPoint(x: -w * 0.12, y: -h * 0.05))
-        landPath.addQuadCurve(to: CGPoint(x: -w * 0.24, y: h * 0.46), controlPoint: CGPoint(x: -w * 0.26, y: h * 0.28))
-        landPath.close()
+        let border = SKShapeNode(rectOf: size, cornerRadius: 10)
+        border.fillColor = .clear
+        border.strokeColor = StardewHUDScene.oakDark
+        border.lineWidth = 2.4
+        border.zPosition = 2
+        holder.addChild(border)
 
-        let land = SKShapeNode(path: landPath.cgPath)
-        land.fillColor = UIColor(red: 0.87, green: 0.82, blue: 0.62, alpha: 1)
-        land.strokeColor = StardewHUDScene.oakDark.withAlphaComponent(0.55)
-        land.lineWidth = 1.6
-        holder.addChild(land)
-
-        // Nhãn 3 miền Bắc - Trung - Nam tinh tế
-        let regionLabels: [(String, CGFloat, CGFloat)] = [
-            ("BẮC HÀ", -w * 0.34, h * 0.34),
-            ("TÂY SƠN · TRUNG BỘ", -w * 0.30, 0),
-            ("NAM BỘ", -w * 0.34, -h * 0.30)
+        // Nhãn 3 miền & Biển Đông cổ điển
+        let regionLabels: [(String, CGFloat, CGFloat, UIColor)] = [
+            ("BẮC HÀ", -w * 0.35, h * 0.32, StardewHUDScene.oakDark.withAlphaComponent(0.62)),
+            ("TÂY SƠN · TRUNG BỘ", -w * 0.30, -2, StardewHUDScene.crimson.withAlphaComponent(0.68)),
+            ("NAM BỘ", -w * 0.34, -h * 0.32, StardewHUDScene.oakDark.withAlphaComponent(0.62)),
+            ("BIỂN ĐÔNG", w * 0.31, -h * 0.34, UIColor(red: 0.14, green: 0.34, blue: 0.48, alpha: 0.72)),
+            ("✦ HUYỀN SỬ", w * 0.30, h * 0.39, UIColor(red: 0.48, green: 0.16, blue: 0.68, alpha: 0.85))
         ]
-        for (txt, rx, ry) in regionLabels {
-            let rLbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        for (txt, rx, ry, col) in regionLabels {
+            let rLbl = SKLabelNode(fontNamed: VNFont.heavy)
             rLbl.text = txt
-            rLbl.fontSize = 8.5
-            rLbl.fontColor = StardewHUDScene.oakDark.withAlphaComponent(0.55)
+            rLbl.fontSize = 8.0
+            rLbl.fontColor = col
             rLbl.position = CGPoint(x: rx, y: ry)
+            rLbl.zPosition = 3
             holder.addChild(rLbl)
         }
 
@@ -441,30 +439,45 @@ final class QuestMapOverlay: SKNode {
             return CGPoint(x: px, y: py)
         }
 
-        // Đường hành quân nối 11 chiến trường theo trình tự lịch sử
-        let routePath = UIBezierPath()
-        for (i, pin) in QuestMapOverlay.campaignPins.enumerated() {
+        // Đường hành quân Lịch Sử (0..14 màu đỏ son-vàng) và Tuyến Long Mạch Huyền Sử (14..17 màu tím ngọc!)
+        let histPath = UIBezierPath()
+        let mythicPath = UIBezierPath()
+        for pin in QuestMapOverlay.campaignPins {
             let pt = stagePoint(pin)
-            if i == 0 { routePath.move(to: pt) } else { routePath.addLine(to: pt) }
+            if pin.stageIndex <= 14 {
+                if pin.stageIndex == 0 { histPath.move(to: pt) } else { histPath.addLine(to: pt) }
+            }
+            if pin.stageIndex >= 14 {
+                if pin.stageIndex == 14 { mythicPath.move(to: pt) } else { mythicPath.addLine(to: pt) }
+            }
         }
-        let routeLine = SKShapeNode(path: routePath.cgPath)
-        routeLine.strokeColor = StardewHUDScene.crimson.withAlphaComponent(0.55)
-        routeLine.lineWidth = 2.0
-        routeLine.zPosition = 2
-        holder.addChild(routeLine)
+        let histLine = SKShapeNode(path: histPath.cgPath)
+        histLine.strokeColor = StardewHUDScene.crimson.withAlphaComponent(0.58)
+        histLine.lineWidth = 2.0
+        histLine.zPosition = 2
+        holder.addChild(histLine)
 
-        // Vẽ 11 ghim chiến trường lịch sử
+        let mythicLine = SKShapeNode(path: mythicPath.cgPath)
+        mythicLine.strokeColor = UIColor(red: 0.68, green: 0.28, blue: 0.94, alpha: 0.78)
+        mythicLine.lineWidth = 2.6
+        mythicLine.zPosition = 3
+        holder.addChild(mythicLine)
+
+        // Vẽ 18 ghim chiến trường lịch sử & Huyền Sử (viền màu theo bậc độ khó tăng dần!)
         for pin in QuestMapOverlay.campaignPins {
             let pt = stagePoint(pin)
             let st = BattleStage3D.stage(at: pin.stageIndex)
+            let prof = StageDifficultyProfile.profile(for: pin.stageIndex)
             let stars = prog.stars(for: pin.stageIndex)
-            let isQuestTarget = ch.requiredStages.contains(pin.stageIndex) && stars == 0
+            let unlocked = prog.isStageUnlocked(pin.stageIndex)
+            let isMythic = pin.stageIndex >= 15
+            let isQuestTarget = unlocked && ch.requiredStages.contains(pin.stageIndex) && stars == 0
             let isSelected = (pin.stageIndex == selectedStageIndex)
 
             if isQuestTarget {
                 let pulse = SKShapeNode(circleOfRadius: 14)
                 pulse.fillColor = .clear
-                pulse.strokeColor = StardewHUDScene.goldAccent
+                pulse.strokeColor = isMythic ? UIColor(red: 0.86, green: 0.48, blue: 1.0, alpha: 1) : StardewHUDScene.goldAccent
                 pulse.lineWidth = 2.4
                 pulse.position = pt
                 pulse.zPosition = 4
@@ -476,39 +489,242 @@ final class QuestMapOverlay: SKNode {
             }
 
             let fillCol: UIColor
-            if stars > 0 { fillCol = UIColor(red: 0.20, green: 0.64, blue: 0.34, alpha: 1) }
-            else if isQuestTarget { fillCol = UIColor(red: 0.90, green: 0.50, blue: 0.10, alpha: 1) }
-            else { fillCol = StardewHUDScene.crimson }
+            if !unlocked { fillCol = UIColor(red: 0.44, green: 0.42, blue: 0.40, alpha: 0.85) }
+            else if stars > 0 { fillCol = UIColor(red: 0.18, green: 0.62, blue: 0.34, alpha: 1) }
+            else { fillCol = prof.tier.badgeColor }
 
-            let dot = SKShapeNode(circleOfRadius: isSelected ? 12.5 : 10.5)
+            let dot = SKShapeNode(circleOfRadius: isSelected ? 12.2 : 9.8)
             dot.fillColor = fillCol
-            dot.strokeColor = isSelected ? .white : StardewHUDScene.goldAccent
-            dot.lineWidth = isSelected ? 2.4 : 1.2
+            dot.strokeColor = isSelected ? .white : (unlocked ? StardewHUDScene.goldAccent : UIColor(white: 0.7, alpha: 0.5))
+            dot.lineWidth = isSelected ? 2.5 : 1.3
             dot.position = pt
             dot.zPosition = isSelected ? 12 : 6
             holder.addChild(dot)
 
-            let num = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-            num.text = isQuestTarget ? "!" : "\(pin.stageIndex)"
-            num.fontSize = 10.5
+            let num = SKLabelNode(fontNamed: VNFont.heavy)
+            num.text = !unlocked ? "🔒" : (isQuestTarget ? "!" : "\(pin.stageIndex)")
+            num.fontSize = !unlocked ? 8.2 : 9.6
             num.fontColor = .white
             num.verticalAlignmentMode = .center
             dot.addChild(num)
 
-            let tag = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            let tag = SKLabelNode(fontNamed: VNFont.bold)
             tag.text = st.shortTitle + (stars > 0 ? " ★\(stars)" : "")
-            tag.fontSize = 7.6
-            tag.fontColor = isSelected ? StardewHUDScene.crimson : StardewHUDScene.oakDark
+            tag.fontSize = 7.2
+            tag.fontColor = !unlocked ? StardewHUDScene.oakDark.withAlphaComponent(0.45) : (isSelected ? StardewHUDScene.crimson : (isMythic ? UIColor(red: 0.42, green: 0.12, blue: 0.58, alpha: 1) : StardewHUDScene.oakDark))
             tag.horizontalAlignmentMode = .left
             tag.verticalAlignmentMode = .center
-            tag.position = CGPoint(x: pt.x + 14, y: pt.y)
+            tag.position = CGPoint(x: pt.x + 12, y: pt.y)
             tag.zPosition = isSelected ? 12 : 7
             holder.addChild(tag)
 
             registerHit(id: "cpin_\(pin.stageIndex)",
                         sceneCenter: CGPoint(x: sceneOrigin.x + pt.x, y: sceneOrigin.y + pt.y),
-                        size: CGSize(width: 36, height: 32))
+                        size: CGSize(width: 34, height: 30))
         }
+    }
+
+    // MARK: - Vẽ Tranh Bản Đồ Cổ Độ Nét Cao (Cached SKTexture)
+
+    private static var villageMapTexCache: [String: SKTexture] = [:]
+    private static var campaignMapTexCache: [String: SKTexture] = [:]
+
+    private static func makeVillageCanvasTexture(size: CGSize) -> SKTexture {
+        let key = "\(Int(size.width))x\(Int(size.height))"
+        if let cached = villageMapTexCache[key] { return cached }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let img = UIGraphicsImageRenderer(size: size, format: format).image { rc in
+            let g = rc.cgContext
+            let w = size.width, h = size.height
+            let cs = CGColorSpaceCreateDeviceRGB()
+
+            // Nền đồng cỏ xanh ấm chuyển sắc mềm kiểu bản đồ giấy da Stardew/Ghibli
+            if let grad = CGGradient(colorsSpace: cs, colors: [
+                UIColor(red: 0.72, green: 0.84, blue: 0.56, alpha: 1).cgColor,
+                UIColor(red: 0.84, green: 0.88, blue: 0.62, alpha: 1).cgColor,
+                UIColor(red: 0.74, green: 0.83, blue: 0.58, alpha: 1).cgColor
+            ] as CFArray, locations: [0, 0.55, 1]) {
+                g.drawLinearGradient(grad, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: h), options: [])
+            }
+
+            // Đồi núi & Rừng tre phía Bắc
+            UIColor(red: 0.42, green: 0.62, blue: 0.36, alpha: 0.52).setFill()
+            let northRidge = UIBezierPath()
+            northRidge.move(to: CGPoint(x: 0, y: 0))
+            northRidge.addLine(to: CGPoint(x: w, y: 0))
+            northRidge.addLine(to: CGPoint(x: w, y: 34))
+            northRidge.addQuadCurve(to: CGPoint(x: w * 0.5, y: 28), controlPoint: CGPoint(x: w * 0.75, y: 46))
+            northRidge.addQuadCurve(to: CGPoint(x: 0, y: 36), controlPoint: CGPoint(x: w * 0.25, y: 18))
+            northRidge.close()
+            northRidge.fill()
+
+            // Bụi cây vẽ tay viền 4 góc bản đồ
+            UIColor(red: 0.30, green: 0.52, blue: 0.25, alpha: 0.40).setFill()
+            for (tx, ty, r) in [(26, 24, 16), (56, 20, 14), (w - 30, 24, 16), (w - 64, 22, 13), (22, h - 46, 15), (w - 24, h - 48, 15)] as [(CGFloat, CGFloat, CGFloat)] {
+                g.fillEllipse(in: CGRect(x: tx - r, y: ty - r * 0.7, width: r * 2, height: r * 1.4))
+            }
+
+            // Đường đất vàng ấm có viền bóng mềm + Quảng trường đá tròn trung tâm
+            let roadY = h * 0.46
+            let roadX = w * 0.505
+            UIColor(red: 0.64, green: 0.48, blue: 0.28, alpha: 0.45).setFill()
+            g.fill(CGRect(x: 10, y: roadY - 10, width: w - 20, height: 20))
+            g.fill(CGRect(x: roadX - 10, y: 22, width: 20, height: h - 54))
+            UIColor(red: 0.90, green: 0.77, blue: 0.52, alpha: 0.96).setFill()
+            g.fill(CGRect(x: 12, y: roadY - 7, width: w - 24, height: 14))
+            g.fill(CGRect(x: roadX - 7, y: 24, width: 14, height: h - 58))
+
+            // Quảng trường đá lát trung tâm + sân Đình Làng
+            UIColor(red: 0.78, green: 0.74, blue: 0.64, alpha: 0.95).setFill()
+            g.fillEllipse(in: CGRect(x: roadX - 18, y: roadY - 16, width: 36, height: 32))
+            g.fill(CGRect(x: roadX - 34, y: h * 0.20, width: 68, height: 24))
+
+            // 12 ô ruộng lúa vẽ chi tiết từng thửa lúa vàng!
+            let fx = w * 0.25, fy = h * 0.59
+            UIColor(red: 0.52, green: 0.36, blue: 0.18, alpha: 0.85).setFill()
+            let farmBg = UIBezierPath(roundedRect: CGRect(x: fx - 38, y: fy - 24, width: 76, height: 48), cornerRadius: 5)
+            farmBg.fill()
+            for r in 0..<3 {
+                for c in 0..<4 {
+                    let px = fx - 33 + CGFloat(c) * 17
+                    let py = fy - 19 + CGFloat(r) * 14
+                    UIColor(red: 0.94, green: 0.78, blue: 0.26, alpha: 0.92).setFill()
+                    g.fill(CGRect(x: px, y: py, width: 14, height: 11))
+                }
+            }
+
+            // Dòng sông uốn lượn phía Nam có sóng nước & cầu gỗ đỏ!
+            let riverY = h - 30
+            if let rGrad = CGGradient(colorsSpace: cs, colors: [
+                UIColor(red: 0.18, green: 0.56, blue: 0.80, alpha: 0.94).cgColor,
+                UIColor(red: 0.28, green: 0.72, blue: 0.88, alpha: 0.94).cgColor
+            ] as CFArray, locations: [0, 1]) {
+                g.saveGState()
+                let riverRect = CGRect(x: 0, y: riverY - 12, width: w, height: 28)
+                g.addRect(riverRect); g.clip()
+                g.drawLinearGradient(rGrad, start: CGPoint(x: 0, y: riverY - 12), end: CGPoint(x: 0, y: riverY + 16), options: [])
+                g.restoreGState()
+            }
+            UIColor.white.withAlphaComponent(0.55).setStroke()
+            g.setLineWidth(1.4)
+            for i in 0..<9 {
+                let sx = 18 + CGFloat(i) * (w / 9.0)
+                let sy = riverY + (i % 2 == 0 ? -3 : 4)
+                g.move(to: CGPoint(x: sx, y: sy))
+                g.addQuadCurve(to: CGPoint(x: sx + 22, y: sy), control: CGPoint(x: sx + 11, y: sy - 3))
+                g.strokePath()
+            }
+            // Cầu gỗ cong sơn son
+            UIColor(red: 0.68, green: 0.22, blue: 0.14, alpha: 1).setFill()
+            g.fill(CGRect(x: roadX - 13, y: riverY - 14, width: 26, height: 30))
+            UIColor(red: 0.84, green: 0.62, blue: 0.34, alpha: 1).setFill()
+            g.fill(CGRect(x: roadX - 9, y: riverY - 14, width: 18, height: 30))
+        }
+        let tex = SKTexture(image: img)
+        tex.filteringMode = .linear
+        villageMapTexCache[key] = tex
+        return tex
+    }
+
+    private static func makeCampaignCanvasTexture(size: CGSize) -> SKTexture {
+        let key = "\(Int(size.width))x\(Int(size.height))"
+        if let cached = campaignMapTexCache[key] { return cached }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let img = UIGraphicsImageRenderer(size: size, format: format).image { rc in
+            let g = rc.cgContext
+            let w = size.width, h = size.height
+            let cs = CGColorSpaceCreateDeviceRGB()
+
+            // Nền Biển Đông cổ điển chuyển sắc xanh ngọc -> lam sâu
+            if let seaGrad = CGGradient(colorsSpace: cs, colors: [
+                UIColor(red: 0.44, green: 0.68, blue: 0.76, alpha: 1).cgColor,
+                UIColor(red: 0.62, green: 0.80, blue: 0.82, alpha: 1).cgColor,
+                UIColor(red: 0.38, green: 0.62, blue: 0.72, alpha: 1).cgColor
+            ] as CFArray, locations: [0, 0.5, 1]) {
+                g.drawLinearGradient(seaGrad, start: CGPoint(x: 0, y: 0), end: CGPoint(x: w, y: h), options: [])
+            }
+
+            // Hoa văn sóng Biển Đông vẽ nét mảnh cổ trang
+            UIColor.white.withAlphaComponent(0.26).setStroke()
+            g.setLineWidth(1.2)
+            for row in 0..<7 {
+                for col in 0..<5 {
+                    let wx = w * 0.56 + CGFloat(col) * 34 + CGFloat(row % 2) * 14
+                    let wy = 24 + CGFloat(row) * (h / 7.0)
+                    g.move(to: CGPoint(x: wx, y: wy))
+                    g.addQuadCurve(to: CGPoint(x: wx + 18, y: wy), control: CGPoint(x: wx + 9, y: wy - 4))
+                    g.strokePath()
+                }
+            }
+
+            // Vầng hào quang tím vàng Huyền Sử phía Đông Bắc (Đàn Nam Giao & Thiên Đàn)
+            UIColor(red: 0.66, green: 0.42, blue: 0.90, alpha: 0.16).setFill()
+            g.fillEllipse(in: CGRect(x: w * 0.60, y: 8, width: w * 0.36, height: h * 0.46))
+
+            // Dải đất chữ S Đại Việt có bóng bờ biển & tô màu giấy da vàng ấm!
+            let land = UIBezierPath()
+            land.move(to: CGPoint(x: w * 0.25, y: h * 0.05))
+            land.addQuadCurve(to: CGPoint(x: w * 0.66, y: h * 0.10), controlPoint: CGPoint(x: w * 0.50, y: h * 0.02))
+            land.addQuadCurve(to: CGPoint(x: w * 0.74, y: h * 0.55), controlPoint: CGPoint(x: w * 0.78, y: h * 0.35))
+            land.addQuadCurve(to: CGPoint(x: w * 0.32, y: h * 0.93), controlPoint: CGPoint(x: w * 0.64, y: h * 0.85))
+            land.addQuadCurve(to: CGPoint(x: w * 0.22, y: h * 0.78), controlPoint: CGPoint(x: w * 0.22, y: h * 0.90))
+            land.addQuadCurve(to: CGPoint(x: w * 0.44, y: h * 0.38), controlPoint: CGPoint(x: w * 0.38, y: h * 0.56))
+            land.addQuadCurve(to: CGPoint(x: w * 0.25, y: h * 0.05), controlPoint: CGPoint(x: w * 0.23, y: h * 0.22))
+            land.close()
+
+            // Bờ biển sáng ven đất liền
+            UIColor(red: 0.96, green: 0.94, blue: 0.78, alpha: 0.52).setStroke()
+            land.lineWidth = 8.0
+            land.stroke()
+
+            g.saveGState()
+            land.addClip()
+            if let landGrad = CGGradient(colorsSpace: cs, colors: [
+                UIColor(red: 0.92, green: 0.86, blue: 0.64, alpha: 1).cgColor,
+                UIColor(red: 0.86, green: 0.78, blue: 0.54, alpha: 1).cgColor,
+                UIColor(red: 0.80, green: 0.82, blue: 0.56, alpha: 1).cgColor
+            ] as CFArray, locations: [0, 0.5, 1]) {
+                g.drawLinearGradient(landGrad, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: h), options: [])
+            }
+            // Dãy núi Trường Sơn vẽ bằng nét chữ ^ cổ điển
+            UIColor(red: 0.54, green: 0.42, blue: 0.26, alpha: 0.48).setStroke()
+            g.setLineWidth(1.5)
+            for (mx, my) in [(w * 0.40, h * 0.30), (w * 0.46, h * 0.40), (w * 0.50, h * 0.50), (w * 0.48, h * 0.60), (w * 0.36, h * 0.22)] as [(CGFloat, CGFloat)] {
+                g.move(to: CGPoint(x: mx - 7, y: my + 5))
+                g.addLine(to: CGPoint(x: mx, y: my - 4))
+                g.addLine(to: CGPoint(x: mx + 7, y: my + 5))
+                g.strokePath()
+            }
+            // Sông Hồng (Bắc) & Sông Tiền (Nam) uốn lượn mảnh xanh lam
+            UIColor(red: 0.24, green: 0.58, blue: 0.78, alpha: 0.65).setStroke()
+            g.setLineWidth(2.0)
+            g.move(to: CGPoint(x: w * 0.34, y: h * 0.08))
+            g.addQuadCurve(to: CGPoint(x: w * 0.62, y: h * 0.22), control: CGPoint(x: w * 0.48, y: h * 0.16))
+            g.strokePath()
+            g.move(to: CGPoint(x: w * 0.26, y: h * 0.78))
+            g.addQuadCurve(to: CGPoint(x: w * 0.50, y: h * 0.86), control: CGPoint(x: w * 0.38, y: h * 0.82))
+            g.strokePath()
+            g.restoreGState()
+
+            // Đường viền mực nâu bản đồ cổ
+            UIColor(red: 0.36, green: 0.22, blue: 0.12, alpha: 0.72).setStroke()
+            land.lineWidth = 1.8
+            land.stroke()
+
+            // Hoa thị la bàn cổ góc dưới trái
+            let cx: CGFloat = 28, cy: CGFloat = h - 26
+            UIColor(red: 0.36, green: 0.20, blue: 0.10, alpha: 0.60).setStroke()
+            g.setLineWidth(1.2)
+            g.strokeEllipse(in: CGRect(x: cx - 12, y: cy - 12, width: 24, height: 24))
+            g.move(to: CGPoint(x: cx, y: cy - 15)); g.addLine(to: CGPoint(x: cx, y: cy + 15)); g.strokePath()
+            g.move(to: CGPoint(x: cx - 15, y: cy)); g.addLine(to: CGPoint(x: cx + 15, y: cy)); g.strokePath()
+        }
+        let tex = SKTexture(image: img)
+        tex.filteringMode = .linear
+        campaignMapTexCache[key] = tex
+        return tex
     }
 
     private func buildQuestSidebar(in holder: SKNode, size: CGSize, sceneOrigin: CGPoint) {
@@ -525,16 +741,16 @@ final class QuestMapOverlay: SKNode {
         mainCard.position = CGPoint(x: 0, y: mainY)
         holder.addChild(mainCard)
 
-        let mainHdr = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-        mainHdr.text = "📜 NV CHÍNH (\(ch.index)/\(StoryChapter.all.count - 1)) • 🏺 \(prog.unlockedRelicsCount)/5"
-        mainHdr.fontSize = 9.8
+        let mainHdr = SKLabelNode(fontNamed: VNFont.heavy)
+        mainHdr.text = "📜 NV CHÍNH (\(ch.index)/\(StoryChapter.all.count - 1)) • 🏺 \(prog.unlockedRelicsCount)/\(HistoricalRelic.allCases.count) • 🐉 \(prog.dragonQi)"
+        mainHdr.fontSize = 9.4
         mainHdr.fontColor = StardewHUDScene.crimson
         mainHdr.horizontalAlignmentMode = .left
         mainHdr.position = CGPoint(x: -w / 2 + 10, y: mainH / 2 - 16)
         fitWidth(mainHdr, maxW: w - 20)
         mainCard.addChild(mainHdr)
 
-        let chTitle = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        let chTitle = SKLabelNode(fontNamed: VNFont.bold)
         chTitle.text = ch.title
         chTitle.fontSize = 9.5
         chTitle.fontColor = StardewHUDScene.walnutText
@@ -543,7 +759,7 @@ final class QuestMapOverlay: SKNode {
         fitWidth(chTitle, maxW: w - 20)
         mainCard.addChild(chTitle)
 
-        let objLbl = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        let objLbl = SKLabelNode(fontNamed: VNFont.semibold)
         objLbl.text = "• \(ch.objectiveTitle)"
         objLbl.fontSize = 8.8
         objLbl.fontColor = StardewHUDScene.oakDark.withAlphaComponent(0.85)
@@ -554,7 +770,7 @@ final class QuestMapOverlay: SKNode {
         objLbl.position = CGPoint(x: -w / 2 + 10, y: mainH / 2 - 42)
         mainCard.addChild(objLbl)
 
-        let statusLbl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        let statusLbl = SKLabelNode(fontNamed: VNFont.bold)
         if !ch.requiredStages.isEmpty {
             let doneCount = ch.requiredStages.filter { prog.stars(for: $0) > 0 }.count
             statusLbl.text = "Tiến độ: \(doneCount)/\(ch.requiredStages.count) trận · Thưởng: +\(ch.rewardSilver)B +\(ch.rewardSP)SP"
@@ -577,7 +793,7 @@ final class QuestMapOverlay: SKNode {
         sideCard.position = CGPoint(x: 0, y: sideY)
         holder.addChild(sideCard)
 
-        let sqHdr = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let sqHdr = SKLabelNode(fontNamed: VNFont.heavy)
         sqHdr.text = sq.claimed ? "✔ NHIỆM VỤ NGÀY (ĐÃ XONG)" : "🌱 NV NGÀY: \(sq.title)"
         sqHdr.fontSize = 9.8
         sqHdr.fontColor = UIColor(red: 0.12, green: 0.46, blue: 0.22, alpha: 1)
@@ -586,7 +802,7 @@ final class QuestMapOverlay: SKNode {
         fitWidth(sqHdr, maxW: w - 20)
         sideCard.addChild(sqHdr)
 
-        let sqDesc = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        let sqDesc = SKLabelNode(fontNamed: VNFont.semibold)
         sqDesc.text = "\(sq.giver): \(sq.description)"
         sqDesc.fontSize = 8.4
         sqDesc.fontColor = StardewHUDScene.walnutText
@@ -611,7 +827,7 @@ final class QuestMapOverlay: SKNode {
             barFill.anchorPoint = CGPoint(x: 0, y: 0.5)
             barFill.position = CGPoint(x: -barW / 2, y: -sideH / 2 + 14)
             sideCard.addChild(barFill)
-            let pLbl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            let pLbl = SKLabelNode(fontNamed: VNFont.bold)
             pLbl.text = sq.claimed ? "Hẹn ngày mai!" : "\(sq.progress)/\(sq.target) • +\(sq.rewardSilver)B +\(sq.rewardSP)SP"
             pLbl.fontSize = 7.8
             pLbl.fontColor = StardewHUDScene.oakDark
@@ -629,7 +845,7 @@ final class QuestMapOverlay: SKNode {
 
         if activeTab == .village {
             let pin = QuestMapOverlay.villagePins.first(where: { $0.id == selectedVillagePinID }) ?? QuestMapOverlay.villagePins[0]
-            let nameLbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            let nameLbl = SKLabelNode(fontNamed: VNFont.heavy)
             nameLbl.text = "\(pin.icon) \(pin.name)"
             nameLbl.fontSize = 11.2
             nameLbl.fontColor = StardewHUDScene.crimson
@@ -637,7 +853,7 @@ final class QuestMapOverlay: SKNode {
             nameLbl.position = CGPoint(x: -w / 2 + 10, y: footH / 2 - 16)
             footCard.addChild(nameLbl)
 
-            let det = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+            let det = SKLabelNode(fontNamed: VNFont.semibold)
             det.text = pin.detail
             det.fontSize = 8.4
             det.fontColor = StardewHUDScene.walnutText
@@ -654,33 +870,42 @@ final class QuestMapOverlay: SKNode {
                           primary: isInVillage, sceneOrigin: CGPoint(x: sceneOrigin.x, y: sceneOrigin.y + footY))
         } else {
             let st = BattleStage3D.stage(at: selectedStageIndex)
+            let prof = StageDifficultyProfile.profile(for: selectedStageIndex)
+            let unlocked = prog.isStageUnlocked(selectedStageIndex)
             let stars = prog.stars(for: selectedStageIndex)
             let starStr = stars > 0 ? " " + String(repeating: "★", count: stars) : ""
 
-            let nameLbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            let nameLbl = SKLabelNode(fontNamed: VNFont.heavy)
             nameLbl.text = "\(st.title)\(starStr)"
-            nameLbl.fontSize = 10.2
+            nameLbl.fontSize = 9.8
             nameLbl.fontColor = StardewHUDScene.crimson
             nameLbl.horizontalAlignmentMode = .left
-            nameLbl.position = CGPoint(x: -w / 2 + 10, y: footH / 2 - 16)
+            nameLbl.position = CGPoint(x: -w / 2 + 10, y: footH / 2 - 15)
             fitWidth(nameLbl, maxW: w - 20)
             footCard.addChild(nameLbl)
 
             let bossStr = st.bossName.map { "Boss: \($0)" } ?? ""
-            let det = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-            det.text = "\(bossStr) • Thưởng: +\(st.rewardSilver)B +\(st.rewardRice)L +\(st.rewardSP)SP"
-            det.fontSize = 8.4
+            let det = SKLabelNode(fontNamed: VNFont.semibold)
+            det.text = "\(prof.tier.badgeText) (Đề nghị Lv.\(prof.recommendedLevel)) • \(prof.modifierTitle)\n\(bossStr) • +\(st.rewardSilver)B +\(st.rewardSP)SP"
+            det.fontSize = 8.0
             det.fontColor = StardewHUDScene.walnutText
             det.horizontalAlignmentMode = .left
             det.verticalAlignmentMode = .top
             det.preferredMaxLayoutWidth = w - 20
             det.numberOfLines = 2
-            det.position = CGPoint(x: -w / 2 + 10, y: footH / 2 - 27)
+            det.position = CGPoint(x: -w / 2 + 10, y: footH / 2 - 25)
             footCard.addChild(det)
 
-            addActionPill(to: footCard, id: "launch_stage", title: "⚔ Xuất Quân Trận \(st.index) Ngay!",
-                          center: CGPoint(x: 0, y: -footH / 2 + 17), size: CGSize(width: w - 20, height: 24),
-                          primary: true, sceneOrigin: CGPoint(x: sceneOrigin.x, y: sceneOrigin.y + footY))
+            if unlocked {
+                let warn = prog.heroLevel + 2 < prof.recommendedLevel ? " ⚠" : ""
+                addActionPill(to: footCard, id: "launch_stage", title: "⚔ Xuất Quân Trận \(st.index) (Lv.\(prof.recommendedLevel))\(warn)",
+                              center: CGPoint(x: 0, y: -footH / 2 + 16), size: CGSize(width: w - 20, height: 24),
+                              primary: true, sceneOrigin: CGPoint(x: sceneOrigin.x, y: sceneOrigin.y + footY))
+            } else {
+                addActionPill(to: footCard, id: "noop", title: "🔒 Vượt Trận \(max(0, st.index - 1)) Để Mở Khóa",
+                              center: CGPoint(x: 0, y: -footH / 2 + 16), size: CGSize(width: w - 20, height: 24),
+                              primary: false, sceneOrigin: CGPoint(x: sceneOrigin.x, y: sceneOrigin.y + footY))
+            }
         }
     }
 
@@ -703,7 +928,7 @@ final class QuestMapOverlay: SKNode {
         btn.position = center
         parent.addChild(btn)
 
-        let lbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let lbl = SKLabelNode(fontNamed: VNFont.heavy)
         lbl.text = title
         lbl.fontSize = 10.5
         lbl.fontColor = active ? StardewHUDScene.goldAccent : StardewHUDScene.walnutText
@@ -722,7 +947,7 @@ final class QuestMapOverlay: SKNode {
         btn.position = center
         parent.addChild(btn)
 
-        let lbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let lbl = SKLabelNode(fontNamed: VNFont.heavy)
         lbl.text = title
         lbl.fontSize = 10.0
         lbl.fontColor = primary ? StardewHUDScene.crimson : StardewHUDScene.walnutText.withAlphaComponent(0.7)

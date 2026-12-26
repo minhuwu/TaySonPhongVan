@@ -32,10 +32,14 @@ final class StardewHUDScene: SKScene {
     private struct ActionButtonSpec {
         let name: String
         let node: SKShapeNode
+        let pill: SKShapeNode
         let label: SKLabelNode
+        let shadowLabel: SKLabelNode
         let center: CGPoint
         let visualRadius: CGFloat
         let hitRadius: CGFloat
+        let pillMaxWidth: CGFloat
+        let baseFontSize: CGFloat
     }
 
     // MARK: Bảng màu gỗ & giấy da chuẩn Stardew Valley
@@ -72,7 +76,15 @@ final class StardewHUDScene: SKScene {
     var onInvOpenGrind: (() -> Void)?
     var onInvOpenGuild: (() -> Void)?
     var onCloseInventory: (() -> Void)?
+    var onOpenEndingCodex: (() -> Void)?
+    var onEndingClose: (() -> Void)?
+    var onEndingReturnVillage: (() -> Void)?
+    var onEndingRetryStage: (() -> Void)?
+    var onEndingNextStage: ((Int) -> Void)?
     var onMenuReturn: (() -> Void)?
+    var onOpenSettings: (() -> Void)?
+    var onCloseSettings: (() -> Void)?
+    var onSettingsChanged: (() -> Void)?
 
     // MARK: Lớp UI chính
     private let worldTagsLayer = SKNode()
@@ -81,27 +93,47 @@ final class StardewHUDScene: SKScene {
     private let dialogueLayer = SKNode()
     private let questMapOverlay = QuestMapOverlay()
     private let inventoryOverlay = InventoryOverlay()
+    private let settingsOverlay = SettingsOverlay()
+    private let endingOverlay = EndingOverlay()
     private let floatingLayer = SKNode()
 
     // Bể tái sử dụng bảng tên + thanh máu nổi trên đầu nhân vật/quái/cổng (0 cấp phát/khung hình!)
     private final class OverheadTagNode: SKNode {
-        let label = SKLabelNode()
-        let hpBg = SKSpriteNode(color: UIColor(white: 0.05, alpha: 0.78), size: CGSize(width: 44, height: 5))
+        let nameBg = SKShapeNode()
+        let shadowLabel = SKLabelNode(fontNamed: VNFont.heavy)
+        let label = SKLabelNode(fontNamed: VNFont.heavy)
+        let hpBg = SKSpriteNode(color: UIColor(white: 0.05, alpha: 0.84), size: CGSize(width: 44, height: 5))
         let hpFill = SKSpriteNode(color: UIColor(red: 0.92, green: 0.20, blue: 0.16, alpha: 1), size: CGSize(width: 42, height: 3.4))
         var lastTitle: String = ""
         var lastIsBoss: Bool = false
         var lastColor: UIColor = .clear
+        var lastBgHeight: CGFloat = 16
 
         override init() {
             super.init()
+            nameBg.fillColor = UIColor(red: 0.06, green: 0.04, blue: 0.03, alpha: 0.78)
+            nameBg.strokeColor = UIColor(white: 1, alpha: 0.24)
+            nameBg.lineWidth = 0.85
+            nameBg.zPosition = 0
+            addChild(nameBg)
+
+            shadowLabel.verticalAlignmentMode = .center
+            shadowLabel.horizontalAlignmentMode = .center
+            shadowLabel.fontColor = UIColor(white: 0, alpha: 0.85)
+            shadowLabel.position = CGPoint(x: 0.7, y: -0.8)
+            shadowLabel.zPosition = 1
+            addChild(shadowLabel)
+
             label.verticalAlignmentMode = .center
             label.horizontalAlignmentMode = .center
+            label.zPosition = 2
             addChild(label)
 
-            hpBg.position = CGPoint(x: 0, y: -11)
+            hpBg.position = CGPoint(x: 0, y: -12.5)
+            hpBg.zPosition = 1
             addChild(hpBg)
             hpFill.anchorPoint = CGPoint(x: 0, y: 0.5)
-            hpFill.position = CGPoint(x: -21, y: -11)
+            hpFill.position = CGPoint(x: -21, y: -12.5)
             hpFill.zPosition = 2
             addChild(hpFill)
         }
@@ -112,37 +144,37 @@ final class StardewHUDScene: SKScene {
     // MARK: Thành phần HUD Gameplay (Gọn nhẹ, trong suốt hiện đại)
     private var joystick: VirtualJoystick?
     private var actionButtons: [ActionButtonSpec] = []
+    private var controlScale: CGFloat = 1.0
     private var hotbarSlots: [(slot: ToolSlot, frame: SKShapeNode, center: CGPoint, countLabel: SKLabelNode?)] = []
     private var hotbarBgNode: SKShapeNode?
     private var hotbarY: CGFloat = 34
     private var topButtons: [(name: String, center: CGPoint, hitRadius: CGFloat)] = []
+    private var menuSettingsCenter: CGPoint = .zero
     private var actionTouchMap: [UITouch: String] = [:]
 
-    private let heroLevelLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private let heroLevelLabel = SKLabelNode(fontNamed: VNFont.heavy)
     private let hpFill = SKSpriteNode(color: UIColor(red: 0.88, green: 0.20, blue: 0.18, alpha: 1), size: CGSize(width: 112, height: 10))
-    private let hpText = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let hpText = SKLabelNode(fontNamed: VNFont.bold)
     private let furyFill = SKSpriteNode(color: UIColor(red: 0.96, green: 0.66, blue: 0.16, alpha: 1), size: CGSize(width: 112, height: 6))
-    private let furyText = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let furyText = SKLabelNode(fontNamed: VNFont.bold)
     private let expFill = SKSpriteNode(color: UIColor(red: 0.28, green: 0.78, blue: 1.0, alpha: 1), size: CGSize(width: 112, height: 3))
-    private let mountBtnLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let mountBtnLabel = SKLabelNode(fontNamed: VNFont.bold)
 
-    private let topRightLine1Label = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-    private let resourceLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
-    private let zoneLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-    private let zoneShadowLabel = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-    private let soundLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
-    private let menuSoundLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
-    private let topNavLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let topRightLine1Label = SKLabelNode(fontNamed: VNFont.semibold)
+    private let resourceLabel = SKLabelNode(fontNamed: VNFont.bold)
+    private let zoneLabel = SKLabelNode(fontNamed: VNFont.semibold)
+    private let zoneShadowLabel = SKLabelNode(fontNamed: VNFont.semibold)
+    private let topNavLabel = SKLabelNode(fontNamed: VNFont.bold)
 
     private let bossBarNode = SKNode()
-    private let bossNameLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private let bossNameLabel = SKLabelNode(fontNamed: VNFont.heavy)
     private let bossHpFill = SKSpriteNode(color: UIColor(red: 0.88, green: 0.18, blue: 0.18, alpha: 1), size: CGSize(width: 184, height: 8))
 
-    private let comboLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+    private let comboLabel = SKLabelNode(fontNamed: VNFont.heavy)
     private var cachedEnemiesRemaining: Int = 0
 
     private let promptNode = SKNode()
-    private let promptLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
+    private let promptLabel = SKLabelNode(fontNamed: VNFont.bold)
     private var promptCenter: CGPoint = .zero
 
     private var primarySpec: ActionButtonSpec?
@@ -156,6 +188,8 @@ final class StardewHUDScene: SKScene {
     private var isDialogueOpen: Bool { !dialogueLayer.isHidden }
     private var isQuestMapOpen: Bool { !questMapOverlay.isHidden }
     private var isInventoryOpen: Bool { !inventoryOverlay.isHidden }
+    private var isSettingsOpen: Bool { !settingsOverlay.isHidden }
+    private var isEndingOpen: Bool { !endingOverlay.isHidden }
 
     // Bộ nhớ đệm trạng thái HUD (Event-driven / Dirty check — chỉ vẽ lại chữ khi giá trị thật sự đổi!)
     private var lastHUDHP: Int = -1
@@ -168,6 +202,7 @@ final class StardewHUDScene: SKScene {
     private var lastHUDActiveCDInt: Int = -99
     private var lastHUDUltRaw: String = ""
     private var lastHUDActiveRaw: String = ""
+    private var lastPrimaryTitle: String = ""
     private var lastCalLine1: String = ""
     private var lastResLine: String = ""
     private var lastBanhTetCount: Int = -1
@@ -199,6 +234,8 @@ final class StardewHUDScene: SKScene {
         addChild(dialogueLayer)
         addChild(questMapOverlay)
         addChild(inventoryOverlay)
+        addChild(settingsOverlay)
+        addChild(endingOverlay)
 
         worldTagsLayer.zPosition = 5
         gameplayLayer.zPosition = 10
@@ -207,9 +244,13 @@ final class StardewHUDScene: SKScene {
         dialogueLayer.zPosition = 300
         questMapOverlay.zPosition = 340
         inventoryOverlay.zPosition = 345
+        settingsOverlay.zPosition = 355
+        endingOverlay.zPosition = 360
         dialogueLayer.isHidden = true
         questMapOverlay.isHidden = true
         inventoryOverlay.isHidden = true
+        settingsOverlay.isHidden = true
+        endingOverlay.isHidden = true
 
         // Khởi tạo sẵn 26 nhãn nổi (Hero + NPC + Quái + Cổng chuyển khu) để chạy 60fps không cấp phát!
         overheadPool.removeAll()
@@ -262,6 +303,41 @@ final class StardewHUDScene: SKScene {
             self?.onMapClaimSideQuest?()
         }
 
+        endingOverlay.onClose = { [weak self] in
+            if self?.currentMode != .menu { self?.setBottomControlsHidden(false) }
+            AudioManager.shared.setMusicDucked(false)
+            self?.onEndingClose?()
+        }
+        endingOverlay.onReturnVillage = { [weak self] in
+            AudioManager.shared.setMusicDucked(false)
+            self?.onEndingReturnVillage?()
+        }
+        endingOverlay.onRetryStage = { [weak self] in
+            AudioManager.shared.setMusicDucked(false)
+            self?.onEndingRetryStage?()
+        }
+        endingOverlay.onNextStage = { [weak self] idx in
+            AudioManager.shared.setMusicDucked(false)
+            self?.onEndingNextStage?(idx)
+        }
+
+        settingsOverlay.onClose = { [weak self] in
+            if self?.currentMode != .menu { self?.setBottomControlsHidden(false) }
+            AudioManager.shared.setMusicDucked(false)
+            self?.onCloseSettings?()
+        }
+        settingsOverlay.onSettingsChanged = { [weak self] in
+            self?.applyControlSizePreference()
+            self?.onSettingsChanged?()
+        }
+        settingsOverlay.onOpenEndings = { [weak self] in
+            self?.onOpenEndingCodex?()
+        }
+        settingsOverlay.onReturnToMenu = { [weak self] in
+            AudioManager.shared.setMusicDucked(false)
+            self?.onMenuReturn?()
+        }
+
         buildTitleMenu()
         buildGameplayHUD()
         setMode(.menu)
@@ -271,30 +347,62 @@ final class StardewHUDScene: SKScene {
         heavyHaptic.prepare()
     }
 
-    // MARK: - Font Chữ Viền Đen Đậm Nét Kiểu Ninja School / Chú Bé Rồng Online
+    private func triggerHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        guard GameSettings.shared.hapticsEnabled else { return }
+        switch style {
+        case .light:  lightHaptic.impactOccurred()
+        case .medium: mediumHaptic.impactOccurred()
+        case .heavy:  heavyHaptic.impactOccurred()
+        default:      lightHaptic.impactOccurred()
+        }
+    }
 
-    static func attributedOutlined(_ text: String, fontSize: CGFloat, fill: UIColor,
-                                   stroke: UIColor = UIColor(red: 0.06, green: 0.03, blue: 0.02, alpha: 0.95),
-                                   strokeWidth: CGFloat = -4.8) -> NSAttributedString {
-        let font = UIFont(name: "AvenirNext-Heavy", size: fontSize) ?? UIFont.boldSystemFont(ofSize: fontSize)
-        return NSAttributedString(string: text, attributes: [
-            .font: font,
-            .foregroundColor: fill,
-            .strokeColor: stroke,
-            .strokeWidth: strokeWidth
-        ])
+    // MARK: - Font Tiếng Việt Chuẩn Sắc Nét (Plain SKLabelNode + Shadow Tự Đồng Bộ — Tránh 100% lỗi wrap texture của attributedText!)
+
+    private final class ShadowedLabelNode: SKLabelNode {
+        let shadowNode: SKLabelNode
+
+        init(text: String, fontSize: CGFloat, fill: UIColor, stroke: UIColor) {
+            shadowNode = SKLabelNode(fontNamed: VNFont.heavy)
+            super.init()
+            self.fontName = VNFont.heavy
+            self.fontSize = fontSize
+            self.fontColor = fill
+            self.text = text
+
+            shadowNode.fontSize = fontSize
+            shadowNode.fontColor = stroke
+            shadowNode.text = text
+            shadowNode.position = CGPoint(x: 0.85, y: -1.0)
+            shadowNode.zPosition = -1
+            shadowNode.name = "lbl_shadow"
+            addChild(shadowNode)
+        }
+        required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override var text: String? {
+            didSet { shadowNode.text = text }
+        }
+        override var fontSize: CGFloat {
+            didSet { shadowNode.fontSize = fontSize }
+        }
+        override var horizontalAlignmentMode: SKLabelHorizontalAlignmentMode {
+            didSet { shadowNode.horizontalAlignmentMode = horizontalAlignmentMode }
+        }
+        override var verticalAlignmentMode: SKLabelVerticalAlignmentMode {
+            didSet { shadowNode.verticalAlignmentMode = verticalAlignmentMode }
+        }
     }
 
     static func makeOutlinedLabel(_ text: String, fontSize: CGFloat, fill: UIColor,
-                                  stroke: UIColor = UIColor(red: 0.06, green: 0.03, blue: 0.02, alpha: 0.95)) -> SKLabelNode {
-        let lbl = SKLabelNode()
-        lbl.attributedText = attributedOutlined(text, fontSize: fontSize, fill: fill, stroke: stroke)
-        return lbl
+                                  stroke: UIColor = UIColor(red: 0.04, green: 0.02, blue: 0.01, alpha: 0.88)) -> SKLabelNode {
+        ShadowedLabelNode(text: text, fontSize: fontSize, fill: fill, stroke: stroke)
     }
 
-    /// Cập nhật danh sách bảng tên + thanh máu nổi trên đầu nhân vật/quái/cổng (kiểu NSO / NRO, 0 cấp phát!).
+    /// Cập nhật danh sách bảng tên + thanh máu nổi trên đầu nhân vật/quái/cổng (100% dấu tiếng Việt sắc nét, 0 cấp phát!).
     func updateOverheadTags(_ items: [OverheadTagData]) {
-        let hideAll = (currentMode == .menu) || isDialogueOpen || isQuestMapOpen || isInventoryOpen
+        let hideAll = !GameSettings.shared.showOverheadNames
+            || (currentMode == .menu) || isDialogueOpen || isQuestMapOpen || isInventoryOpen || isSettingsOpen || isEndingOpen
         for i in overheadPool.indices {
             let node = overheadPool[i]
             if hideAll || i >= items.count {
@@ -303,8 +411,8 @@ final class StardewHUDScene: SKScene {
             }
             let data = items[i]
             // Ẩn nếu nằm ngoài vùng nhìn hoặc đè lên thanh top/bottom HUD
-            if data.screenPoint.x < 16 || data.screenPoint.x > size.width - 16 ||
-               data.screenPoint.y < 36 || data.screenPoint.y > size.height - 28 {
+            if data.screenPoint.x < 18 || data.screenPoint.x > size.width - 18 ||
+               data.screenPoint.y < 38 || data.screenPoint.y > size.height - 28 {
                 if !node.isHidden { node.isHidden = true }
                 continue
             }
@@ -314,16 +422,33 @@ final class StardewHUDScene: SKScene {
                 node.lastTitle = data.title
                 node.lastIsBoss = data.isBoss
                 node.lastColor = data.color
-                let fs: CGFloat = data.isBoss ? 10.6 : 9.2
-                node.label.attributedText = StardewHUDScene.attributedOutlined(data.title, fontSize: fs, fill: data.color, strokeWidth: -5.2)
+                let fs: CGFloat = data.isBoss ? 10.6 : 9.6
+                node.label.fontSize = fs
+                node.label.fontColor = data.color
+                node.label.text = data.title
+                node.shadowLabel.fontSize = fs
+                node.shadowLabel.text = data.title
+                let bgW = max(38, ceil(node.label.frame.width) + 14)
+                let bgH = max(data.isBoss ? 18.0 : 16.0, ceil(node.label.frame.height) + 5)
+                node.lastBgHeight = bgH
+                node.nameBg.path = UIBezierPath(
+                    roundedRect: CGRect(x: -bgW / 2, y: -bgH / 2, width: bgW, height: bgH),
+                    cornerRadius: bgH / 2
+                ).cgPath
+                node.nameBg.strokeColor = data.isBoss
+                    ? StardewHUDScene.goldAccent.withAlphaComponent(0.75)
+                    : data.color.withAlphaComponent(0.42)
+                node.nameBg.lineWidth = data.isBoss ? 1.15 : 0.8
             }
             if let ratio = data.hpRatio {
                 node.hpBg.isHidden = false
                 node.hpFill.isHidden = false
-                let barW: CGFloat = data.isBoss ? 56 : 42
+                let barW: CGFloat = data.isBoss ? 58 : 44
+                let barY = -(node.lastBgHeight / 2 + 4.5)
                 node.hpBg.size = CGSize(width: barW + 2, height: 5.5)
+                node.hpBg.position = CGPoint(x: 0, y: barY)
                 node.hpFill.size = CGSize(width: barW, height: 3.6)
-                node.hpFill.position = CGPoint(x: -barW / 2, y: -11)
+                node.hpFill.position = CGPoint(x: -barW / 2, y: barY)
                 node.hpFill.xScale = max(0, min(1, ratio))
                 node.hpFill.color = data.isBoss
                     ? UIColor(red: 1.0, green: 0.24, blue: 0.16, alpha: 1)
@@ -377,12 +502,12 @@ final class StardewHUDScene: SKScene {
         titleLayer.removeAllChildren()
         let cx = size.width / 2
 
-        // Huy hiệu chân dung vẽ tay Nguyễn Huệ nổi phía trên bảng gỗ tiêu đề!
+        // Huy hiệu chân dung vẽ tay Nguyễn Huệ đặt gọn mép trái, không đè chữ TÂY SƠN PHONG VÂN!
         let crestFrame = SKShapeNode(circleOfRadius: 42)
         crestFrame.fillColor = StardewHUDScene.oakDark
         crestFrame.strokeColor = StardewHUDScene.goldAccent
         crestFrame.lineWidth = 3.2
-        crestFrame.position = CGPoint(x: cx - 196, y: size.height * 0.77)
+        crestFrame.position = CGPoint(x: cx - 236, y: size.height * 0.77)
         crestFrame.zPosition = 5
         titleLayer.addChild(crestFrame)
         let crestCrop = SKCropNode()
@@ -394,29 +519,29 @@ final class StardewHUDScene: SKScene {
         crestFrame.addChild(crestCrop)
 
         // Bảng hiệu gỗ lớn "TÂY SƠN PHONG VÂN"
-        let sign = StardewHUDScene.makeStardewPanel(size: CGSize(width: 470, height: 96), fill: UIColor(red: 0.97, green: 0.89, blue: 0.70, alpha: 0.96), cornerRadius: 14)
+        let sign = StardewHUDScene.makeStardewPanel(size: CGSize(width: 504, height: 96), fill: UIColor(red: 0.97, green: 0.89, blue: 0.70, alpha: 0.96), cornerRadius: 14)
         sign.position = CGPoint(x: cx + 22, y: size.height * 0.77)
         titleLayer.addChild(sign)
 
-        let titleShadow = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let titleShadow = SKLabelNode(fontNamed: VNFont.epicSerif)
         titleShadow.text = "TÂY SƠN PHONG VÂN"
-        titleShadow.fontSize = 34
+        titleShadow.fontSize = 31
         titleShadow.fontColor = StardewHUDScene.oakDark.withAlphaComponent(0.35)
-        titleShadow.position = CGPoint(x: 2, y: 4)
+        titleShadow.position = CGPoint(x: 20, y: 4)
         sign.addChild(titleShadow)
 
-        let title = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let title = SKLabelNode(fontNamed: VNFont.epicSerif)
         title.text = "TÂY SƠN PHONG VÂN"
-        title.fontSize = 34
+        title.fontSize = 31
         title.fontColor = StardewHUDScene.crimson
-        title.position = CGPoint(x: 0, y: 6)
+        title.position = CGPoint(x: 18, y: 6)
         sign.addChild(title)
 
-        let sub = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
-        sub.text = "Làng Căn Cứ 3D • Trồng Lúa, Rèn Kiếm & Xuất Quân Đại Phá"
-        sub.fontSize = 12.5
+        let sub = SKLabelNode(fontNamed: VNFont.semibold)
+        sub.text = "Huyền Sử Đại Việt 3D • 18 Ải Tăng Tiến & 8 Kết Cục Thắng/Thua"
+        sub.fontSize = 11.8
         sub.fontColor = StardewHUDScene.walnutText
-        sub.position = CGPoint(x: 0, y: -26)
+        sub.position = CGPoint(x: 18, y: -26)
         sign.addChild(sub)
 
         // Nút chính: Vào Làng Tây Sơn
@@ -428,26 +553,59 @@ final class StardewHUDScene: SKScene {
             .scale(to: 1.0, duration: 0.8)
         ])))
 
-        // Hàng nút phụ: Ra Chiến Trường & Hướng Dẫn
-        let battleBtn = makeWoodButton(name: "menu_battle", title: "Chiến Trường (\(BattleStage3D.all.count))", size: CGSize(width: 196, height: 38), primary: false)
-        battleBtn.position = CGPoint(x: cx - 104, y: size.height * 0.16)
+        // Hàng nút phụ: Chiến Trường (18), Sổ Kết Cục (X/8) & Bí Kíp
+        let endCount = GameProgress.shared.unlockedEndings.count
+        let battleBtn = makeWoodButton(name: "menu_battle", title: "⚔ Chiến Trường (\(BattleStage3D.all.count))", size: CGSize(width: 176, height: 38), primary: false, fontSize: 12.5)
+        battleBtn.position = CGPoint(x: cx - 186, y: size.height * 0.16)
         titleLayer.addChild(battleBtn)
 
-        let guideBtn = makeWoodButton(name: "menu_guide", title: "Bí Kíp Làng & Võ", size: CGSize(width: 162, height: 38), primary: false)
-        guideBtn.position = CGPoint(x: cx + 92, y: size.height * 0.16)
+        let endingBtn = makeWoodButton(name: "menu_endings", title: "📜 Kết Cục (\(endCount)/8)", size: CGSize(width: 168, height: 38), primary: false, fontSize: 12.5)
+        endingBtn.position = CGPoint(x: cx, y: size.height * 0.16)
+        titleLayer.addChild(endingBtn)
+
+        let guideBtn = makeWoodButton(name: "menu_guide", title: "📖 Bí Kíp Huyền Sử", size: CGSize(width: 176, height: 38), primary: false, fontSize: 12.5)
+        guideBtn.position = CGPoint(x: cx + 186, y: size.height * 0.16)
         titleLayer.addChild(guideBtn)
 
-        // Nút âm thanh góc trên phải
-        let soundBtn = StardewHUDScene.makeStardewPanel(size: CGSize(width: 114, height: 34), cornerRadius: 9)
-        soundBtn.name = "menu_sound"
-        soundBtn.position = CGPoint(x: size.width - max(24, safeInsets.right) - 60, y: size.height - 32)
-        menuSoundLabel.fontSize = 12.5
-        menuSoundLabel.fontColor = StardewHUDScene.walnutText
-        menuSoundLabel.verticalAlignmentMode = .center
-        menuSoundLabel.name = "menu_sound"
-        soundBtn.addChild(menuSoundLabel)
-        titleLayer.addChild(soundBtn)
-        refreshSoundLabels()
+        // Nút Cài Đặt nhỏ gọn góc trên phải (Âm thanh SFX/BGM nằm bên trong Cài Đặt!)
+        menuSettingsCenter = CGPoint(x: size.width - max(20, safeInsets.right) - 22, y: size.height - 28)
+        let settingsBtn = StardewHUDScene.makeStardewPanel(size: CGSize(width: 36, height: 36), fill: StardewHUDScene.parchment, cornerRadius: 10)
+        settingsBtn.name = "menu_settings"
+        settingsBtn.position = menuSettingsCenter
+        let menuGear = makeGearIconNode(radius: 8.2, color: StardewHUDScene.crimson, holeFill: StardewHUDScene.parchment)
+        menuGear.name = "menu_settings"
+        settingsBtn.addChild(menuGear)
+        titleLayer.addChild(settingsBtn)
+    }
+
+    private func makeGearIconNode(radius: CGFloat, color: UIColor, holeFill: UIColor) -> SKNode {
+        let holder = SKNode()
+        let teeth = 8
+        let path = CGMutablePath()
+        let outerR = radius
+        let innerR = radius * 0.72
+        for i in 0..<(teeth * 2) {
+            let a0 = (CGFloat(i) / CGFloat(teeth * 2)) * .pi * 2 - .pi / CGFloat(teeth * 4)
+            let a1 = (CGFloat(i + 1) / CGFloat(teeth * 2)) * .pi * 2 - .pi / CGFloat(teeth * 4)
+            let r = (i % 2 == 0) ? outerR : innerR
+            let p0 = CGPoint(x: cos(a0) * r, y: sin(a0) * r)
+            let p1 = CGPoint(x: cos(a1) * r, y: sin(a1) * r)
+            if i == 0 { path.move(to: p0) } else { path.addLine(to: p0) }
+            path.addLine(to: p1)
+        }
+        path.closeSubpath()
+        let gear = SKShapeNode(path: path)
+        gear.fillColor = color
+        gear.strokeColor = color.withAlphaComponent(0.9)
+        gear.lineWidth = 0.6
+        holder.addChild(gear)
+
+        let hole = SKShapeNode(circleOfRadius: radius * 0.34)
+        hole.fillColor = holeFill
+        hole.strokeColor = color.withAlphaComponent(0.65)
+        hole.lineWidth = 0.8
+        holder.addChild(hole)
+        return holder
     }
 
     private func makeWoodButton(name: String, title: String, size: CGSize, primary: Bool, fontSize overrideSize: CGFloat? = nil) -> SKNode {
@@ -455,7 +613,7 @@ final class StardewHUDScene: SKScene {
         let panel = StardewHUDScene.makeStardewPanel(size: size, fill: fill, cornerRadius: 11)
         panel.name = name
 
-        let lbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let lbl = SKLabelNode(fontNamed: VNFont.heavy)
         lbl.text = title
         lbl.fontSize = overrideSize ?? (primary ? 18 : 13.5)
         lbl.fontColor = primary ? StardewHUDScene.crimson : StardewHUDScene.walnutText
@@ -610,7 +768,7 @@ final class StardewHUDScene: SKScene {
         let rpgBtn = makeCircleGlassButton(radius: 13.5)
         rpgBtn.position = rpgPos
         rpgBtn.zPosition = 6
-        let rpgLbl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+        let rpgLbl = SKLabelNode(fontNamed: VNFont.bold)
         rpgLbl.text = "🎒"
         rpgLbl.fontSize = 12.5
         rpgLbl.verticalAlignmentMode = .center
@@ -618,17 +776,19 @@ final class StardewHUDScene: SKScene {
         gameplayLayer.addChild(rpgBtn)
         topButtons.append((name: "top_rpg", center: rpgPos, hitRadius: 21))
 
-        // --- 2. Góc trên phải: 1 Viên kính mờ siêu gọn (Thời gian/Địch + Bạc/Lúa) + 2 nút tròn mini ---
-        let mutePos = CGPoint(x: size.width - rightMargin - 14, y: topY - 20)
-        let muteBtn = makeCircleGlassButton(radius: 13.5)
-        muteBtn.position = mutePos
-        muteBtn.zPosition = 6
-        soundLabel.fontSize = 11.5
-        soundLabel.fontColor = StardewHUDScene.goldAccent
-        soundLabel.verticalAlignmentMode = .center
-        muteBtn.addChild(soundLabel)
-        gameplayLayer.addChild(muteBtn)
-        topButtons.append((name: "top_mute", center: mutePos, hitRadius: 21))
+        // --- 2. Góc trên phải: 1 Viên kính mờ siêu gọn (Thời gian/Địch + Bạc/Lúa) + Nút Bản Đồ/Menu + Nút Cài Đặt ⚙ nhỏ ---
+        let settingsPos = CGPoint(x: size.width - rightMargin - 14, y: topY - 20)
+        let settingsBtn = makeCircleGlassButton(radius: 13.5)
+        settingsBtn.position = settingsPos
+        settingsBtn.zPosition = 6
+        let gearIcon = makeGearIconNode(
+            radius: 7.4,
+            color: StardewHUDScene.goldAccent,
+            holeFill: UIColor(red: 0.08, green: 0.06, blue: 0.05, alpha: 1)
+        )
+        settingsBtn.addChild(gearIcon)
+        gameplayLayer.addChild(settingsBtn)
+        topButtons.append((name: "top_settings", center: settingsPos, hitRadius: 22))
 
         let navPos = CGPoint(x: size.width - rightMargin - 46, y: topY - 20)
         let navBtn = makeCircleGlassButton(radius: 13.5)
@@ -641,7 +801,6 @@ final class StardewHUDScene: SKScene {
         navBtn.addChild(topNavLabel)
         gameplayLayer.addChild(navBtn)
         topButtons.append((name: "top_nav", center: navPos, hitRadius: 21))
-        refreshSoundLabels()
 
         let infoW: CGFloat = 148
         let infoPill = StardewHUDScene.makeGlassPill(size: CGSize(width: infoW, height: 34), cornerRadius: 9)
@@ -738,7 +897,7 @@ final class StardewHUDScene: SKScene {
                 badge.zPosition = 3
                 box.addChild(badge)
 
-                let c = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+                let c = SKLabelNode(fontNamed: VNFont.heavy)
                 c.fontSize = 8.2
                 c.fontColor = StardewHUDScene.goldAccent
                 c.verticalAlignmentMode = .center
@@ -818,6 +977,16 @@ final class StardewHUDScene: SKScene {
             iconAsset: "icon_act_ultimate"
         )
         self.skillSpec = skillSpec
+
+        applyControlSizePreference()
+    }
+
+    func applyControlSizePreference() {
+        controlScale = GameSettings.shared.largeControls ? 1.15 : 1.0
+        joystick?.setScale(controlScale)
+        for spec in actionButtons {
+            spec.node.setScale(controlScale)
+        }
     }
 
     private var isCombatMode: Bool {
@@ -896,29 +1065,74 @@ final class StardewHUDScene: SKScene {
         inner.zPosition = 2
         node.addChild(inner)
 
-        // Nhãn gọn dưới đáy nút để hình vẽ tay luôn nổi bật rõ nét!
-        let pillW = radius * 1.55
-        let pill = SKShapeNode(rectOf: CGSize(width: pillW, height: 15), cornerRadius: 5)
-        pill.fillColor = UIColor(red: 0.14, green: 0.07, blue: 0.03, alpha: 0.84)
-        pill.strokeColor = stroke.withAlphaComponent(0.75)
-        pill.lineWidth = 1.0
-        pill.position = CGPoint(x: 0, y: -radius * 0.62)
+        // Nhãn gọn dưới đáy nút đủ rộng & cao để hiển thị sắc nét mọi dấu tiếng Việt!
+        let pillW: CGFloat = (name == "act_primary") ? 78 : (name == "act_skill" ? 72 : 62)
+        let pillH: CGFloat = radius >= 38 ? 19.5 : 17.5
+        let pillY = -radius * 0.68
+        let pill = SKShapeNode(rectOf: CGSize(width: pillW, height: pillH), cornerRadius: 6.5)
+        pill.fillColor = UIColor(red: 0.12, green: 0.06, blue: 0.03, alpha: 0.88)
+        pill.strokeColor = stroke.withAlphaComponent(0.82)
+        pill.lineWidth = 1.1
+        pill.position = CGPoint(x: 0, y: pillY)
         pill.zPosition = 3
         node.addChild(pill)
 
-        let lbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
-        lbl.text = title
-        lbl.fontSize = radius >= 38 ? 11.5 : 9.8
+        let baseFS: CGFloat = radius >= 38 ? 11.2 : 10.0
+        let shadowLbl = SKLabelNode(fontNamed: VNFont.heavy)
+        shadowLbl.fontSize = baseFS
+        shadowLbl.fontColor = UIColor(white: 0, alpha: 0.88)
+        shadowLbl.verticalAlignmentMode = .center
+        shadowLbl.horizontalAlignmentMode = .center
+        shadowLbl.position = CGPoint(x: 0.7, y: pillY - 0.8)
+        shadowLbl.zPosition = 4
+        node.addChild(shadowLbl)
+
+        let lbl = SKLabelNode(fontNamed: VNFont.heavy)
+        lbl.fontSize = baseFS
         lbl.fontColor = .white
         lbl.verticalAlignmentMode = .center
-        lbl.position = CGPoint(x: 0, y: -radius * 0.62)
-        lbl.zPosition = 4
+        lbl.horizontalAlignmentMode = .center
+        lbl.position = CGPoint(x: 0, y: pillY)
+        lbl.zPosition = 5
         node.addChild(lbl)
         gameplayLayer.addChild(node)
 
-        let spec = ActionButtonSpec(name: name, node: node, label: lbl, center: position, visualRadius: radius, hitRadius: hitRadius)
+        let spec = ActionButtonSpec(
+            name: name,
+            node: node,
+            pill: pill,
+            label: lbl,
+            shadowLabel: shadowLbl,
+            center: position,
+            visualRadius: radius,
+            hitRadius: hitRadius,
+            pillMaxWidth: pillW - 10,
+            baseFontSize: baseFS
+        )
+        setActionButtonLabel(spec, text: title)
         actionButtons.append(spec)
         return spec
+    }
+
+    private func setActionButtonLabel(_ spec: ActionButtonSpec?, text: String) {
+        guard let spec = spec else { return }
+        spec.label.xScale = 1.0
+        spec.label.yScale = 1.0
+        spec.shadowLabel.xScale = 1.0
+        spec.shadowLabel.yScale = 1.0
+        spec.label.fontSize = spec.baseFontSize
+        spec.shadowLabel.fontSize = spec.baseFontSize
+        spec.label.text = text
+        spec.shadowLabel.text = text
+        let w = spec.label.frame.width
+        if w > spec.pillMaxWidth && w > 1 {
+            let sx = max(0.76, spec.pillMaxWidth / w)
+            let sy = max(0.88, sx)
+            spec.label.xScale = sx
+            spec.label.yScale = sy
+            spec.shadowLabel.xScale = sx
+            spec.shadowLabel.yScale = sy
+        }
     }
 
     // MARK: - Cập nhật trạng thái HUD
@@ -931,7 +1145,8 @@ final class StardewHUDScene: SKScene {
     private func resetHUDDirtyCache() {
         lastHUDHP = -1; lastHUDMaxHP = -1; lastHUDFury = -1; lastHUDLevel = -1; lastHUDEXP = -1
         lastHUDMounted = nil; lastHUDDashReady = nil; lastHUDActiveCDInt = -99
-        lastHUDUltRaw = ""; lastHUDActiveRaw = ""; lastCalLine1 = ""; lastResLine = ""; lastBanhTetCount = -1
+        lastHUDUltRaw = ""; lastHUDActiveRaw = ""; lastPrimaryTitle = ""
+        lastCalLine1 = ""; lastResLine = ""; lastBanhTetCount = -1
     }
 
     func setMode(_ mode: GameWorldMode) {
@@ -942,12 +1157,14 @@ final class StardewHUDScene: SKScene {
         hideDialogue()
         hideQuestMap()
         hideInventory()
+        hideSettings()
+        hideEndingOverlay()
 
         switch mode {
         case .menu:
+            buildTitleMenu()
             titleLayer.isHidden = false
             gameplayLayer.isHidden = true
-            refreshSoundLabels()
         case .village:
             titleLayer.isHidden = true
             gameplayLayer.isHidden = false
@@ -982,7 +1199,8 @@ final class StardewHUDScene: SKScene {
             titleLayer.isHidden = true
             gameplayLayer.isHidden = false
             let st = BattleStage3D.stage(at: idx)
-            setZoneTitle("⚔ \(st.title)")
+            let prof = StageDifficultyProfile.profile(for: idx)
+            setZoneTitle("⚔ \(st.shortTitle) • \(prof.tier.badgeText)")
             topNavLabel.text = "⌂"
             bossBarNode.isHidden = true
             selectedSlot = .sword
@@ -1040,12 +1258,7 @@ final class StardewHUDScene: SKScene {
                 : (canSkill ? StardewHUDScene.goldAccent : UIColor(red: 0.85, green: 0.48, blue: 0.16, alpha: 1))
             furyText.text = fury >= maxFury ? "MAX" : (canSkill ? "★" : "\(fury)")
             skillSpec?.node.alpha = canSkill ? 0.96 : 0.42
-            skillSpec?.label.text = prog.equippedUltimate.shortName
-            if let sl = skillSpec?.label, sl.frame.width > 48 {
-                sl.fontSize = 8.6
-            } else {
-                skillSpec?.label.fontSize = 9.8
-            }
+            setActionButtonLabel(skillSpec, text: prog.equippedUltimate.shortName)
         }
 
         if prog.heroLevel != lastHUDLevel || prog.heroEXP != lastHUDEXP {
@@ -1072,7 +1285,7 @@ final class StardewHUDScene: SKScene {
             lastHUDActiveRaw = activeRaw
             let activeReady = (activeCDInt == 0)
             activeSkillSpec?.node.alpha = activeReady ? 0.92 : 0.42
-            activeSkillSpec?.label.text = activeReady ? prog.equippedActiveSkill.shortName : "\(activeCDInt)s"
+            setActionButtonLabel(activeSkillSpec, text: activeReady ? prog.equippedActiveSkill.shortName : "\(activeCDInt)s")
         }
     }
 
@@ -1154,11 +1367,10 @@ final class StardewHUDScene: SKScene {
     }
 
     private func refreshPrimaryLabel(contextOverride: String?) {
-        if let overrideTitle = contextOverride {
-            primarySpec?.label.text = overrideTitle
-        } else {
-            primarySpec?.label.text = selectedSlot.actionButtonTitle
-        }
+        let desired = contextOverride ?? selectedSlot.actionButtonTitle
+        guard desired != lastPrimaryTitle else { return }
+        lastPrimaryTitle = desired
+        setActionButtonLabel(primarySpec, text: desired)
     }
 
     func updateBattleInfo(enemiesRemaining: Int, combo: Int) {
@@ -1184,6 +1396,10 @@ final class StardewHUDScene: SKScene {
         }
         bossBarNode.isHidden = false
         bossNameLabel.text = "⚔ \(name)"
+        bossNameLabel.xScale = 1.0
+        if bossNameLabel.frame.width > 192 && bossNameLabel.frame.width > 1 {
+            bossNameLabel.xScale = 192 / bossNameLabel.frame.width
+        }
         bossHpFill.xScale = max(0, CGFloat(hp) / CGFloat(max(1, maxHP)))
     }
 
@@ -1191,22 +1407,30 @@ final class StardewHUDScene: SKScene {
         let holder = SKNode()
         holder.position = CGPoint(x: size.width / 2, y: size.height * 0.64)
         holder.zPosition = 50
-        let box = StardewHUDScene.makeStardewPanel(size: CGSize(width: 400, height: subtitle == nil ? 50 : 68), cornerRadius: 12)
+        let box = StardewHUDScene.makeStardewPanel(size: CGSize(width: 416, height: subtitle == nil ? 52 : 70), cornerRadius: 12)
         holder.addChild(box)
 
-        let t = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let t = SKLabelNode(fontNamed: VNFont.heavy)
         t.text = title
-        t.fontSize = 20
+        t.fontSize = 19
         t.fontColor = StardewHUDScene.crimson
-        t.position = CGPoint(x: 0, y: subtitle == nil ? -7 : 6)
+        t.verticalAlignmentMode = .center
+        t.position = CGPoint(x: 0, y: subtitle == nil ? 0 : 10)
+        if t.frame.width > 384 && t.frame.width > 1 {
+            t.xScale = 384 / t.frame.width
+        }
         holder.addChild(t)
 
         if let sub = subtitle {
-            let s = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+            let s = SKLabelNode(fontNamed: VNFont.semibold)
             s.text = sub
             s.fontSize = 12
             s.fontColor = StardewHUDScene.walnutText
-            s.position = CGPoint(x: 0, y: -16)
+            s.verticalAlignmentMode = .center
+            s.position = CGPoint(x: 0, y: -13)
+            if s.frame.width > 384 && s.frame.width > 1 {
+                s.xScale = 384 / s.frame.width
+            }
             holder.addChild(s)
         }
         floatingLayer.addChild(holder)
@@ -1220,15 +1444,63 @@ final class StardewHUDScene: SKScene {
     }
 
     func spawnFloatingText(at point: CGPoint, text: String, color: UIColor, isBig: Bool = false) {
-        let lbl = StardewHUDScene.makeOutlinedLabel(text, fontSize: isBig ? 18.5 : 14.5, fill: color)
-        lbl.position = point
-        floatingLayer.addChild(lbl)
+        guard GameSettings.shared.showCombatText else { return }
 
-        lbl.setScale(isBig ? 1.28 : 0.96)
-        lbl.run(.sequence([
+        let container = SKNode()
+        let fs: CGFloat = isBig ? 16.5 : 13.5
+        let sh = SKLabelNode(fontNamed: VNFont.heavy)
+        sh.text = text
+        sh.fontSize = fs
+        sh.fontColor = UIColor(red: 0.04, green: 0.02, blue: 0.01, alpha: 0.92)
+        sh.verticalAlignmentMode = .center
+        sh.horizontalAlignmentMode = .center
+        sh.position = CGPoint(x: 1.0, y: -1.2)
+        sh.zPosition = 2
+
+        let lbl = SKLabelNode(fontNamed: VNFont.heavy)
+        lbl.text = text
+        lbl.fontSize = fs
+        lbl.fontColor = color
+        lbl.verticalAlignmentMode = .center
+        lbl.horizontalAlignmentMode = .center
+        lbl.zPosition = 3
+
+        let maxW = size.width - 110
+        if lbl.frame.width > maxW && lbl.frame.width > 1 {
+            let sx = maxW / lbl.frame.width
+            let sy = max(0.84, sx)
+            lbl.xScale = sx; lbl.yScale = sy
+            sh.xScale = sx;  sh.yScale = sy
+        }
+
+        if isBig {
+            let bgW = ceil(lbl.frame.width) + 22
+            let bgH = max(25, ceil(lbl.frame.height) + 8)
+            let pill = SKShapeNode(rectOf: CGSize(width: bgW, height: bgH), cornerRadius: bgH / 2)
+            pill.fillColor = UIColor(red: 0.06, green: 0.03, blue: 0.02, alpha: 0.72)
+            pill.strokeColor = color.withAlphaComponent(0.62)
+            pill.lineWidth = 1.1
+            pill.zPosition = 1
+            container.addChild(pill)
+        }
+        container.addChild(sh)
+        container.addChild(lbl)
+
+        let halfW = max(48, lbl.frame.width / 2 + 16)
+        let clampedX = min(max(point.x, halfW), max(halfW, size.width - halfW))
+        let clampedY = min(max(point.y, 50), max(50, size.height - 46))
+        container.position = CGPoint(x: clampedX, y: clampedY)
+        floatingLayer.addChild(container)
+
+        container.setScale(isBig ? 1.18 : 0.96)
+        container.run(.sequence([
             .group([
-                .moveBy(x: 0, y: isBig ? 44 : 32, duration: 0.68),
-                .sequence([.scale(to: 1.0, duration: 0.14), .wait(forDuration: 0.28), .fadeOut(withDuration: 0.26)])
+                .moveBy(x: 0, y: isBig ? 42 : 30, duration: isBig ? 0.85 : 0.66),
+                .sequence([
+                    .scale(to: 1.0, duration: 0.14),
+                    .wait(forDuration: isBig ? 0.42 : 0.26),
+                    .fadeOut(withDuration: 0.28)
+                ])
             ]),
             .removeFromParent()
         ]))
@@ -1271,13 +1543,13 @@ final class StardewHUDScene: SKScene {
         namePlaque.position = CGPoint(x: portX, y: -52)
         panel.addChild(namePlaque)
 
-        let nameTag = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let nameTag = SKLabelNode(fontNamed: VNFont.heavy)
         nameTag.text = payload.speaker
-        nameTag.fontSize = 11
+        nameTag.fontSize = 11.2
         nameTag.fontColor = StardewHUDScene.crimson
         nameTag.verticalAlignmentMode = .center
-        if nameTag.frame.width > 110 {
-            nameTag.xScale = 110 / nameTag.frame.width
+        if nameTag.frame.width > 112 {
+            nameTag.xScale = 112 / nameTag.frame.width
             nameTag.yScale = max(0.85, nameTag.xScale)
         }
         namePlaque.addChild(nameTag)
@@ -1285,7 +1557,7 @@ final class StardewHUDScene: SKScene {
         // Lời thoại bên phải
         let textX = -boxW / 2 + 152
         let textMaxW = boxW - 178
-        let body = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        let body = SKLabelNode(fontNamed: VNFont.semibold)
         body.text = payload.text
         body.fontSize = 13.0
         body.fontColor = StardewHUDScene.walnutText
@@ -1326,6 +1598,7 @@ final class StardewHUDScene: SKScene {
         dialogueLayer.removeAllChildren()
         dialogueChoicesBounds.removeAll()
         questMapOverlay.dismiss()
+        settingsOverlay.dismiss()
         setBottomControlsHidden(true)
         inventoryOverlay.present(inSize: size)
         AudioManager.shared.setMusicDucked(true)
@@ -1335,7 +1608,7 @@ final class StardewHUDScene: SKScene {
     func hideInventory() {
         guard !inventoryOverlay.isHidden else { return }
         inventoryOverlay.dismiss()
-        if currentMode != .menu && dialogueLayer.isHidden && questMapOverlay.isHidden {
+        if currentMode != .menu && dialogueLayer.isHidden && questMapOverlay.isHidden && settingsOverlay.isHidden && endingOverlay.isHidden {
             setBottomControlsHidden(false)
             AudioManager.shared.setMusicDucked(false)
         }
@@ -1352,6 +1625,7 @@ final class StardewHUDScene: SKScene {
         dialogueLayer.removeAllChildren()
         dialogueChoicesBounds.removeAll()
         inventoryOverlay.dismiss()
+        settingsOverlay.dismiss()
         setBottomControlsHidden(true)
         questMapOverlay.present(inSize: size, heroX: heroX, heroZ: heroZ, isInVillage: isInVillage, initialTab: initialTab)
         AudioManager.shared.setMusicDucked(true)
@@ -1361,7 +1635,68 @@ final class StardewHUDScene: SKScene {
     func hideQuestMap() {
         guard !questMapOverlay.isHidden else { return }
         questMapOverlay.dismiss()
-        if currentMode != .menu && dialogueLayer.isHidden && inventoryOverlay.isHidden {
+        if currentMode != .menu && dialogueLayer.isHidden && inventoryOverlay.isHidden && settingsOverlay.isHidden && endingOverlay.isHidden {
+            setBottomControlsHidden(false)
+            AudioManager.shared.setMusicDucked(false)
+        }
+    }
+
+    func showSettings() {
+        joystick?.reset()
+        actionTouchMap.removeAll()
+        dialogueLayer.isHidden = true
+        dialogueLayer.removeAllChildren()
+        dialogueChoicesBounds.removeAll()
+        questMapOverlay.dismiss()
+        inventoryOverlay.dismiss()
+        if currentMode != .menu { setBottomControlsHidden(true) }
+        settingsOverlay.present(inSize: size, showReturnToMenu: currentMode != .menu)
+        AudioManager.shared.setMusicDucked(true)
+        AudioManager.shared.play(.dialogueBlip, volume: 0.60)
+    }
+
+    func hideSettings() {
+        guard !settingsOverlay.isHidden else { return }
+        settingsOverlay.dismiss()
+        if currentMode != .menu && dialogueLayer.isHidden && questMapOverlay.isHidden && inventoryOverlay.isHidden && endingOverlay.isHidden {
+            setBottomControlsHidden(false)
+            AudioManager.shared.setMusicDucked(false)
+        }
+    }
+
+    func showEndingCinematic(ending: GameEnding, stageSummary: String, nextStageIndex: Int?) {
+        joystick?.reset()
+        actionTouchMap.removeAll()
+        dialogueLayer.isHidden = true
+        dialogueLayer.removeAllChildren()
+        dialogueChoicesBounds.removeAll()
+        questMapOverlay.dismiss()
+        inventoryOverlay.dismiss()
+        settingsOverlay.dismiss()
+        setBottomControlsHidden(true)
+        endingOverlay.presentCinematic(inSize: size, ending: ending, stageSummary: stageSummary, nextStageIndex: nextStageIndex)
+        AudioManager.shared.setMusicDucked(true)
+    }
+
+    func showEndingCodex(initialSelection: GameEnding? = nil) {
+        joystick?.reset()
+        actionTouchMap.removeAll()
+        dialogueLayer.isHidden = true
+        dialogueLayer.removeAllChildren()
+        dialogueChoicesBounds.removeAll()
+        questMapOverlay.dismiss()
+        inventoryOverlay.dismiss()
+        settingsOverlay.dismiss()
+        if currentMode != .menu { setBottomControlsHidden(true) }
+        endingOverlay.presentCodex(inSize: size, initialSelection: initialSelection)
+        AudioManager.shared.setMusicDucked(true)
+        AudioManager.shared.play(.dialogueBlip, volume: 0.65)
+    }
+
+    func hideEndingOverlay() {
+        guard !endingOverlay.isHidden else { return }
+        endingOverlay.dismiss()
+        if currentMode != .menu && dialogueLayer.isHidden && questMapOverlay.isHidden && inventoryOverlay.isHidden && settingsOverlay.isHidden {
             setBottomControlsHidden(false)
             AudioManager.shared.setMusicDucked(false)
         }
@@ -1371,7 +1706,7 @@ final class StardewHUDScene: SKScene {
         dialogueLayer.isHidden = true
         dialogueLayer.removeAllChildren()
         dialogueChoicesBounds.removeAll()
-        if currentMode != .menu && questMapOverlay.isHidden && inventoryOverlay.isHidden {
+        if currentMode != .menu && questMapOverlay.isHidden && inventoryOverlay.isHidden && settingsOverlay.isHidden && endingOverlay.isHidden {
             setBottomControlsHidden(false)
             AudioManager.shared.setMusicDucked(false)
         }
@@ -1389,22 +1724,32 @@ final class StardewHUDScene: SKScene {
         }
     }
 
-    private func refreshSoundLabels() {
-        let muted = AudioManager.shared.isMuted
-        soundLabel.text = muted ? "✕♪" : "♪"
-        menuSoundLabel.text = muted ? "✕ Tắt tiếng" : "♪ Âm thanh"
-    }
-
     // MARK: - Xử lý cảm ứng trực tiếp từ GameViewController (0% rơi chạm!)
 
     func routeTouchesBegan(_ touches: Set<UITouch>, in view: UIView) {
         for touch in touches {
             let p = scenePoint(for: touch, in: view)
 
+            // 0. Màn hình Kết Cục / Sổ Kết Cục Huyền Sử đang mở
+            if isEndingOpen {
+                if endingOverlay.handleTap(at: p) {
+                    triggerHaptic(.light)
+                }
+                continue
+            }
+
+            // 0s. Bảng Cài Đặt đang mở
+            if isSettingsOpen {
+                if settingsOverlay.handleTap(at: p) {
+                    triggerHaptic(.light)
+                }
+                continue
+            }
+
             // 0a. Hành Trang & Trang Bị Hoạt Họa đang mở
             if isInventoryOpen {
                 if inventoryOverlay.handleTap(at: p) {
-                    lightHaptic.impactOccurred()
+                    triggerHaptic(.light)
                 }
                 continue
             }
@@ -1412,7 +1757,7 @@ final class StardewHUDScene: SKScene {
             // 0b. Bản Đồ Làng & Nhiệm Vụ đang mở
             if isQuestMapOpen {
                 if questMapOverlay.handleTap(at: p) {
-                    lightHaptic.impactOccurred()
+                    triggerHaptic(.light)
                 }
                 continue
             }
@@ -1421,7 +1766,7 @@ final class StardewHUDScene: SKScene {
             if isDialogueOpen {
                 if let hit = dialogueChoicesBounds.first(where: { $0.frame.contains(p) }) {
                     AudioManager.shared.play(.buttonTap)
-                    lightHaptic.impactOccurred()
+                    triggerHaptic(.light)
                     onDialogueChoice?(hit.id)
                 } else {
                     AudioManager.shared.play(.buttonTap)
@@ -1432,33 +1777,42 @@ final class StardewHUDScene: SKScene {
 
             // 2. Màn hình Menu chính
             if currentMode == .menu {
+                if hypot(p.x - menuSettingsCenter.x, p.y - menuSettingsCenter.y) <= 26 {
+                    AudioManager.shared.play(.buttonTap)
+                    triggerHaptic(.light)
+                    if let cb = onOpenSettings { cb() } else { showSettings() }
+                    continue
+                }
                 let hitNames = titleLayer.nodes(at: p).compactMap { $0.name }
                 if hitNames.contains("menu_village") {
                     AudioManager.shared.play(.buttonTap)
-                    mediumHaptic.impactOccurred()
+                    triggerHaptic(.medium)
                     onStartVillage?()
                 } else if hitNames.contains("menu_battle") {
                     AudioManager.shared.play(.buttonTap)
-                    lightHaptic.impactOccurred()
+                    triggerHaptic(.light)
                     onQuickBattleSelect?()
+                } else if hitNames.contains("menu_endings") {
+                    AudioManager.shared.play(.buttonTap)
+                    triggerHaptic(.light)
+                    onOpenEndingCodex?()
                 } else if hitNames.contains("menu_guide") {
                     AudioManager.shared.play(.buttonTap)
                     showGuideDialogue()
-                } else if hitNames.contains("menu_sound") {
-                    AudioManager.shared.isMuted.toggle()
+                } else if hitNames.contains("menu_settings") {
                     AudioManager.shared.play(.buttonTap)
-                    refreshSoundLabels()
+                    triggerHaptic(.light)
+                    if let cb = onOpenSettings { cb() } else { showSettings() }
                 }
                 continue
             }
 
-            // 3. Nút góc trên (Menu, Âm thanh, Thú cưỡi & Trung tâm RPG)
+            // 3. Nút góc trên (Cài Đặt ⚙, Menu/Bản Đồ, Thú cưỡi & Túi Đồ RPG)
             if let top = topButtons.first(where: { hypot(p.x - $0.center.x, p.y - $0.center.y) <= $0.hitRadius }) {
                 AudioManager.shared.play(.buttonTap)
-                lightHaptic.impactOccurred()
-                if top.name == "top_mute" {
-                    AudioManager.shared.isMuted.toggle()
-                    refreshSoundLabels()
+                triggerHaptic(.light)
+                if top.name == "top_settings" {
+                    if let cb = onOpenSettings { cb() } else { showSettings() }
                 } else if top.name == "top_nav" {
                     onTogglePauseOrVillage?()
                 } else if top.name == "top_mount" {
@@ -1472,7 +1826,7 @@ final class StardewHUDScene: SKScene {
             // 4. Thanh công cụ tinh gọn (chỉ nhận chạm các ô đang hiển thị)
             if let slotItem = hotbarSlots.first(where: { !$0.frame.isHidden && abs(p.x - $0.center.x) <= 22 && abs(p.y - $0.center.y) <= 24 }) {
                 AudioManager.shared.play(.buttonTap)
-                lightHaptic.impactOccurred()
+                triggerHaptic(.light)
                 highlightHotbar(slot: slotItem.slot)
                 onToolSelected?(slotItem.slot)
                 continue
@@ -1499,7 +1853,7 @@ final class StardewHUDScene: SKScene {
     }
 
     func routeTouchesMoved(_ touches: Set<UITouch>, in view: UIView) {
-        guard currentMode != .menu && !isDialogueOpen && !isQuestMapOpen && !isInventoryOpen else { return }
+        guard currentMode != .menu && !isDialogueOpen && !isQuestMapOpen && !isInventoryOpen && !isSettingsOpen && !isEndingOpen else { return }
         for touch in touches {
             let p = scenePoint(for: touch, in: view)
             if joystick?.trackingTouch === touch {
@@ -1507,7 +1861,7 @@ final class StardewHUDScene: SKScene {
             } else if let prev = actionTouchMap[touch],
                       let spec = nearestActionButton(at: p),
                       spec.name != prev,
-                      hypot(p.x - spec.center.x, p.y - spec.center.y) <= spec.visualRadius + 6 {
+                      hypot(p.x - spec.center.x, p.y - spec.center.y) <= (spec.visualRadius + 6) * controlScale {
                 actionTouchMap[touch] = spec.name
                 triggerAction(spec)
             }
@@ -1541,7 +1895,7 @@ final class StardewHUDScene: SKScene {
         var bestDist = CGFloat.greatestFiniteMagnitude
         for spec in actionButtons {
             let d = hypot(p.x - spec.center.x, p.y - spec.center.y)
-            if d <= spec.hitRadius && d < bestDist {
+            if d <= spec.hitRadius * controlScale && d < bestDist {
                 bestDist = d
                 best = spec
             }
@@ -1561,12 +1915,13 @@ final class StardewHUDScene: SKScene {
 
         spec.node.removeAction(forKey: "bounce")
         if accepted {
-            if spec.name == "act_skill" { heavyHaptic.impactOccurred() }
-            else if spec.name == "act_dash" || spec.name == "act_active" { mediumHaptic.impactOccurred() }
-            else { lightHaptic.impactOccurred() }
+            if spec.name == "act_skill" { triggerHaptic(.heavy) }
+            else if spec.name == "act_dash" || spec.name == "act_active" { triggerHaptic(.medium) }
+            else { triggerHaptic(.light) }
 
-            spec.node.run(.sequence([.scale(to: 0.86, duration: 0.04), .scale(to: 1.0, duration: 0.08)]), withKey: "bounce")
-            let ripple = SKShapeNode(circleOfRadius: spec.visualRadius)
+            let baseS = controlScale
+            spec.node.run(.sequence([.scale(to: baseS * 0.86, duration: 0.04), .scale(to: baseS, duration: 0.08)]), withKey: "bounce")
+            let ripple = SKShapeNode(circleOfRadius: spec.visualRadius * baseS)
             ripple.position = spec.center
             ripple.zPosition = 25
             ripple.fillColor = .clear
@@ -1588,9 +1943,9 @@ final class StardewHUDScene: SKScene {
 
     private func showGuideDialogue() {
         showDialogue(DialoguePayload(
-            speaker: "Bí Kíp Tây Sơn 3D",
-            portrait: .doNghia,
-            text: "• Nút 🐴 Lên/Xuống Thú Cưỡi 3D (5 loài tới Hỏa Long Kỳ Lân!) • Nút 🎒 Mở nhanh Túi Đồ Rơi, Thú Cưỡi, Cày Ải & Bang Hội.\n• Đánh quái rơi đồ phát sáng 3D (Thường → Truyền Thuyết) + EXP Lên Cấp + Lệnh Bài Bang Hội.\n• Vào Bia Đá Cày Ải cày tầng vô tận, Tụ Nghĩa Đường cống hiến & săn Boss Bang Hội!",
+            speaker: "Bí Kíp Huyền Sử Tây Sơn 3D",
+            portrait: .kimQuy,
+            text: "• 18 Chiến Trường tăng dần độ khó (Cấp I Nhập Môn → Cấp VI Huyền Sử): vượt từng ải mở ải tiếp, ải cao có viện binh, mưa tên/pháo/thiên lôi & Boss 3 giai đoạn!\n• 8 Kết Cục (4 Thắng + 4 Thua): chiến thắng hay thất bại ở các trận quyết định đều mở Kết Cục sử thi riêng & lưu trong Sổ Kết Cục!\n• Ghé 🐉 Miếu Huyền Sử trong làng để nhận Tứ Linh Hộ Mệnh, chọn Thiên Mệnh & săn Kết Cục Ẩn Chân Long!",
             choices: [DialogueChoice(id: "close", title: "Đã Hiểu!", isPrimary: true)]
         ))
     }

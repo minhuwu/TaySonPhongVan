@@ -223,7 +223,7 @@ final class InventoryOverlay: SKNode {
             ("⚔ \(prog.swordDisplayName) • \(prog.equippedArmor.displayName)", StardewHUDScene.goldAccent),
             ("❤ HP: \(prog.maxPlayerHealth)   •   ⚔ Công+: +\(prog.swordDamageBonus)", .white),
             ("⚡ Bạo Kích: \(prog.totalCritChancePercent)%   •   ✨ EXP+: +\(prog.totalExpBonusPercent)%", UIColor(red: 0.56, green: 0.92, blue: 1.0, alpha: 1)),
-            ("💰 Bạc: \(prog.silver)   •   💎 Tinh Thiết: \(prog.essenceCount)   •   🏺 Cổ Vật: \(prog.unlockedRelicsCount)/5", UIColor(red: 0.96, green: 0.88, blue: 0.62, alpha: 1))
+            ("💰 Bạc: \(prog.silver)   •   💎 Tinh Thiết: \(prog.essenceCount)   •   🏺 Cổ Vật: \(prog.unlockedRelicsCount)/\(HistoricalRelic.allCases.count)", UIColor(red: 0.96, green: 0.88, blue: 0.62, alpha: 1))
         ]
         for (i, (txt, col)) in lines.enumerated() {
             let lbl = StardewHUDScene.makeOutlinedLabel(txt, fontSize: 9.2, fill: col)
@@ -434,7 +434,7 @@ final class InventoryOverlay: SKNode {
         fitWidth(tLbl, maxW: max(140, textMaxW))
         box.addChild(tLbl)
 
-        let dLbl = SKLabelNode(fontNamed: "AvenirNext-DemiBold")
+        let dLbl = SKLabelNode(fontNamed: VNFont.semibold)
         dLbl.text = detail
         dLbl.fontSize = 8.8
         dLbl.fontColor = UIColor(red: 0.94, green: 0.90, blue: 0.80, alpha: 0.94)
@@ -513,7 +513,7 @@ final class InventoryOverlay: SKNode {
                 box.addChild(orbit)
             }
         } else {
-            let emptyLbl = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            let emptyLbl = SKLabelNode(fontNamed: VNFont.bold)
             emptyLbl.text = caption
             emptyLbl.fontSize = 8.5
             emptyLbl.fontColor = UIColor(white: 1, alpha: 0.35)
@@ -530,7 +530,7 @@ final class InventoryOverlay: SKNode {
             pill.zPosition = 5
             box.addChild(pill)
 
-            let bLbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+            let bLbl = SKLabelNode(fontNamed: VNFont.heavy)
             bLbl.text = b
             bLbl.fontSize = 8.0
             bLbl.fontColor = (b == "⬆") ? .white : StardewHUDScene.goldAccent
@@ -573,6 +573,7 @@ final class InventoryOverlay: SKNode {
         parent.addChild(btn)
         let lbl = StardewHUDScene.makeOutlinedLabel(title, fontSize: 10.0, fill: active ? StardewHUDScene.goldAccent : .white)
         lbl.verticalAlignmentMode = .center
+        if let sh = lbl.childNode(withName: "lbl_shadow") as? SKLabelNode { sh.verticalAlignmentMode = .center }
         fitWidth(lbl, maxW: width - 10)
         btn.addChild(lbl)
         registerHit(id: id, center: CGPoint(x: parentSceneCenter.x + center.x, y: parentSceneCenter.y + center.y), size: CGSize(width: width + 4, height: 28))
@@ -586,7 +587,7 @@ final class InventoryOverlay: SKNode {
         btn.lineWidth = 1.5
         btn.position = center
         parent.addChild(btn)
-        let lbl = SKLabelNode(fontNamed: "AvenirNext-Heavy")
+        let lbl = SKLabelNode(fontNamed: VNFont.heavy)
         lbl.text = title
         lbl.fontSize = 9.8
         lbl.fontColor = primary ? StardewHUDScene.crimson : StardewHUDScene.goldAccent

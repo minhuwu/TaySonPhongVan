@@ -128,8 +128,9 @@ final class VirtualJoystick: SKNode {
     }
 
     private func updateKnob(to pointInParent: CGPoint) {
-        let dx = pointInParent.x - position.x
-        let dy = pointInParent.y - position.y
+        let s = max(0.5, xScale)
+        let dx = (pointInParent.x - position.x) / s
+        let dy = (pointInParent.y - position.y) / s
         let dist = hypot(dx, dy)
         let maxTravel = baseRadius - 6
 

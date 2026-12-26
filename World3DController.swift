@@ -124,6 +124,9 @@ final class World3DController {
         let damage: Int
         let moveSpeed: Float
         let attackRange: Float
+        let cooldownScale: Float
+        let maxPhases: Int
+        var phase: Int = 1
         var cooldown: Float = 0.8
         var stunTimer: Float = 0
         var guardBrokenTimer: Float = 0
@@ -134,14 +137,33 @@ final class World3DController {
         var burnTickTimer: Float = 0
         var slowTimer: Float = 0
         var pendingMove: Int = 0
-        var isPhase2 = false
+        var isPhase2: Bool { phase >= 2 }
+        var isPhase3: Bool { phase >= 3 }
         var isDead = false
         var facingAngle: Float = -.pi / 2
 
-        init(kind: Kind, name: String, rig: CharacterRig3D, maxHP: Int, damage: Int, speed: Float, range: Float) {
+        init(kind: Kind, name: String, rig: CharacterRig3D, maxHP: Int, damage: Int, speed: Float, range: Float,
+             cooldownScale: Float = 1.0, maxPhases: Int = 2) {
             self.kind = kind; self.name = name; self.rig = rig
             self.maxHP = maxHP; self.hp = maxHP; self.damage = damage
             self.moveSpeed = speed; self.attackRange = range
+            self.cooldownScale = cooldownScale; self.maxPhases = maxPhases
+        }
+    }
+
+    final class TelegraphedHazard3D {
+        let node: SCNNode
+        let kind: StageHazardKind
+        let x: Float
+        let z: Float
+        let radius: Float
+        let damage: Int
+        let totalFuse: Float
+        var fuse: Float
+
+        init(node: SCNNode, kind: StageHazardKind, x: Float, z: Float, radius: Float, damage: Int, fuse: Float) {
+            self.node = node; self.kind = kind; self.x = x; self.z = z
+            self.radius = radius; self.damage = damage; self.totalFuse = fuse; self.fuse = fuse
         }
     }
 
@@ -295,6 +317,7 @@ final class World3DController {
     }
 
     func addCameraTrauma(_ amount: Float) {
+        guard GameSettings.shared.cameraShakeEnabled else { return }
         cameraTrauma = min(1.0, cameraTrauma + max(0, amount))
     }
 
@@ -342,7 +365,6 @@ final class World3DController {
     var transientVFX: [TransientVFX3D] = []
     var lastLitHour: Double = -1
 
-    var cachedSparkGeos: [Int: SCNBox] = [:]
     var cachedSolidMaterials: [String: SCNMaterial] = [:]
 
     func withSceneLock<T>(_ work: () -> T) -> T {
@@ -361,6 +383,12 @@ final class World3DController {
     var battleMaxCombo: Int = 0
     var comboDecayTimer: Float = 0
     var battleFinished = false
+    var battleWaveReinforced = false
+    var hazardSpawnTimer: Float = 3.2
+    var hazards: [TelegraphedHazard3D] = []
+    var kimQuyShieldCooldown: Float = 0
+    var activeMythicDilemma: MythicDilemma? = nil
+    var pendingWarningStageIndex: Int? = nil
 
     var activePromptSpot: InteractiveSpot?
     var highlightedPlotIndex: Int?
@@ -370,6 +398,7 @@ final class World3DController {
 
     init() {
         VFX3DFactory.prewarmCaches()
+        USDZAssetLoader.shared.prewarmAll()
         setupCameraAndLights()
         scene.rootNode.addChildNode(worldRoot)
     }
@@ -381,53 +410,113 @@ final class World3DController {
         scnView.pointOfView = cameraNode
 
         bindHUDCallbacks(hud)
+        applyRuntimeSettings()
         enterMode(.menu)
+    }
+
+    func applyRuntimeSettings() {
+        let cfg = GameSettings.shared
+        if let cam = cameraNode.camera {
+            cam.wantsHDR = cfg.highGraphics
+            cam.bloomIntensity = cfg.highGraphics ? 0.26 : 0.0
+            cam.vignettingIntensity = cfg.highGraphics ? 0.20 : 0.0
+            cam.wantsDepthOfField = cfg.highGraphics
+            if cfg.highGraphics {
+                cam.focusDistance = 14.6
+                cam.fStop = 2.8
+                cam.focalBlurSampleCount = 12
+            }
+        }
+        scnView?.antialiasingMode = cfg.highGraphics ? .multisampling4X : .none
+        if let sun = sunLightNode.light {
+            sun.castsShadow = cfg.highGraphics
+            if cfg.highGraphics {
+                sun.shadowMode = .deferred
+                sun.shadowMapSize = CGSize(width: 2048, height: 2048)
+                sun.shadowRadius = 3.2
+                sun.shadowBias = 0.65
+                sun.shadowSampleCount = 8
+                sun.orthographicScale = 14.5
+            }
+        }
+        if !cfg.cameraShakeEnabled {
+            cameraTrauma = 0
+        }
+        AudioManager.shared.refreshMusicVolume()
+        hud?.applyControlSizePreference()
+        syncOverheadWorldTags()
     }
 
     private func setupCameraAndLights() {
         let cam = SCNCamera()
-        cam.fieldOfView = 31
+        cam.fieldOfView = 29
         cam.zNear = 0.5
         cam.zFar = 140
+        // Hậu kỳ HDR Filmic trầm ấm cổ trang + Tilt-Shift Depth of Field (lấy nét cực sắc ở nhân vật, xóa phông nhẹ tiền/hậu cảnh!)
+        cam.wantsHDR = true
+        cam.wantsExposureAdaptation = false
+        cam.exposureOffset = 0.08
+        cam.bloomIntensity = 0.26
+        cam.bloomThreshold = 0.88
+        cam.bloomBlurRadius = 6.2
+        cam.saturation = 1.04
+        cam.contrast = 0.06
+        cam.vignettingIntensity = 0.18
+        cam.vignettingPower = 1.35
+        cam.wantsDepthOfField = true
+        cam.focusDistance = 14.6
+        cam.fStop = 2.8
+        cam.focalBlurSampleCount = 12
         cameraNode.camera = cam
-        cameraNode.position = SCNVector3(0, 12.2, 12.2)
-        cameraNode.eulerAngles = SCNVector3(-Float.pi * 0.245, 0, 0)
+        cameraNode.position = SCNVector3(0, 8.6, 12.6)
+        cameraNode.eulerAngles = SCNVector3(-Float.pi * 0.18, 0, 0)
         scene.rootNode.addChildNode(cameraNode)
 
+        // 1. Key Light ấm (nắng vàng Đại Việt) + Bóng .deferred mềm ôm sát vùng chơi
         let sun = SCNLight()
         sun.type = .directional
-        sun.intensity = 1050
+        sun.intensity = 1180
+        sun.color = UIColor(red: 1.0, green: 0.92, blue: 0.78, alpha: 1)
         sun.castsShadow = true
-        sun.shadowMode = .forward
-        sun.shadowRadius = 2.5
-        sun.shadowSampleCount = 4
-        sun.shadowColor = UIColor(red: 0.14, green: 0.10, blue: 0.18, alpha: 0.38)
-        sun.orthographicScale = 19
+        sun.shadowMode = .deferred
+        sun.shadowMapSize = CGSize(width: 2048, height: 2048)
+        sun.shadowRadius = 3.2
+        sun.shadowBias = 0.65
+        sun.shadowSampleCount = 8
+        sun.shadowColor = UIColor(red: 0.08, green: 0.10, blue: 0.18, alpha: 0.58)
+        sun.orthographicScale = 14.5
         sun.zNear = 1
-        sun.zFar = 60
+        sun.zFar = 58
         sunLightNode.light = sun
         sunLightNode.position = SCNVector3(8, 18, 10)
         sunLightNode.eulerAngles = SCNVector3(-Float.pi * 0.34, Float.pi * 0.22, 0)
         scene.rootNode.addChildNode(sunLightNode)
 
+        // 2. Ambient mềm trung tính (tránh bệt bóng)
         let ambient = SCNLight()
         ambient.type = .ambient
-        ambient.intensity = 540
-        ambient.color = UIColor(red: 1.0, green: 0.94, blue: 0.84, alpha: 1)
+        ambient.intensity = 410
+        ambient.color = UIColor(red: 0.88, green: 0.86, blue: 0.82, alpha: 1)
         ambientLightNode.light = ambient
         scene.rootNode.addChildNode(ambientLightNode)
 
-        // Đèn viền (Rim Light) + Môi trường phản xạ PBR giúp giáp vàng kim và lưỡi đao cong ánh thép cực sắc nét!
+        // 3. Fill / Rim Light lạnh (xanh bầu trời chiều sâu) tách khối đối lập với Key Light ấm!
         let rim = SCNLight()
         rim.type = .directional
-        rim.intensity = 480
-        rim.color = UIColor(red: 1.0, green: 0.88, blue: 0.68, alpha: 1)
+        rim.intensity = 440
+        rim.color = UIColor(red: 0.64, green: 0.78, blue: 0.95, alpha: 1)
         rimLightNode.light = rim
-        rimLightNode.eulerAngles = SCNVector3(-Float.pi * 0.22, -Float.pi * 0.78, 0)
+        rimLightNode.eulerAngles = SCNVector3(-Float.pi * 0.24, -Float.pi * 0.78, 0)
         scene.rootNode.addChildNode(rimLightNode)
 
-        scene.lightingEnvironment.contents = UIColor(red: 0.86, green: 0.90, blue: 0.96, alpha: 1)
-        scene.lightingEnvironment.intensity = 1.15
+        // 4. IBL môi trường Equirectangular chuẩn PBR (phản xạ trời xanh - chân trời ấm - đất rêu)
+        scene.lightingEnvironment.contents = ProceduralTextures3D.iblEnvironmentMap(
+            key: "default_daiviet",
+            zenith: UIColor(red: 0.34, green: 0.56, blue: 0.80, alpha: 1),
+            horizon: UIColor(red: 0.86, green: 0.82, blue: 0.70, alpha: 1),
+            ground: UIColor(red: 0.30, green: 0.34, blue: 0.22, alpha: 1)
+        )
+        scene.lightingEnvironment.intensity = 1.05
     }
 
     private func bindHUDCallbacks(_ hud: StardewHUDScene) {
@@ -446,9 +535,7 @@ final class World3DController {
             self.withSceneLock {
                 self.selectedTool = slot
                 self.heroRig?.setHeldTool(slot, swordLevel: GameProgress.shared.swordLevel)
-                if slot == .sword && self.fireSwordTimer > 0 {
-                    self.heroRig?.setFireSwordActive(true)
-                }
+                self.heroRig?.setFireSwordActive(slot == .sword && self.fireSwordTimer > 0)
             }
         }
         hud.onPrimaryAction = { [weak self] in
@@ -533,10 +620,40 @@ final class World3DController {
             self?.withSceneLock { self?.fastTravelInVillage(toX: x, z: z, label: name) }
         }
         hud.onMapLaunchBattle = { [weak self] idx in
-            self?.enterMode(.battle(levelIndex: idx))
+            self?.attemptLaunchStage(idx)
         }
         hud.onMapClaimSideQuest = { [weak self] in
             self?.withSceneLock { self?.claimSideQuestFromMap() }
+        }
+        hud.onOpenEndingCodex = { [weak self] in
+            self?.openEndingCodex()
+        }
+        hud.onEndingClose = { [weak self] in
+            self?.isDialogueBlocking = false
+        }
+        hud.onEndingReturnVillage = { [weak self] in
+            self?.returnToVillageAfterEnding()
+        }
+        hud.onEndingRetryStage = { [weak self] in
+            guard let self = self else { return }
+            self.enterMode(.battle(levelIndex: self.currentStageIndex))
+        }
+        hud.onEndingNextStage = { [weak self] idx in
+            self?.enterMode(.battle(levelIndex: idx))
+        }
+        hud.onOpenSettings = { [weak self] in
+            guard let self = self else { return }
+            self.isDialogueBlocking = true
+            self.hud?.showSettings()
+        }
+        hud.onCloseSettings = { [weak self] in
+            self?.isDialogueBlocking = false
+        }
+        hud.onSettingsChanged = { [weak self] in
+            self?.withSceneLock { self?.applyRuntimeSettings() }
+        }
+        hud.onMenuReturn = { [weak self] in
+            self?.enterMode(.menu)
         }
     }
 
@@ -569,9 +686,13 @@ final class World3DController {
         bufferedAction = nil
         bufferedActionTimer = 0
         usedUndyingThisBattle = false
+        battleWaveReinforced = false
+        hazardSpawnTimer = 3.2
+        kimQuyShieldCooldown = 0
         scene.fogStartDistance = 0
         scene.fogEndDistance = 0
         hud?.hideDialogue()
+        hud?.hideEndingOverlay()
         hud?.setMode(newMode)
 
         let prog = GameProgress.shared
@@ -604,8 +725,10 @@ final class World3DController {
             currentStageIndex = idx
             buildBattleWorld(stageIndex: idx)
             let st = BattleStage3D.stage(at: idx)
+            let prof = StageDifficultyProfile.profile(for: idx)
             AudioManager.shared.playBGM(st.bossName != nil && idx >= 5 ? .boss : .battle)
-            hud?.showBanner(st.title, subtitle: st.subtitle)
+            hud?.showBanner("\(st.title) [\(prof.tier.badgeText)]",
+                            subtitle: "\(prof.modifierTitle) • Cấp đề nghị Lv.\(prof.recommendedLevel)")
         case .grind(let tier):
             currentGrindTier = max(1, tier)
             currentGrindWave = 1
@@ -642,6 +765,7 @@ final class World3DController {
         enemies.removeAll()
         projectiles.removeAll()
         shockwaves.removeAll()
+        hazards.removeAll()
         lootDrops.removeAll()
         transientVFX.removeAll()
         activePromptSpot = nil
@@ -649,11 +773,23 @@ final class World3DController {
         freeRoamRespawnTimer = 0
     }
 
+    func clearActiveSkillEffects() {
+        for p in projectiles { p.node.removeFromParentNode() }
+        projectiles.removeAll()
+        for w in shockwaves { w.node.removeFromParentNode() }
+        shockwaves.removeAll()
+        for fx in transientVFX { fx.node.removeFromParentNode() }
+        transientVFX.removeAll()
+        parryTimer = 0
+        heroRig?.setParryShieldActive(false)
+    }
+
     func spawnHero(atX x: Float, z: Float) {
         let prog = GameProgress.shared
         heroRig = CharacterRig3D(role: .hero)
         heroRig.applyArmor(prog.equippedArmor)
         heroRig.applyMount(prog.activeMount)
+        heroRig.applySpiritOrb(prog.equippedSpirit)
         heroRig.setHeldTool(selectedTool, swordLevel: prog.swordLevel)
         let finalX = pendingSpawnOverride?.x ?? x
         let finalZ = pendingSpawnOverride?.z ?? z
@@ -704,7 +840,23 @@ final class World3DController {
         }
     }
 
-    func spawnBattleEnemy(_ kind: Enemy3D.Kind, name: String? = nil, x: Float, z: Float, hpScale: Float = 1.0) {
+    func spawnStageEnemy(_ kind: Enemy3D.Kind, name: String? = nil, x: Float, z: Float, relHP: Float = 1.0) {
+        let prof = StageDifficultyProfile.profile(for: currentStageIndex)
+        let isBossLike = (kind == .boss || kind == .elephant)
+        let hpMult = prof.hpMultiplier * relHP * (isBossLike ? prof.bossHPMultiplier : 1.0)
+        spawnBattleEnemy(
+            kind, name: name, x: x, z: z,
+            hpScale: hpMult,
+            damageScale: prof.damageMultiplier,
+            speedScale: prof.speedMultiplier,
+            cooldownScale: prof.cooldownMultiplier,
+            maxPhases: isBossLike ? prof.bossPhaseCount : 2
+        )
+    }
+
+    func spawnBattleEnemy(_ kind: Enemy3D.Kind, name: String? = nil, x: Float, z: Float,
+                          hpScale: Float = 1.0, damageScale: Float = 1.0,
+                          speedScale: Float = 1.0, cooldownScale: Float = 1.0, maxPhases: Int = 2) {
         let role: CharacterRig3D.Role
         let scale: Float
         let hp: Int
@@ -725,13 +877,29 @@ final class World3DController {
         case .boss:      role = .enemyBoss;      scale = 1.42; hp = 360; dmg = 22; spd = 3.1; rng = 2.4; defaultName = "Đại Tướng"
         }
 
-        let finalHP = max(25, Int(Float(hp) * hpScale))
+        let finalHP = max(25, Int(round(Float(hp) * hpScale)))
+        let finalDmg = max(5, Int(round(Float(dmg) * damageScale)))
+        let finalSpd = spd * max(0.75, min(1.45, speedScale))
         let rig = CharacterRig3D(role: role, scale: scale)
         rig.root.position = SCNVector3(x, 0, z)
         rig.root.eulerAngles.y = -.pi / 2
+        if kind == .boss || kind == .elephant {
+            let auraCol: UIColor
+            if case .battle(let idx) = mode {
+                if idx == 15 { auraCol = UIColor(red: 0.24, green: 0.96, blue: 0.72, alpha: 1) }
+                else if idx == 16 { auraCol = UIColor(red: 1.0, green: 0.42, blue: 0.12, alpha: 1) }
+                else if idx >= 17 { auraCol = UIColor(red: 0.86, green: 0.28, blue: 1.0, alpha: 1) }
+                else { auraCol = UIColor(red: 1.0, green: 0.30, blue: 0.16, alpha: 1) }
+            } else {
+                auraCol = UIColor(red: 1.0, green: 0.34, blue: 0.16, alpha: 1)
+            }
+            rig.setBossAura(color: auraCol)
+        }
         worldRoot.addChildNode(rig.root)
 
-        let e = Enemy3D(kind: kind, name: name ?? defaultName, rig: rig, maxHP: finalHP, damage: dmg, speed: spd, range: rng)
+        let e = Enemy3D(kind: kind, name: name ?? defaultName, rig: rig,
+                        maxHP: finalHP, damage: finalDmg, speed: finalSpd, range: rng,
+                        cooldownScale: cooldownScale, maxPhases: maxPhases)
         enemies.append(e)
     }
 
@@ -761,10 +929,10 @@ final class World3DController {
 
         if mode == .menu {
             menuOrbitAngle += dt * 0.16
-            let cx = sin(menuOrbitAngle) * 5.2
-            let cz = 12.2 + cos(menuOrbitAngle) * 2.4
-            cameraNode.position = SCNVector3(cx, 11.8, cz)
-            cameraNode.look(at: SCNVector3(0, 0.5, -1.2))
+            let cx = sin(menuOrbitAngle) * 4.8
+            let cz = 12.8 + cos(menuOrbitAngle) * 2.0
+            cameraNode.position = SCNVector3(cx, 8.8, cz)
+            cameraNode.look(at: SCNVector3(0, 1.15, -1.6))
             heroRig?.updateAnimation(dt: dt, speedRatio: 0, swingProgress: 0, isDead: false)
             return
         }
@@ -795,6 +963,7 @@ final class World3DController {
         comboWindow = max(0, comboWindow - dt)
         speedBuffTimer = max(0, speedBuffTimer - dt)
         portalTransitionCooldown = max(0, portalTransitionCooldown - dt)
+        kimQuyShieldCooldown = max(0, kimQuyShieldCooldown - dt)
 
         if parryTimer > 0 {
             parryTimer = max(0, parryTimer - dt)
@@ -831,6 +1000,9 @@ final class World3DController {
         case .village:
             updateVillageCycleAndFarm(dt: dt)
             updateVillageInteractables()
+            // Luôn cập nhật & thu dọn toàn bộ kiếm khí, rồng lửa, sóng xung kích khi tung chiêu thử tại Làng Tây Sơn!
+            updateProjectiles(dt: dt)
+            updateShockwaves(dt: dt)
             if !isDialogueBlocking { checkMapPortals(dt: dt) }
         case .expedition, .freeRoam:
             updateExpeditionInteractables()
@@ -845,6 +1017,7 @@ final class World3DController {
             updateEnemies(dt: dt)
             updateProjectiles(dt: dt)
             updateShockwaves(dt: dt)
+            updateStageHazards(dt: dt)
             updateLootDrops(dt: dt)
         case .menu:
             break
@@ -893,7 +1066,8 @@ final class World3DController {
         }
 
         heroRig.bodyPivot.opacity = (invulnTimer > 0 && Int(invulnTimer * 18) % 2 == 0) ? 0.55 : 1.0
-        heroRig.setKiAuraActive(heroFury >= 40, superMode: heroFury >= 100 || emperorModeTimer > 0)
+        let inPeacefulZone = (mode == .village || mode == .menu)
+        heroRig.setKiAuraActive(!inPeacefulZone && heroFury >= 40, superMode: heroFury >= 100 || emperorModeTimer > 0)
 
         if speedRatio > 0.45 && dashTimer <= 0 {
             footstepDustTimer -= dt
@@ -927,15 +1101,15 @@ final class World3DController {
         heroRig.root.position = SCNVector3(heroX, 0, heroZ)
     }
 
-    /// Đặt camera tức thì về vị trí nhân vật khi chuyển cảnh / Dịch Chuyển Nhanh (chống camera văng mạnh — `camera-systems`!).
+    /// Đặt camera tức thì về vị trí nhân vật khi chuyển cảnh / Dịch Chuyển Nhanh (góc điện ảnh ~32° tôn dáng HD-2D & mái đình!).
     func snapCameraToHero() {
         camLeadX = 0
         camLeadZ = 0
         cameraTrauma = 0
         let tx = heroX * 0.86
-        let tz = heroZ * 0.78 + 11.4
-        cameraNode.position = SCNVector3(tx, 11.6, tz)
-        cameraNode.look(at: SCNVector3(tx, 0.7, tz - 11.4))
+        let tz = heroZ * 0.80 + 12.6
+        cameraNode.position = SCNVector3(tx, 8.4, tz)
+        cameraNode.look(at: SCNVector3(tx, 1.05, tz - 12.6))
     }
 
     private func updateCamera(dt: Float) {
@@ -950,8 +1124,8 @@ final class World3DController {
         camLeadZ += (goalLeadZ - camLeadZ) * leadT
 
         let targetX = heroX * 0.86 + camLeadX
-        let targetZ = heroZ * 0.78 + 11.4 + camLeadZ
-        let targetY: Float = 11.6
+        let targetZ = heroZ * 0.80 + 12.6 + camLeadZ
+        let targetY: Float = 8.4
 
         // 2. Làm mượt độc lập tốc độ khung hình: 1 - exp(-rate * dt) (`camera-systems` Pattern 2)
         let followT = 1.0 - exp(-8.5 * dt)
@@ -974,10 +1148,15 @@ final class World3DController {
             cameraTrauma = 0
         }
 
-        cameraNode.look(at: SCNVector3(cameraNode.position.x + shakeX, 0.7 + shakeY, cameraNode.position.z - 11.4))
+        cameraNode.look(at: SCNVector3(cameraNode.position.x + shakeX, 1.05 + shakeY, cameraNode.position.z - 12.6))
         if abs(shakeRoll) > 0.0001 {
             cameraNode.eulerAngles.z += shakeRoll
         }
+
+        // Bám vùng bóng `.deferred` (orthographicScale = 15.5) theo nhân vật, lượng tử hóa mỗi 0.5m để tránh rung răng cưa bóng!
+        let snappedX = round(heroX * 2.0) * 0.5
+        let snappedZ = round(heroZ * 2.0) * 0.5
+        sunLightNode.position = SCNVector3(snappedX + 8.0, 18.0, snappedZ + 10.0)
     }
 
     // MARK: - Chu kỳ Ngày–Đêm & Tương tác Làng Tây Sơn / Thượng Đạo
@@ -1053,11 +1232,11 @@ final class World3DController {
             nightGlow = 1.0
         }
 
-        // Điều chỉnh ánh sáng & sương mù theo Thời Tiết!
+        // Bầu trời chuyển sắc mượt theo giờ trong ngày + thời tiết (tạm biệt nền đơn sắc!)
         let w = GameProgress.shared.weather
         var finalSky = skyColor
         if w == .rain || w == .storm {
-            finalSky = blendColor(skyColor, UIColor(red: 0.26, green: 0.34, blue: 0.44, alpha: 1), t: w == .storm ? 0.55 : 0.35)
+            finalSky = blendColor(skyColor, UIColor(red: 0.24, green: 0.32, blue: 0.44, alpha: 1), t: w == .storm ? 0.58 : 0.38)
             sunIntensity *= (w == .storm ? 0.62 : 0.78)
             ambIntensity *= 0.88
             scene.fogStartDistance = 18
@@ -1069,14 +1248,59 @@ final class World3DController {
             scene.fogEndDistance = 30
             scene.fogColor = finalSky
         } else {
-            scene.fogStartDistance = 0
-            scene.fogEndDistance = 0
+            scene.fogStartDistance = 24
+            scene.fogEndDistance = 68
+            scene.fogColor = finalSky
         }
 
-        scene.background.contents = finalSky
+        let bucketKey: String
+        let skyTop: UIColor
+        let skyMid: UIColor
+        let skyHorizon: UIColor
+        var isStarry = false
+        if w == .rain || w == .storm {
+            bucketKey = "rain_\(w.rawValue)_\(t >= 18.0 ? "n" : "d")"
+            skyTop = blendColor(finalSky, UIColor(red: 0.16, green: 0.21, blue: 0.29, alpha: 1), t: 0.55)
+            skyMid = finalSky
+            skyHorizon = blendColor(finalSky, UIColor(red: 0.56, green: 0.61, blue: 0.68, alpha: 1), t: 0.35)
+        } else if t < 10.5 {
+            bucketKey = "dawn_v2"
+            skyTop = UIColor(red: 0.34, green: 0.54, blue: 0.74, alpha: 1)
+            skyMid = UIColor(red: 0.78, green: 0.71, blue: 0.62, alpha: 1)
+            skyHorizon = UIColor(red: 0.88, green: 0.76, blue: 0.58, alpha: 1)
+        } else if t < 16.5 {
+            bucketKey = "noon_v2_\(GameProgress.shared.season.rawValue)"
+            skyTop = UIColor(red: 0.28, green: 0.52, blue: 0.76, alpha: 1)
+            skyMid = UIColor(red: 0.54, green: 0.73, blue: 0.84, alpha: 1)
+            skyHorizon = UIColor(red: 0.80, green: 0.84, blue: 0.80, alpha: 1)
+        } else if t < 19.2 {
+            bucketKey = "sunset_v2"
+            skyTop = UIColor(red: 0.24, green: 0.20, blue: 0.38, alpha: 1)
+            skyMid = UIColor(red: 0.74, green: 0.42, blue: 0.30, alpha: 1)
+            skyHorizon = UIColor(red: 0.88, green: 0.68, blue: 0.42, alpha: 1)
+        } else {
+            bucketKey = "night_v2"
+            skyTop = UIColor(red: 0.06, green: 0.09, blue: 0.18, alpha: 1)
+            skyMid = UIColor(red: 0.11, green: 0.15, blue: 0.27, alpha: 1)
+            skyHorizon = UIColor(red: 0.18, green: 0.22, blue: 0.34, alpha: 1)
+            isStarry = true
+        }
+        scene.background.contents = ProceduralTextures3D.skyGradient(key: bucketKey, top: skyTop, mid: skyMid, horizon: skyHorizon, stars: isStarry)
+        // Đồng bộ fogColor khớp chính xác màu chân trời & cập nhật IBL môi trường tương ứng!
+        scene.fogColor = skyHorizon
+        scene.lightingEnvironment.contents = ProceduralTextures3D.iblEnvironmentMap(
+            key: bucketKey,
+            zenith: skyTop,
+            horizon: skyHorizon,
+            ground: UIColor(red: 0.26, green: 0.28, blue: 0.20, alpha: 1)
+        )
+        scene.lightingEnvironment.intensity = isStarry ? 0.62 : 1.05
         sunLightNode.light?.color = sunColor
         sunLightNode.light?.intensity = sunIntensity
-        ambientLightNode.light?.intensity = ambIntensity
+        ambientLightNode.light?.intensity = ambIntensity * 0.65
+        rimLightNode.light?.color = isStarry
+            ? UIColor(red: 0.46, green: 0.62, blue: 0.92, alpha: 1)
+            : UIColor(red: 0.64, green: 0.78, blue: 0.95, alpha: 1)
         let sunYaw = Float.pi * (0.35 - (t - 6.0) / 17.0 * 0.70)
         sunLightNode.eulerAngles = SCNVector3(-Float.pi * 0.34, sunYaw, 0)
 
@@ -1356,7 +1580,7 @@ final class World3DController {
 
     func scaledHeroDamageRoll(_ base: Int, isFire: Bool = false, isHeavy: Bool = false, targetIsBoss: Bool = false) -> (amount: Int, isCrit: Bool) {
         let prog = GameProgress.shared
-        var mult = prog.equippedArmor.attackMultiplier
+        var mult = prog.equippedArmor.attackMultiplier * prog.spiritAttackMultiplier
         if prog.hasPassive(.kiemTam) { mult *= 1.20 }
         if isFire {
             mult *= (1.0 + prog.equippedArmor.fireDamageBonus)
@@ -1377,9 +1601,30 @@ final class World3DController {
         scaledHeroDamageRoll(base, isFire: isFire, isHeavy: isHeavy, targetIsBoss: targetIsBoss).amount
     }
 
+    private func faceNearestEnemyIfAutoAim(maxRange: Float) {
+        guard GameSettings.shared.autoAimEnabled else { return }
+        var bestDist = maxRange
+        var bestAngle: Float? = nil
+        for enemy in enemies where !enemy.isDead {
+            let ex = enemy.rig.root.position.x - heroX
+            let ez = enemy.rig.root.position.z - heroZ
+            let d = hypot(ex, ez)
+            if d > 0.05 && d < bestDist {
+                bestDist = d
+                bestAngle = atan2(ex, ez)
+            }
+        }
+        if let angle = bestAngle {
+            heroFacing = angle
+            heroRig?.root.eulerAngles.y = heroFacing
+        }
+    }
+
     private func performSwordAttack() -> Bool {
         if dashTimer > 0 { dashTimer = 0 }
         if swingTimer > swingDuration * 0.55 { return false }
+
+        faceNearestEnemyIfAutoAim(maxRange: 4.5)
 
         if comboWindow > 0 {
             comboStep = (comboStep + 1) % 3
@@ -1439,12 +1684,18 @@ final class World3DController {
 
         dashTimer = prog.hasPassive(.thanPhap) ? 0.18 : 0.16
         dashGhostTimer = 0
-        var cd: Float = 0.62 * prog.equippedArmor.dashCooldownScale
+        var cd: Float = 0.62 * prog.equippedArmor.dashCooldownScale * prog.spiritDashCooldownScale
         if prog.hasPassive(.thanPhap) { cd *= 0.75 }
         dashCooldown = cd
         invulnTimer = max(invulnTimer, 0.30)
         AudioManager.shared.play(.dash, volume: 0.80)
         spawn3DSparks(at: SCNVector3(heroX, 0.4, heroZ), color: StardewHUDScene.goldAccent, count: 8)
+        // Linh Thú Kỳ Lân Thiết Giáp: Lướt phóng sóng chấn địa vàng kim đẩy lùi kẻ địch!
+        if prog.equippedSpirit == .kyLan {
+            let shockDmg = scaledHeroDamage(16 + prog.swordDamageBonus / 2, isHeavy: false)
+            spawnPlayerShockwave(x: heroX, z: heroZ, color: SacredSpiritBlessing.kyLan.auraColor,
+                                 maxRadius: 3.2, speed: 9.2, damage: shockDmg, breaksShield: false, slow: true, stun: false)
+        }
         return true
     }
 
@@ -1452,6 +1703,7 @@ final class World3DController {
 
     func performActiveSkill() -> Bool {
         guard !isDialogueBlocking && heroHP > 0 && activeSkillCooldown <= 0 else { return false }
+        faceNearestEnemyIfAutoAim(maxRange: 8.5)
         let prog = GameProgress.shared
         let skill = prog.equippedActiveSkill
         activeSkillCooldown = skill.cooldown
@@ -1461,6 +1713,14 @@ final class World3DController {
         let fx = sin(heroFacing)
         let fz = cos(heroFacing)
         let bonus = prog.swordDamageBonus
+        let sigilCol: UIColor
+        switch skill {
+        case .tramPhong, .phanKiem, .thuyLongQuyen: sigilCol = UIColor(red: 0.32, green: 0.92, blue: 1.0, alpha: 1)
+        case .hoaKiem: sigilCol = UIColor(red: 1.0, green: 0.44, blue: 0.10, alpha: 1)
+        case .cuongPhongKiem: sigilCol = UIColor(red: 0.36, green: 0.98, blue: 0.66, alpha: 1)
+        default: sigilCol = StardewHUDScene.goldAccent
+        }
+        spawnGroundCastSigil(color: sigilCol, radius: 1.65)
 
         switch skill {
         case .tramPhong:
@@ -1658,6 +1918,7 @@ final class World3DController {
             return false
         }
         let prog = GameProgress.shared
+        faceNearestEnemyIfAutoAim(maxRange: 10.0)
         let supercharged = heroFury >= 100
         heroFury = supercharged ? 0 : max(0, heroFury - 40)
         invulnTimer = max(invulnTimer, 0.52)
@@ -1667,9 +1928,14 @@ final class World3DController {
         AudioManager.shared.play(.skillCast, volume: 0.94)
         triggerFeedback(supercharged ? .large : .medium)
 
+        // Ấn Trống Đồng / Long Ấn phát sáng dưới chân khi thi triển Tuyệt Kỹ!
+        spawnGroundCastSigil(color: supercharged ? StardewHUDScene.goldAccent : UIColor(red: 1.0, green: 0.56, blue: 0.16, alpha: 1),
+                             radius: supercharged ? 2.6 : 2.0)
+
         let fx = sin(heroFacing)
         let fz = cos(heroFacing)
         let bonus = prog.swordDamageBonus
+        let ultMult = prog.spiritUltimateMultiplier
 
         switch prog.equippedUltimate {
         case .hoaLongTram:
@@ -1685,7 +1951,7 @@ final class World3DController {
             dragonNode.eulerAngles.y = heroFacing
             worldRoot.addChildNode(dragonNode)
 
-            let dmg = scaledHeroDamage((supercharged ? 66 : 44) + bonus * 2, isFire: true, isHeavy: true)
+            let dmg = Int(round(Double(scaledHeroDamage((supercharged ? 66 : 44) + bonus * 2, isFire: true, isHeavy: true)) * ultMult))
             projectiles.append(Projectile3D(node: dragonNode, isPlayer: true, vx: fx * 15.2, vz: fz * 15.2,
                                             damage: dmg, breaksShield: true, pierces: true, burns: true,
                                             radius: supercharged ? 1.95 : 1.45, life: 1.05, undulates: true))
@@ -1700,7 +1966,7 @@ final class World3DController {
             worldRoot.addChildNode(phoenix)
             transientVFX.append(TransientVFX3D(node: phoenix, vx: 0, vy: 0.85, vz: 0, scaleEnd: supercharged ? 1.48 : 1.25, life: 0.56))
             spawn3DSparks(at: SCNVector3(heroX, 1.2, heroZ), color: UIColor(red: 1.0, green: 0.40, blue: 0.12, alpha: 1), count: 16)
-            let dmg = scaledHeroDamage((supercharged ? 72 : 48) + bonus * 2, isFire: true, isHeavy: true)
+            let dmg = Int(round(Double(scaledHeroDamage((supercharged ? 72 : 48) + bonus * 2, isFire: true, isHeavy: true)) * ultMult))
             spawnPlayerShockwave(x: heroX, z: heroZ,
                                  color: UIColor(red: 1.0, green: 0.36, blue: 0.14, alpha: 1),
                                  maxRadius: supercharged ? 7.4 : 5.6, speed: 10.8,
@@ -1727,7 +1993,7 @@ final class World3DController {
             activeComboAnimStyle = 2
             showFloating3D("THIÊN QUÂN XUẤT TRẬN!", at: SCNVector3(heroX, 2.3, heroZ), color: StardewHUDScene.goldAccent, big: true)
             let volleyCount = supercharged ? 7 : 5
-            let dmg = scaledHeroDamage((supercharged ? 48 : 34) + bonus, isFire: true, isHeavy: true)
+            let dmg = Int(round(Double(scaledHeroDamage((supercharged ? 48 : 34) + bonus, isFire: true, isHeavy: true)) * ultMult))
             for i in 0..<volleyCount {
                 let spread = (Float(i) - Float(volleyCount - 1) * 0.5) * 0.18
                 let ang = heroFacing + spread
@@ -1759,7 +2025,7 @@ final class World3DController {
             dragonNode.position = SCNVector3(heroX + fx * 1.1, 0.9, heroZ + fz * 1.1)
             dragonNode.eulerAngles.y = heroFacing
             worldRoot.addChildNode(dragonNode)
-            let projDmg = scaledHeroDamage((supercharged ? 64 : 44) + bonus * 2, isFire: true, isHeavy: true)
+            let projDmg = Int(round(Double(scaledHeroDamage((supercharged ? 64 : 44) + bonus * 2, isFire: true, isHeavy: true)) * ultMult))
             projectiles.append(Projectile3D(node: dragonNode, isPlayer: true, vx: fx * 15.5, vz: fz * 15.5,
                                             damage: projDmg, breaksShield: true, pierces: true, burns: true,
                                             radius: 1.75, life: 1.0, undulates: true))
@@ -1966,21 +2232,26 @@ final class World3DController {
                         enemy.rig.root.position.z = min(max(nz, Float(worldBounds.minY)), Float(worldBounds.maxY))
                         speedRatio = 0.8
                     } else if dist <= enemy.attackRange && enemy.cooldown <= 0 {
-                        enemy.attackWindup = enemy.kind == .cannoneer ? 0.72 : 0.55
-                        enemy.cooldown = enemy.kind == .cannoneer ? 2.8 : 2.0
+                        enemy.attackWindup = max(0.32, (enemy.kind == .cannoneer ? 0.72 : 0.55) * enemy.cooldownScale)
+                        enemy.cooldown = max(0.85, (enemy.kind == .cannoneer ? 2.8 : 2.0) * enemy.cooldownScale)
                         spawn3DSparks(at: SCNVector3(ex, 1.3, ez), color: enemy.kind == .cannoneer ? .red : .orange, count: 5)
                     }
                 } else if enemy.kind == .boss || enemy.kind == .elephant {
-                    let bossSpeed = enemy.moveSpeed * spdFactor * (enemy.isPhase2 ? 1.25 : 1.0)
-                    if enemy.cooldown <= 0 && dist < 8.8 {
+                    let phaseSpeedBoost: Float = enemy.isPhase3 ? 1.42 : (enemy.isPhase2 ? 1.24 : 1.0)
+                    let bossSpeed = enemy.moveSpeed * spdFactor * phaseSpeedBoost
+                    if enemy.cooldown <= 0 && dist < 9.4 {
                         enemy.pendingMove = (enemy.pendingMove + 1) % 3
-                        enemy.attackWindup = enemy.isPhase2 ? 0.44 : 0.58
-                        enemy.cooldown = enemy.isPhase2 ? 1.45 : 1.95
+                        let baseWindup: Float = enemy.isPhase3 ? 0.36 : (enemy.isPhase2 ? 0.44 : 0.58)
+                        let baseCD: Float = enemy.isPhase3 ? 1.15 : (enemy.isPhase2 ? 1.45 : 1.95)
+                        enemy.attackWindup = max(0.28, baseWindup * enemy.cooldownScale)
+                        enemy.cooldown = max(0.78, baseCD * enemy.cooldownScale)
                         if enemy.pendingMove == 2 {
-                            showFloating3D(enemy.kind == .elephant ? "VOI HÚC CHẤN ĐỊA!" : "CHẤN ĐỊA!",
-                                           at: SCNVector3(ex, 2.5, ez), color: .orange, big: true)
+                            let callout = enemy.isPhase3
+                                ? "⚡ THIÊN KIẾP CHẤN ĐỊA!"
+                                : (enemy.kind == .elephant ? "VOI HÚC CHẤN ĐỊA!" : "CHẤN ĐỊA!")
+                            showFloating3D(callout, at: SCNVector3(ex, 2.5, ez), color: enemy.isPhase3 ? UIColor(red: 0.90, green: 0.45, blue: 1.0, alpha: 1) : .orange, big: true)
                         }
-                        spawn3DSparks(at: SCNVector3(ex, 1.4, ez), color: .red, count: 6)
+                        spawn3DSparks(at: SCNVector3(ex, 1.4, ez), color: enemy.isPhase3 ? UIColor(red: 0.85, green: 0.32, blue: 1.0, alpha: 1) : .red, count: 6)
                     } else if dist > enemy.attackRange * 0.85 {
                         enemy.rig.root.position.x += (dx / max(0.01, dist)) * bossSpeed * dt
                         enemy.rig.root.position.z += (dz / max(0.01, dist)) * bossSpeed * dt
@@ -1992,8 +2263,8 @@ final class World3DController {
                         enemy.rig.root.position.z += (dz / max(0.01, dist)) * enemy.moveSpeed * spdFactor * dt
                         speedRatio = 0.95
                     } else if enemy.cooldown <= 0 {
-                        enemy.attackWindup = (enemy.kind == .elite || enemy.kind == .cavalry) ? 0.36 : 0.48
-                        enemy.cooldown = (enemy.kind == .elite || enemy.kind == .cavalry) ? 1.25 : 1.65
+                        enemy.attackWindup = max(0.24, ((enemy.kind == .elite || enemy.kind == .cavalry) ? 0.36 : 0.48) * enemy.cooldownScale)
+                        enemy.cooldown = max(0.72, ((enemy.kind == .elite || enemy.kind == .cavalry) ? 1.25 : 1.65) * enemy.cooldownScale)
                         spawn3DSparks(at: SCNVector3(ex, 1.2, ez), color: .orange, count: 4)
                     }
                 }
@@ -2052,17 +2323,38 @@ final class World3DController {
 
         if (enemy.kind == .boss || enemy.kind == .elephant) && enemy.pendingMove == 2 {
             AudioManager.shared.play(.bossSlam, volume: 0.92)
-            shakeIntensity = 0.55
-            let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.14)
-            ringGeo.firstMaterial = ProceduralTextures3D.solidMaterial(
-                UIColor(red: 1.0, green: 0.30, blue: 0.14, alpha: 0.95),
-                emission: UIColor(red: 0.95, green: 0.22, blue: 0.08, alpha: 1)
-            )
+            shakeIntensity = enemy.isPhase3 ? 0.72 : 0.55
+            let ringColor = enemy.isPhase3
+                ? UIColor(red: 0.88, green: 0.28, blue: 1.0, alpha: 0.95)
+                : UIColor(red: 1.0, green: 0.30, blue: 0.14, alpha: 0.95)
+            let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.15)
+            ringGeo.firstMaterial = ProceduralTextures3D.solidMaterial(ringColor, emission: ringColor)
             let ringNode = SCNNode(geometry: ringGeo)
             ringNode.position = SCNVector3(ex, 0.18, ez)
             ringNode.scale = SCNVector3(0.7, 1.0, 0.7)
             worldRoot.addChildNode(ringNode)
-            shockwaves.append(ShockwaveRing3D(node: ringNode, isPlayer: false, x: ex, z: ez, damage: enemy.damage))
+            shockwaves.append(ShockwaveRing3D(node: ringNode, isPlayer: false, x: ex, z: ez,
+                                              maxRadius: enemy.isPhase3 ? 8.8 : 7.5,
+                                              speed: enemy.isPhase3 ? 6.6 : 5.4,
+                                              damage: enemy.damage))
+            // Boss Giai đoạn 3 phóng thêm 3 cầu ma hỏa hình quạt!
+            if enemy.isPhase3 {
+                let baseAng = atan2(dx, dz)
+                for spread in [-0.34, 0.0, 0.34] as [Float] {
+                    let ang = baseAng + spread
+                    let orbGeo = SCNSphere(radius: 0.24)
+                    orbGeo.firstMaterial = cachedEmissiveMaterial(key: "mythic_boss_orb",
+                                                                  color: UIColor(red: 1.0, green: 0.36, blue: 0.86, alpha: 1),
+                                                                  emission: UIColor(red: 0.92, green: 0.18, blue: 0.62, alpha: 1))
+                    let orb = SCNNode(geometry: orbGeo)
+                    orb.position = SCNVector3(ex + sin(ang) * 0.9, 0.92, ez + cos(ang) * 0.9)
+                    worldRoot.addChildNode(orb)
+                    projectiles.append(Projectile3D(node: orb, isPlayer: false,
+                                                    vx: sin(ang) * 9.6, vz: cos(ang) * 9.6,
+                                                    damage: max(12, Int(Float(enemy.damage) * 0.85)),
+                                                    breaksShield: true, pierces: false, explodes: true, radius: 0.78, life: 2.2))
+                }
+            }
             return
         }
 
@@ -2124,39 +2416,68 @@ final class World3DController {
         }
         enemy.rig.flashTint(.white)
 
-        if (enemy.kind == .boss || enemy.kind == .elephant) && !enemy.isPhase2 && enemy.hp > 0 && enemy.hp <= enemy.maxHP / 2 {
-            enemy.isPhase2 = true
-            AudioManager.shared.play(.bossRoar, volume: 0.94)
-            triggerFeedback(.large)
-            showFloating3D("🔥 CUỒNG NỘ GIAI ĐOẠN 2!", at: SCNVector3(ex, 2.6, ez), color: .red, big: true)
-            // Vòng lửa đỏ bùng nổ quanh Boss!
-            let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.14)
-            ringGeo.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 1.0, green: 0.22, blue: 0.10, alpha: 1), intensity: 0.95)
-            let ringNode = SCNNode(geometry: ringGeo)
-            ringNode.position = SCNVector3(ex, 0.24, ez)
-            ringNode.scale = SCNVector3(0.8, 1.0, 0.8)
-            worldRoot.addChildNode(ringNode)
-            shockwaves.append(ShockwaveRing3D(node: ringNode, isPlayer: false, x: ex, z: ez,
-                                              maxRadius: 6.4, speed: 6.6, damage: max(12, enemy.damage)))
-            // Boss từ Trận 4 trở đi / Cày Ải / Boss Bang triệu hồi thêm 2 Hộ Vệ tiếp viện!
-            let shouldSummon: Bool
-            switch mode {
-            case .battle(let idx): shouldSummon = (idx >= 4)
-            case .grind, .guildBoss: shouldSummon = true
-            default: shouldSummon = false
+        // Chuyển Giai Đoạn Boss (2 giai đoạn cho Ải Thường; 3 giai đoạn kịch tính cho Boss Huyền Sử!)
+        if (enemy.kind == .boss || enemy.kind == .elephant) && enemy.hp > 0 {
+            let phase2Threshold = (enemy.maxPhases >= 3) ? (enemy.maxHP * 2 / 3) : (enemy.maxHP / 2)
+            let phase3Threshold = enemy.maxHP / 3
+            var transitionedTo: Int? = nil
+            if enemy.phase == 1 && enemy.hp <= phase2Threshold {
+                enemy.phase = 2
+                transitionedTo = 2
+            } else if enemy.phase == 2 && enemy.maxPhases >= 3 && enemy.hp <= phase3Threshold {
+                enemy.phase = 3
+                transitionedTo = 3
             }
-            if shouldSummon && aliveEnemyCount < 8 {
-                let sx1 = min(max(ex - 1.5, Float(worldBounds.minX)), Float(worldBounds.maxX))
-                let sz1 = min(max(ez - 2.0, Float(worldBounds.minY)), Float(worldBounds.maxY))
-                let sz2 = min(max(ez + 2.0, Float(worldBounds.minY)), Float(worldBounds.maxY))
-                spawnBattleEnemy(.soldier, name: "Hộ vệ Boss", x: sx1, z: sz1, hpScale: 0.85)
-                spawnBattleEnemy(.archer, name: "Cung thủ hộ vệ", x: sx1, z: sz2, hpScale: 0.80)
-                spawn3DSparks(at: SCNVector3(sx1, 1.0, sz1), color: .red, count: 8)
-                spawn3DSparks(at: SCNVector3(sx1, 1.0, sz2), color: .red, count: 8)
+
+            if let newPhase = transitionedTo {
+                AudioManager.shared.play(.bossRoar, volume: 0.95)
+                triggerFeedback(.large)
+                let labelText = (newPhase == 3)
+                    ? "⚡ GIAI ĐOẠN 3 — CUỒNG NỘ HUYỀN SỬ!"
+                    : "🔥 CUỒNG NỘ GIAI ĐOẠN 2!"
+                let burstCol: UIColor = (newPhase == 3)
+                    ? UIColor(red: 0.86, green: 0.28, blue: 1.0, alpha: 1)
+                    : UIColor(red: 1.0, green: 0.22, blue: 0.10, alpha: 1)
+                showFloating3D(labelText, at: SCNVector3(ex, 2.7, ez), color: burstCol, big: true)
+
+                let ringGeo = SCNTorus(ringRadius: 1.0, pipeRadius: 0.15)
+                ringGeo.firstMaterial = VFX3DFactory.additiveMaterial(burstCol, intensity: 0.95)
+                let ringNode = SCNNode(geometry: ringGeo)
+                ringNode.position = SCNVector3(ex, 0.24, ez)
+                ringNode.scale = SCNVector3(0.8, 1.0, 0.8)
+                worldRoot.addChildNode(ringNode)
+                shockwaves.append(ShockwaveRing3D(node: ringNode, isPlayer: false, x: ex, z: ez,
+                                                  maxRadius: newPhase == 3 ? 7.8 : 6.4,
+                                                  speed: newPhase == 3 ? 7.4 : 6.6,
+                                                  damage: max(12, enemy.damage)))
+
+                // Triệu hồi Hộ Vệ theo độ khó ải!
+                let shouldSummon: Bool
+                switch mode {
+                case .battle(let idx): shouldSummon = (idx >= 4)
+                case .grind, .guildBoss: shouldSummon = true
+                default: shouldSummon = false
+                }
+                if shouldSummon && aliveEnemyCount < 8 {
+                    let sx1 = min(max(ex - 1.6, Float(worldBounds.minX)), Float(worldBounds.maxX))
+                    let sz1 = min(max(ez - 2.2, Float(worldBounds.minY)), Float(worldBounds.maxY))
+                    let sz2 = min(max(ez + 2.2, Float(worldBounds.minY)), Float(worldBounds.maxY))
+                    if case .battle = mode {
+                        let guardKind: Enemy3D.Kind = (newPhase == 3) ? .elite : .soldier
+                        let rangeKind: Enemy3D.Kind = (currentStageIndex >= 8) ? .cannoneer : .archer
+                        spawnStageEnemy(guardKind, name: newPhase == 3 ? "Hộ Pháp Hắc Ám" : "Hộ Vệ Boss", x: sx1, z: sz1, relHP: 0.78)
+                        spawnStageEnemy(rangeKind, name: newPhase == 3 ? "Lôi Pháo Hộ Pháp" : "Xạ Thủ Hộ Vệ", x: sx1, z: sz2, relHP: 0.72)
+                    } else {
+                        spawnBattleEnemy(.soldier, name: "Hộ vệ Boss", x: sx1, z: sz1, hpScale: 0.85)
+                        spawnBattleEnemy(.archer, name: "Cung thủ hộ vệ", x: sx1, z: sz2, hpScale: 0.80)
+                    }
+                    spawn3DSparks(at: SCNVector3(sx1, 1.0, sz1), color: burstCol, count: 8)
+                    spawn3DSparks(at: SCNVector3(sx1, 1.0, sz2), color: burstCol, count: 8)
+                }
             }
         }
 
-        let furyMult: Double = GameProgress.shared.hasPassive(.voHocTinhThong) ? 1.35 : 1.0
+        let furyMult: Double = (GameProgress.shared.hasPassive(.voHocTinhThong) ? 1.35 : 1.0) * GameProgress.shared.spiritFuryMultiplier
         heroFury = min(100, heroFury + Int(round(Double(heavy ? 18 : 13) * furyMult)))
         battleCombo += 1
         battleMaxCombo = max(battleMaxCombo, battleCombo)
@@ -2178,6 +2499,12 @@ final class World3DController {
                            at: pos3D, color: punchy ? StardewHUDScene.goldAccent : .white, big: punchy)
         }
         spawn3DSparks(at: pos3D, color: (heavy || isCrit) ? StardewHUDScene.goldAccent : .white, count: (heavy || isCrit) ? 10 : 6)
+        if heavy || isCrit || isGuardBreak {
+            spawnHitImpactBurst(at: pos3D,
+                                color: isCrit ? UIColor(red: 1.0, green: 0.88, blue: 0.22, alpha: 1)
+                                              : (isGuardBreak ? UIColor(red: 0.48, green: 0.94, blue: 1.0, alpha: 1) : StardewHUDScene.goldAccent),
+                                scale: isCrit ? 1.35 : 1.0)
+        }
 
         if enemy.hp == 0 {
             killEnemy(enemy)
@@ -2212,6 +2539,14 @@ final class World3DController {
         }()
         awardHeroEXP(Int(round(Double(baseExp) * tierMult)), at: SCNVector3(ex, 2.0, ez))
 
+        // 1b. Linh Thú Phượng Hoàng Tái Sinh: Hạ gục kẻ địch hồi 6% HP tối đa!
+        let killHealRatio = GameProgress.shared.spiritKillHealRatio
+        if killHealRatio > 0 && heroHP > 0 {
+            let heal = max(6, Int(round(Double(GameProgress.shared.maxPlayerHealth) * killHealRatio)))
+            heroHP = min(GameProgress.shared.maxPlayerHealth, heroHP + heal)
+            showFloating3D("🔥+\(heal)HP", at: SCNVector3(heroX, 2.25, heroZ), color: UIColor(red: 1.0, green: 0.56, blue: 0.28, alpha: 1))
+        }
+
         // 2. Rơi đồ 3D phát sáng ngay tại vị trí kẻ địch ngã xuống!
         spawnCombatLoot(for: enemy)
 
@@ -2227,7 +2562,8 @@ final class World3DController {
             showFloating3D("+\(silverBonus) Bạc (Săn Dã Ngoại)", at: SCNVector3(ex, 1.8, ez), color: StardewHUDScene.goldAccent, big: true)
             hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
             syncHUDImmediately()
-        case .battle:
+        case .battle(let stageIdx):
+            checkBattleWaveReinforcement(stageIndex: stageIdx)
             hud?.updateBattleInfo(enemiesRemaining: aliveEnemyCount, combo: battleCombo)
             if aliveEnemyCount == 0 {
                 finishBattle(won: true)
@@ -2448,7 +2784,23 @@ final class World3DController {
         }
 
         let prog = GameProgress.shared
-        var reduction = prog.equippedArmor.damageReduction + (prog.activeMount?.damageReduction ?? 0) + prog.companionBondDamageReduction
+
+        // Linh Thú Kim Quy Hộ Thể: Tự động hóa giải 1 đòn đánh mỗi 18 giây!
+        if prog.equippedSpirit == .kimQuy && kimQuyShieldCooldown <= 0 {
+            kimQuyShieldCooldown = 18.0
+            invulnTimer = max(invulnTimer, 0.9)
+            AudioManager.shared.play(.shieldBlock, volume: 0.94)
+            spawn3DSparks(at: SCNVector3(heroX, 1.1, heroZ), color: SacredSpiritBlessing.kimQuy.auraColor, count: 14)
+            showFloating3D("🐢 KIM QUY HỘ THỂ! (Miễn ST)", at: SCNVector3(heroX, 2.2, heroZ), color: SacredSpiritBlessing.kimQuy.auraColor, big: true)
+            syncHUDImmediately()
+            return
+        }
+
+        var reduction = prog.equippedArmor.damageReduction
+            + (prog.activeMount?.damageReduction ?? 0)
+            + prog.companionBondDamageReduction
+            + prog.spiritDamageReduction
+            + prog.relicDamageReduction
         if isFire && prog.equippedArmor == .fireCloud { reduction += 0.20 }
         if prog.hasPassive(.bachChien) && heroHP * 100 < prog.maxPlayerHealth * 40 { reduction += 0.30 }
         if emperorModeTimer > 0 { reduction += 0.25 }
@@ -2499,6 +2851,9 @@ final class World3DController {
             p.age += dt
             p.node.position.x += p.vx * dt
             p.node.position.z += p.vz * dt
+            if p.life < 0.22 {
+                p.node.opacity = CGFloat(max(0, p.life / 0.22))
+            }
             if p.undulates {
                 p.node.eulerAngles.z = sin(p.age * 16.0) * 0.26
                 p.node.position.y = 0.88 + sin(p.age * 11.0) * 0.16
@@ -2584,6 +2939,138 @@ final class World3DController {
         enemies.filter { !$0.isDead }.count
     }
 
+    // MARK: - Đợt Viện Binh Giữa Trận & Thiên Tai Cảnh Báo Theo Độ Khó Ải
+
+    private func checkBattleWaveReinforcement(stageIndex: Int) {
+        guard !battleWaveReinforced, !battleFinished else { return }
+        let prof = StageDifficultyProfile.profile(for: stageIndex)
+        guard prof.hasReinforcementWave else { return }
+        let bossAlive = enemies.contains { !$0.isDead && ($0.kind == .boss || $0.kind == .elephant) }
+        guard bossAlive && aliveEnemyCount <= 2 else { return }
+
+        battleWaveReinforced = true
+        AudioManager.shared.play(.bossRoar, volume: 0.85)
+        hud?.showBanner("⚔ VIỆN BINH ĐỢT 2 ẬP TỚI!", subtitle: "\(prof.modifierTitle) — Cẩn thận vòng vây địch!")
+
+        let spawnX = Float(worldBounds.maxX) - 1.4
+        if stageIndex >= 15 {
+            spawnStageEnemy(.elite, name: "Huyền Ảnh Hộ Pháp", x: spawnX, z: -2.8, relHP: 0.90)
+            spawnStageEnemy(.cavalry, name: "Kỵ Binh Ma Khí", x: spawnX - 1.2, z: 2.8, relHP: 0.88)
+            spawnStageEnemy(.cannoneer, name: "Lôi Hỏa Sư", x: spawnX, z: 0.0, relHP: 0.82)
+        } else if stageIndex >= 9 {
+            spawnStageEnemy(.cavalry, name: "Kỵ Binh Tiếp Viện", x: spawnX, z: -2.8, relHP: 0.85)
+            spawnStageEnemy(.cannoneer, name: "Pháo Thủ Tiếp Viện", x: spawnX, z: 2.8, relHP: 0.80)
+        } else {
+            spawnStageEnemy(.spearman, name: "Quân Tiếp Viện", x: spawnX, z: -2.4, relHP: 0.82)
+            spawnStageEnemy(.archer, name: "Cung Thủ Tiếp Viện", x: spawnX, z: 2.4, relHP: 0.78)
+        }
+        spawn3DSparks(at: SCNVector3(spawnX, 1.0, 0), color: .red, count: 12)
+    }
+
+    private func updateStageHazards(dt: Float) {
+        // 1. Sinh vòng cảnh báo thiên tai theo đặc tính ải (chỉ trong các ải chiến dịch có hazard)
+        if case .battle(let idx) = mode, !battleFinished, !isDialogueBlocking, aliveEnemyCount > 0 {
+            let prof = StageDifficultyProfile.profile(for: idx)
+            if prof.hazardKind != .none {
+                hazardSpawnTimer -= dt
+                if hazardSpawnTimer <= 0 {
+                    hazardSpawnTimer = prof.hazardInterval
+                    let strikes = (prof.hazardKind == .mythicCataclysm) ? 2 : 1
+                    for i in 0..<strikes {
+                        let jitterX: Float = (i == 0) ? Float.random(in: -0.9...0.9) : Float.random(in: -4.2...4.2)
+                        let jitterZ: Float = (i == 0) ? Float.random(in: -0.9...0.9) : Float.random(in: -3.2...3.2)
+                        let hx = min(max(heroX + jitterX, Float(worldBounds.minX) + 1.0), Float(worldBounds.maxX) - 1.0)
+                        let hz = min(max(heroZ + jitterZ, Float(worldBounds.minY) + 1.0), Float(worldBounds.maxY) - 1.0)
+                        spawnTelegraphedHazard(kind: prof.hazardKind, x: hx, z: hz, damageScale: prof.damageMultiplier)
+                    }
+                }
+            }
+        }
+
+        // 2. Cập nhật đếm ngược & kích nổ các vòng cảnh báo đang có
+        guard !hazards.isEmpty else { return }
+        var alive: [TelegraphedHazard3D] = []
+        for h in hazards {
+            h.fuse -= dt
+            let progress = max(0, min(1, 1.0 - h.fuse / max(0.01, h.totalFuse)))
+            let pulse: Float = 0.88 + 0.24 * sin(progress * 18.0)
+            h.node.scale = SCNVector3(h.radius * pulse, 1.0, h.radius * pulse)
+            h.node.opacity = CGFloat(0.45 + 0.55 * progress)
+
+            if h.fuse <= 0 {
+                detonateStageHazard(h)
+                h.node.removeFromParentNode()
+            } else {
+                alive.append(h)
+            }
+        }
+        hazards = alive
+    }
+
+    private func spawnTelegraphedHazard(kind: StageHazardKind, x: Float, z: Float, damageScale: Float) {
+        let radius: Float
+        let fuse: Float
+        let baseDmg: Float
+        let ringColor: UIColor
+
+        switch kind {
+        case .arrowVolley:
+            radius = 1.65; fuse = 1.25; baseDmg = 13
+            ringColor = UIColor(red: 1.0, green: 0.58, blue: 0.16, alpha: 1)
+        case .artilleryBarrage:
+            radius = 2.05; fuse = 1.20; baseDmg = 17
+            ringColor = UIColor(red: 1.0, green: 0.24, blue: 0.14, alpha: 1)
+        case .stormLightning:
+            radius = 1.85; fuse = 1.10; baseDmg = 19
+            ringColor = UIColor(red: 0.34, green: 0.86, blue: 1.0, alpha: 1)
+        case .mythicCataclysm:
+            radius = 2.15; fuse = 1.05; baseDmg = 21
+            ringColor = UIColor(red: 0.88, green: 0.34, blue: 1.0, alpha: 1)
+        case .none:
+            return
+        }
+
+        let holder = SCNNode()
+        let ring = SCNNode(geometry: SCNTorus(ringRadius: 1.0, pipeRadius: 0.08))
+        ring.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(ringColor, intensity: 0.92)
+        holder.addChildNode(ring)
+
+        let disk = SCNNode(geometry: SCNCylinder(radius: 0.95, height: 0.03))
+        disk.geometry?.firstMaterial = VFX3DFactory.additiveMaterial(ringColor, intensity: 0.28)
+        holder.addChildNode(disk)
+
+        holder.position = SCNVector3(x, 0.08, z)
+        holder.scale = SCNVector3(radius, 1.0, radius)
+        worldRoot.addChildNode(holder)
+
+        let dmg = max(8, Int(round(baseDmg * damageScale)))
+        hazards.append(TelegraphedHazard3D(node: holder, kind: kind, x: x, z: z, radius: radius, damage: dmg, fuse: fuse))
+    }
+
+    private func detonateStageHazard(_ h: TelegraphedHazard3D) {
+        let pos = SCNVector3(h.x, 0.9, h.z)
+        switch h.kind {
+        case .stormLightning, .mythicCataclysm:
+            AudioManager.shared.play(.guardBreak, volume: 0.72)
+            let bolt = VFX3DFactory.makeLightningStrikeColumn()
+            bolt.position = SCNVector3(h.x, 0, h.z)
+            worldRoot.addChildNode(bolt)
+            transientVFX.append(TransientVFX3D(node: bolt, vx: 0, vy: -0.5, vz: 0, scaleEnd: 1.15, life: 0.35, spinY: 8.0))
+            spawn3DSparks(at: pos, color: h.kind == .mythicCataclysm ? UIColor(red: 0.92, green: 0.38, blue: 1.0, alpha: 1) : .cyan, count: 10)
+        case .artilleryBarrage:
+            AudioManager.shared.play(.bossSlam, volume: 0.75)
+            spawn3DSparks(at: pos, color: UIColor(red: 1.0, green: 0.38, blue: 0.10, alpha: 1), count: 12)
+            addCameraTrauma(0.28)
+        default:
+            AudioManager.shared.play(.arrowShot, volume: 0.75)
+            spawn3DSparks(at: pos, color: StardewHUDScene.goldAccent, count: 8)
+        }
+
+        if hypot(heroX - h.x, heroZ - h.z) <= h.radius + 0.35 {
+            damageHero(h.damage, isFire: h.kind == .artilleryBarrage || h.kind == .mythicCataclysm)
+        }
+    }
+
     // MARK: - Hiệu ứng 3D an toàn đơn luồng & Thời tiết 3D
 
     func cachedEmissiveMaterial(key: String, color: UIColor, emission: UIColor) -> SCNMaterial {
@@ -2660,14 +3147,27 @@ final class World3DController {
         }
     }
 
+    func spawnGroundCastSigil(color: UIColor, radius: Float = 2.1) {
+        let sigil = VFX3DFactory.makeCastSigilRing(color: color, radius: CGFloat(radius))
+        sigil.position = SCNVector3(heroX, 0.08, heroZ)
+        worldRoot.addChildNode(sigil)
+        transientVFX.append(TransientVFX3D(node: sigil, vx: 0, vy: 0.12, vz: 0, scaleEnd: 1.32, life: 0.44, spinY: 4.5))
+    }
+
+    func spawnHitImpactBurst(at pos: SCNVector3, color: UIColor, scale: Float = 1.0) {
+        let burst = VFX3DFactory.makeHitImpactBurst(color: color)
+        burst.position = pos
+        burst.scale = SCNVector3(scale, scale, scale)
+        burst.eulerAngles.y = heroFacing
+        worldRoot.addChildNode(burst)
+        transientVFX.append(TransientVFX3D(node: burst, vx: 0, vy: 0.18, vz: 0, scaleEnd: scale * 1.48, life: 0.19, spinY: 9.0))
+    }
+
     func spawnDashAfterimage() {
-        let ghostGeo = SCNCapsule(capRadius: 0.26, height: 1.24)
-        ghostGeo.firstMaterial = VFX3DFactory.additiveMaterial(UIColor(red: 0.42, green: 0.88, blue: 1.0, alpha: 1), intensity: 0.52)
-        let node = SCNNode(geometry: ghostGeo)
-        node.position = SCNVector3(heroX, 0.82, heroZ)
-        node.eulerAngles = SCNVector3(0.42, heroFacing, 0)
-        worldRoot.addChildNode(node)
-        transientVFX.append(TransientVFX3D(node: node, vx: 0, vy: 0.25, vz: 0, scaleEnd: 0.72, life: 0.24))
+        let ring = VFX3DFactory.makeCastSigilRing(color: UIColor(red: 0.42, green: 0.88, blue: 1.0, alpha: 1), radius: 1.05)
+        ring.position = SCNVector3(heroX, 0.14, heroZ)
+        worldRoot.addChildNode(ring)
+        transientVFX.append(TransientVFX3D(node: ring, vx: 0, vy: 0.18, vz: 0, scaleEnd: 1.45, life: 0.26, spinY: 6.0))
     }
 
     func spawn3DSlashArc(step: Int, isSkill: Bool) {
@@ -2714,26 +3214,22 @@ final class World3DController {
     }
 
     func spawn3DSparks(at pos: SCNVector3, color: UIColor, count: Int) {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        color.getRed(&r, green: &g, blue: &b, alpha: &a)
-        let key = (Int(round(r * 255)) << 16) | (Int(round(g * 255)) << 8) | Int(round(b * 255))
-        let geo: SCNBox
-        if let existing = cachedSparkGeos[key] {
-            geo = existing
-        } else {
-            let created = SCNBox(width: 0.14, height: 0.14, length: 0.14, chamferRadius: 0.02)
-            created.firstMaterial = VFX3DFactory.additiveMaterial(color, intensity: 0.95)
-            cachedSparkGeos[key] = created
-            geo = created
-        }
+        let orbTex = VFX3DFactory.softGlowOrbTexture()
+        let mat = VFX3DFactory.additiveTexturedMaterial(image: orbTex, tint: color, intensity: 0.96)
+        let bb = SCNBillboardConstraint()
+        bb.freeAxes = .all
         for _ in 0..<min(count, 10) {
-            let box = SCNNode(geometry: geo)
-            box.position = pos
-            worldRoot.addChildNode(box)
+            let sz = CGFloat.random(in: 0.22...0.38)
+            let plane = SCNPlane(width: sz, height: sz)
+            plane.firstMaterial = mat
+            let spark = SCNNode(geometry: plane)
+            spark.constraints = [bb]
+            spark.position = pos
+            worldRoot.addChildNode(spark)
             let ang = Float.random(in: 0...(2 * .pi))
             let spd = Float.random(in: 2.2...5.2)
             let up = Float.random(in: 1.4...4.2)
-            transientVFX.append(TransientVFX3D(node: box, vx: cos(ang) * spd, vy: up, vz: sin(ang) * spd, scaleEnd: 0.15, life: 0.24))
+            transientVFX.append(TransientVFX3D(node: spark, vx: cos(ang) * spd, vy: up, vz: sin(ang) * spd, scaleEnd: 0.12, life: 0.28))
         }
     }
 
@@ -2811,12 +3307,16 @@ final class World3DController {
 
     func syncOverheadWorldTags() {
         guard let hud = hud else { return }
+        if !GameSettings.shared.showOverheadNames {
+            hud.updateOverheadTags([])
+            return
+        }
         var tags: [OverheadTagData] = []
         tags.reserveCapacity(26)
 
-        // 1. Bảng tên nhân vật chính Nguyễn Huệ (kiểu Ninja School / Ngọc Rồng Online!)
+        // 1. Bảng tên nhân vật chính Nguyễn Huệ (căn chuẩn phía trên đầu tranh HD-2D / mô hình!)
         let prog = GameProgress.shared
-        let heroY: Float = prog.isMounted ? 2.55 : 2.15
+        let heroY: Float = prog.isMounted ? 3.28 : 2.58
         if let hp = projectToHUD(SCNVector3(heroX, heroY, heroZ)) {
             let tagColor = (heroFury >= 100) ? StardewHUDScene.goldAccent : UIColor(red: 0.56, green: 1.0, blue: 0.62, alpha: 1)
             tags.append(OverheadTagData(screenPoint: hp, title: "Nguyễn Huệ • Lv.\(prog.heroLevel)", color: tagColor, hpRatio: nil, isBoss: false))
@@ -2825,31 +3325,78 @@ final class World3DController {
         // 2. Bảng tên các Cột Chuyển Khu Phát Sáng (tối đa 4)
         for portal in mapPortals {
             if tags.count >= 26 { break }
-            if let pp = projectToHUD(SCNVector3(portal.x, 2.85, portal.z)) {
+            if let pp = projectToHUD(SCNVector3(portal.x, 2.25, portal.z)) {
                 tags.append(OverheadTagData(screenPoint: pp, title: "➜ \(portal.label)", color: portal.color, hpRatio: nil, isBoss: false))
             }
         }
 
-        // 3. Bảng tên & thanh máu nổi của Quái vật / Boss đang sống
-        for enemy in enemies where !enemy.isDead {
-            if tags.count >= 26 { break }
+        // 3. Bảng tên & thanh máu nổi của Quái vật / Boss đang sống (ưu tiên Boss & quái gần nhất, tự chống chồng chéo chữ!)
+        let topBarLimitY = hud.size.height - 76
+        var placedRects: [CGRect] = tags.map { CGRect(x: $0.screenPoint.x - 58, y: $0.screenPoint.y - 12, width: 116, height: 24) }
+
+        func resolveTagPoint(_ raw: CGPoint, width: CGFloat, allowNudge: Bool) -> CGPoint? {
+            var pt = raw
+            let h: CGFloat = 23
+            for attempt in 0..<(allowNudge ? 3 : 1) {
+                let candidate = CGRect(x: pt.x - width * 0.5, y: pt.y - h * 0.5, width: width, height: h)
+                let overlaps = placedRects.contains { $0.intersects(candidate) }
+                if !overlaps && pt.y < topBarLimitY {
+                    placedRects.append(candidate)
+                    return pt
+                }
+                if attempt < 2 {
+                    pt.y += 22
+                }
+            }
+            return nil
+        }
+
+        let sortedEnemies = enemies.filter { !$0.isDead }.sorted { a, b in
+            let aBoss = (a.kind == .boss || a.kind == .elephant)
+            let bBoss = (b.kind == .boss || b.kind == .elephant)
+            if aBoss != bBoss { return aBoss }
+            let da = hypot(a.rig.root.position.x - heroX, a.rig.root.position.z - heroZ)
+            let db = hypot(b.rig.root.position.x - heroX, b.rig.root.position.z - heroZ)
+            return da < db
+        }
+
+        for enemy in sortedEnemies {
+            if tags.count >= 22 { break }
             let isBoss = (enemy.kind == .boss || enemy.kind == .elephant)
-            let ey: Float = isBoss ? 2.85 : 2.10
+            let ey: Float = isBoss ? 3.45 : 2.48
             let pos = SCNVector3(enemy.rig.root.position.x, ey, enemy.rig.root.position.z)
-            if let ep = projectToHUD(pos) {
-                let ratio = CGFloat(enemy.hp) / CGFloat(max(1, enemy.maxHP))
-                let col: UIColor = isBoss
-                    ? UIColor(red: 1.0, green: 0.74, blue: 0.24, alpha: 1)
-                    : UIColor(red: 1.0, green: 0.88, blue: 0.82, alpha: 1)
-                tags.append(OverheadTagData(screenPoint: ep, title: enemy.name, color: col, hpRatio: ratio, isBoss: isBoss))
+            if let ep = projectToHUD(pos), ep.y < topBarLimitY {
+                let tagW: CGFloat = isBoss ? 154 : 104
+                if let resolved = resolveTagPoint(ep, width: tagW, allowNudge: isBoss || enemy.hp < enemy.maxHP) {
+                    let ratio = CGFloat(enemy.hp) / CGFloat(max(1, enemy.maxHP))
+                    let col: UIColor = isBoss
+                        ? UIColor(red: 1.0, green: 0.74, blue: 0.24, alpha: 1)
+                        : UIColor(red: 1.0, green: 0.88, blue: 0.82, alpha: 1)
+                    tags.append(OverheadTagData(screenPoint: resolved, title: enemy.name, color: col, hpRatio: ratio, isBoss: isBoss))
+                }
             }
         }
 
-        // 4. Bảng tên NPC gần nhân vật (trong bán kính 11m để cảnh thoáng sạch!)
+        // 4. Bảng tên NPC gần nhân vật (trong bán kính 11.5m + tự động ẩn nếu điểm chiếu rơi đè lên góc thanh máu / nút chiêu / thanh công cụ HUD!)
+        let hudW = hud.size.width
+        let hudH = hud.size.height
+        func isClearOfHUDControls(_ p: CGPoint) -> Bool {
+            // Tránh dải HUD trên cùng (HP góc trái, tên Làng giữa, Đồng hồ + Cài đặt góc phải)
+            if p.y > hudH - 68 { return false }
+            // Tránh cụm Avatar + HP + nút Ngựa/Túi góc trên-trái
+            if p.x < 245 && p.y > hudH - 115 { return false }
+            // Tránh cụm nút chiêu thức Chém / Lướt / Trảm / Hỏa Long góc dưới-phải
+            if p.x > hudW - 260 && p.y < 198 { return false }
+            // Tránh Joystick góc dưới-trái & thanh Hotbar giữa đáy
+            if p.x < 210 && p.y < 155 { return false }
+            if p.x > hudW * 0.5 - 165 && p.x < hudW * 0.5 + 165 && p.y < 78 { return false }
+            return true
+        }
         for npc in villageNPCTags {
             if tags.count >= 26 { break }
             if hypot(heroX - npc.x, heroZ - npc.z) <= 11.5,
-               let np = projectToHUD(SCNVector3(npc.x, 2.10, npc.z)) {
+               let np = projectToHUD(SCNVector3(npc.x, 2.46, npc.z)),
+               isClearOfHUDControls(np) {
                 tags.append(OverheadTagData(screenPoint: np, title: npc.name, color: npc.color, hpRatio: nil, isBoss: false))
             }
         }
@@ -2858,6 +3405,68 @@ final class World3DController {
     }
 
     // MARK: - Hành Trang Hoạt Họa & Menu Dã Ngoại
+
+    func demoBattleVFXShowcase() {
+        withSceneLock {
+            invulnTimer = 25.0
+            heroX = -4.2
+            heroZ = 0.2
+            heroFacing = Float.pi * 0.5
+            heroRig?.root.position = SCNVector3(heroX, 0, heroZ)
+            heroRig?.root.eulerAngles.y = heroFacing
+            snapCameraToHero()
+
+            // Kéo lính địch vào tầm vung kiếm để chụp trực tiếp khoảnh khắc tung chiêu thư pháp + Ấn Trống Đồng + Hỏa Long!
+            if let firstEnemy = enemies.first(where: { !$0.isDead }) {
+                firstEnemy.rig.root.position = SCNVector3(-0.8, 0, 0.0)
+            }
+            let sigil = VFX3DFactory.makeCastSigilRing(color: UIColor(red: 1.0, green: 0.80, blue: 0.24, alpha: 1), radius: 2.35)
+            sigil.position = SCNVector3(heroX, 0.06, heroZ)
+            worldRoot.addChildNode(sigil)
+            transientVFX.append(TransientVFX3D(node: sigil, vx: 0, vy: 0.02, vz: 0, scaleEnd: 1.18, life: 4.5, spinY: 2.2))
+
+            let slash = VFX3DFactory.makeCrescentSlashNode(
+                outerRadius: 2.55, thickness: 0.62, sweepRadians: .pi * 1.28,
+                coreColor: UIColor(red: 1.0, green: 0.98, blue: 0.78, alpha: 1),
+                glowColor: UIColor(red: 1.0, green: 0.42, blue: 0.08, alpha: 1)
+            )
+            slash.position = SCNVector3(heroX + 1.05, 1.08, heroZ)
+            slash.eulerAngles = SCNVector3(0, heroFacing, 0.14)
+            worldRoot.addChildNode(slash)
+            transientVFX.append(TransientVFX3D(node: slash, vx: 0.25, vy: 0, vz: 0, scaleEnd: 1.12, life: 4.5, spinY: 1.4))
+
+            let dragon = VFX3DFactory.makeFireDragonProjectile(supercharged: true)
+            dragon.position = SCNVector3(heroX + 2.8, 1.25, heroZ - 0.15)
+            dragon.eulerAngles.y = heroFacing
+            worldRoot.addChildNode(dragon)
+            transientVFX.append(TransientVFX3D(node: dragon, vx: 0.35, vy: 0.0, vz: 0, scaleEnd: 1.05, life: 4.5))
+
+            let burst = VFX3DFactory.makeHitImpactBurst(color: UIColor(red: 1.0, green: 0.58, blue: 0.16, alpha: 1))
+            burst.position = SCNVector3(-0.8, 1.32, 0.0)
+            burst.scale = SCNVector3(1.25, 1.25, 1.25)
+            worldRoot.addChildNode(burst)
+            transientVFX.append(TransientVFX3D(node: burst, vx: 0, vy: 0.04, vz: 0, scaleEnd: 1.35, life: 4.5))
+
+            spawn3DSparks(at: SCNVector3(-0.8, 1.2, 0.0), color: StardewHUDScene.goldAccent, count: 10)
+            syncHUDImmediately()
+        }
+    }
+
+    func focusCameraOnBossShowcase() {
+        withSceneLock {
+            invulnTimer = 30.0
+            heroX = 5.4
+            heroZ = 0.4
+            heroFacing = Float.pi * 0.5
+            heroRig?.root.position = SCNVector3(heroX, 0, heroZ)
+            heroRig?.root.eulerAngles.y = heroFacing
+            if let boss = enemies.first(where: { !$0.isDead && ($0.kind == .boss || $0.kind == .elephant) }) {
+                boss.rig.root.position = SCNVector3(9.4, 0, 0.0)
+            }
+            snapCameraToHero()
+            syncHUDImmediately()
+        }
+    }
 
     func openAnimatedInventory() {
         isDialogueBlocking = true
@@ -2974,6 +3583,7 @@ final class World3DController {
     }
 
     func performSleepToNextDay(auto: Bool) {
+        clearActiveSkillEffects()
         GameProgress.shared.advanceToNextDay()
         gameHour = 6.5
         heroHP = GameProgress.shared.maxPlayerHealth
@@ -2995,6 +3605,8 @@ final class World3DController {
         hud?.hideDialogue()
         hud?.hideQuestMap()
         hud?.hideInventory()
+        hud?.hideSettings()
+        hud?.hideEndingOverlay()
     }
 
     func openQuestMap(tab: QuestMapOverlay.MapTab? = nil) {
@@ -3005,6 +3617,7 @@ final class World3DController {
     func fastTravelInVillage(toX x: Float, z: Float, label: String) {
         isDialogueBlocking = false
         guard mode == .village else { return }
+        clearActiveSkillEffects()
         heroX = min(max(x, Float(worldBounds.minX)), Float(worldBounds.maxX))
         heroZ = min(max(z, Float(worldBounds.minY)), Float(worldBounds.maxY))
         heroRig?.root.position = SCNVector3(heroX, 0, heroZ)
@@ -3071,7 +3684,7 @@ final class World3DController {
     private func selectHotbar(_ slot: ToolSlot) {
         selectedTool = slot
         heroRig?.setHeldTool(slot, swordLevel: GameProgress.shared.swordLevel)
-        if slot == .sword && fireSwordTimer > 0 { heroRig?.setFireSwordActive(true) }
+        heroRig?.setFireSwordActive(slot == .sword && fireSwordTimer > 0)
         hud?.highlightHotbar(slot: slot)
     }
 

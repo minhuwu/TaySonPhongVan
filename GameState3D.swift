@@ -132,6 +132,9 @@ struct BattleStage3D {
         case coastalHarbor   // Cửa Biển Thị Nại & Biển Đông: Thủy chiến cảng đá & chiến thuyền
         case imperialCitadel // Kinh Đô Phú Xuân: Hoàng thành sông Hương bình minh vàng
         case mountainPass    // Sông Gianh – Đèo Ngang: Đèo đá ranh giới Nam-Bắc sương tím
+        case sacredAltar     // Đàn Nam Giao – Hồ Lục Thủy: Trăng rằm ánh ngọc & Thần Kim Quy
+        case mythicVolcano   // Ngũ Hành Sơn – Hỏa Long: Đỉnh núi nham thạch & tàn lửa cổ đại
+        case celestialSummit // Thiên Đàn Hồng Bàng: Đỉnh mây tím vàng & Hắc Long Ma Đế
     }
 
     static let all: [BattleStage3D] = [
@@ -284,6 +287,36 @@ struct BattleStage3D {
             bossIsFictional: true,
             rewardSilver: 450, rewardRice: 16, rewardSP: 4,
             mood: .coastalHarbor
+        ),
+        BattleStage3D(
+            index: 15, chapterIndex: 11,
+            title: "Trận 15 – Đàn Nam Giao · Thần Kim Quy",
+            shortTitle: "Đàn Nam Giao",
+            subtitle: "Huyền Sử I • Vượt thử thách Thạch Long Tướng nhận ấn Thần Kim Quy",
+            bossName: "Kim Quy Hộ Pháp – Thạch Long Tướng",
+            bossIsFictional: true,
+            rewardSilver: 560, rewardRice: 18, rewardSP: 4,
+            mood: .sacredAltar
+        ),
+        BattleStage3D(
+            index: 16, chapterIndex: 12,
+            title: "Trận 16 – Ngũ Hành Sơn · Hỏa Long Hộ Quốc",
+            shortTitle: "Ngũ Hành Sơn",
+            subtitle: "Huyền Sử II • Thanh tẩy Xích Hỏa Ma Tướng khai mở Long Mạch Sơn Thần",
+            bossName: "Xích Hỏa Ma Tướng – Cửu U Hỏa Long",
+            bossIsFictional: true,
+            rewardSilver: 680, rewardRice: 20, rewardSP: 5,
+            mood: .mythicVolcano
+        ),
+        BattleStage3D(
+            index: 17, chapterIndex: 13,
+            title: "Trận 17 – Thiên Đàn Hồng Bàng · Hắc Long Đế",
+            shortTitle: "Thiên Đàn Hồng Bàng",
+            subtitle: "Huyền Sử III • Quyết chiến Hắc Long Ma Đế định đoạt vận mệnh Đại Việt",
+            bossName: "Hắc Long Ma Đế – Nghịch Thiên Cổ Thần",
+            bossIsFictional: true,
+            rewardSilver: 900, rewardRice: 25, rewardSP: 6,
+            mood: .celestialSummit
         )
     ]
 
@@ -574,7 +607,7 @@ final class GameProgress {
         case 2: base = 135
         default: base = 175
         }
-        return base + equippedArmor.bonusHP + totalRPGBonusHP
+        return base + equippedArmor.bonusHP + totalRPGBonusHP + spiritBonusHP
     }
 
     var swordDamageBonus: Int {

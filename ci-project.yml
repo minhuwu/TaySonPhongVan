@@ -17,6 +17,12 @@ targets:
       - path: VirtualJoystick.swift
       - path: StardewHUDScene.swift
       - path: World3DController.swift
+      - path: Assets/USDZ
+        buildPhase: resources
+      - path: Assets/HD2D
+        buildPhase: resources
+      - path: Assets/Textures
+        buildPhase: resources
       - path: TaySonPhongVan
         excludes:
           - Info.plist

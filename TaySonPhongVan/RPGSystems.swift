@@ -538,7 +538,7 @@ extension GameProgress {
     var totalCritChancePercent: Int {
         let base = 8 + (guildFaction == .taySonMinh ? 6 : 0)
         return min(75, base + equippedGearMap.values.reduce(0) { $0 + $1.critChancePercent }
-                   + totalEnhanceBonusCrit + relicBonusCritPercent + companionBondCritBonusPercent)
+                   + totalEnhanceBonusCrit + relicBonusCritPercent + companionBondCritBonusPercent + spiritCritBonusPercent)
     }
 
     // MARK: Cày Ải Vô Tận (Grind Tiers)
@@ -637,82 +637,124 @@ extension GameProgress {
     }
 }
 
-// MARK: - 5. Hệ Thống Mở Rộng v4: 5 Cổ Vật Lịch Sử, Tình Nghĩa Tướng Đồng Hành (1-5★) & Cường Hóa Trang Bị (+5)
+// MARK: - 5. Hệ Thống Mở Rộng v4/v5: 8 Cổ Vật Lịch Sử & Huyền Sử, Tình Nghĩa Tướng Đồng Hành (1-5★) & Cường Hóa Trang Bị (+5)
 
 enum HistoricalRelic: String, CaseIterable, Codable {
-    case crimsonBanner     // Cờ Đào Thượng Đạo (Trận 1)
-    case binhDinhSeal      // Ấn Tín Bình Định Vương (Trận 3)
-    case rachGamWarDrum    // Chiến Cổ Rạch Gầm (Trận 6)
-    case quangTrungEdict   // Chiếu Lên Ngôi Quang Trung (Trận 10)
-    case daiVietSeaChart   // Hải Đồ Đại Việt (Trận 14)
+    case crimsonBanner      // Cờ Đào Thượng Đạo (Trận 1)
+    case binhDinhSeal       // Ấn Tín Bình Định Vương (Trận 3)
+    case rachGamWarDrum     // Chiến Cổ Rạch Gầm (Trận 6)
+    case quangTrungEdict    // Chiếu Lên Ngôi Quang Trung (Trận 10)
+    case daiVietSeaChart    // Hải Đồ Đại Việt (Trận 14)
+    case kimQuyBladeSeal    // Kim Quy Thần Kiếm Ấn (Trận 15 · Huyền Sử I)
+    case tanVienMountainJade // Tản Viên Sơn Thần Ngọc (Trận 16 · Huyền Sử II)
+    case hongBangDragonSeal // Hồng Bàng Long Mạch Ấn (Trận 17 · Huyền Sử III)
 
     var title: String {
         switch self {
-        case .crimsonBanner:   return "Cờ Đào Thượng Đạo"
-        case .binhDinhSeal:    return "Ấn Tín Bình Định Vương"
-        case .rachGamWarDrum:  return "Chiến Cổ Rạch Gầm"
-        case .quangTrungEdict: return "Chiếu Lên Ngôi Quang Trung"
-        case .daiVietSeaChart: return "Hải Đồ Đại Việt"
+        case .crimsonBanner:       return "Cờ Đào Thượng Đạo"
+        case .binhDinhSeal:        return "Ấn Tín Bình Định Vương"
+        case .rachGamWarDrum:      return "Chiến Cổ Rạch Gầm"
+        case .quangTrungEdict:     return "Chiếu Lên Ngôi Quang Trung"
+        case .daiVietSeaChart:     return "Hải Đồ Đại Việt"
+        case .kimQuyBladeSeal:     return "Kim Quy Thần Kiếm Ấn"
+        case .tanVienMountainJade: return "Tản Viên Sơn Thần Ngọc"
+        case .hongBangDragonSeal:  return "Hồng Bàng Long Mạch Ấn"
         }
     }
 
     var icon: String {
         switch self {
-        case .crimsonBanner:   return "🚩"
-        case .binhDinhSeal:    return "🏵"
-        case .rachGamWarDrum:  return "🥁"
-        case .quangTrungEdict: return "📜"
-        case .daiVietSeaChart: return "🧭"
+        case .crimsonBanner:       return "🚩"
+        case .binhDinhSeal:        return "🏵"
+        case .rachGamWarDrum:      return "🥁"
+        case .quangTrungEdict:     return "📜"
+        case .daiVietSeaChart:     return "🧭"
+        case .kimQuyBladeSeal:     return "🐢"
+        case .tanVienMountainJade: return "🏔"
+        case .hongBangDragonSeal:  return "🐉"
         }
     }
 
     var unlockStageIndex: Int {
         switch self {
-        case .crimsonBanner:   return 1
-        case .binhDinhSeal:    return 3
-        case .rachGamWarDrum:  return 6
-        case .quangTrungEdict: return 10
-        case .daiVietSeaChart: return 14
+        case .crimsonBanner:       return 1
+        case .binhDinhSeal:        return 3
+        case .rachGamWarDrum:      return 6
+        case .quangTrungEdict:     return 10
+        case .daiVietSeaChart:     return 14
+        case .kimQuyBladeSeal:     return 15
+        case .tanVienMountainJade: return 16
+        case .hongBangDragonSeal:  return 17
         }
     }
 
     var bonusSummary: String {
         switch self {
-        case .crimsonBanner:   return "+18 HP · +4 Công"
-        case .binhDinhSeal:    return "+5% Bạo Kích · +4 Công"
-        case .rachGamWarDrum:  return "+15 Nộ Khởi Đầu · +6 Công"
-        case .quangTrungEdict: return "+45 HP · +10 Công"
-        case .daiVietSeaChart: return "+55 HP · +8% Bạo Kích · +15% EXP"
+        case .crimsonBanner:       return "+18 HP · +4 Công"
+        case .binhDinhSeal:        return "+5% Bạo Kích · +4 Công"
+        case .rachGamWarDrum:      return "+15 Nộ Khởi Đầu · +6 Công"
+        case .quangTrungEdict:     return "+45 HP · +10 Công"
+        case .daiVietSeaChart:     return "+55 HP · +8% Bạo Kích · +15% EXP"
+        case .kimQuyBladeSeal:     return "+60 HP · +14 Công · +6% Bạo Kích"
+        case .tanVienMountainJade: return "+80 HP · +16 Công · -8% ST Nhận"
+        case .hongBangDragonSeal:  return "+110 HP · +24 Công · +10% Bạo Kích · +20 Nộ"
         }
     }
 
     var lore: String {
         switch self {
-        case .crimsonBanner:   return "Lá cờ đào đầu tiên phất lên giữa núi rừng An Khê năm 1771, hiệu triệu hào kiệt bốn phương."
-        case .binhDinhSeal:    return "Ấn tín khắc rồng khi nghĩa quân làm chủ Thành Quy Nhơn, mở ra kỷ nguyên mới ở Đàng Trong."
-        case .rachGamWarDrum:  return "Hồi trống trận vang rền sông Tiền năm 1785, làm quân Xiêm kinh hồn bạt vía."
-        case .quangTrungEdict: return "Bản chiếu đăng quang Hoàng đế Quang Trung trước cuộc hành quân thần tốc mùa xuân Kỷ Dậu 1789."
-        case .daiVietSeaChart: return "Bản hải đồ cổ ghi dấu chiến công giữ vững cửa biển Thị Nại và chủ quyền Biển Đông Đại Việt."
+        case .crimsonBanner:       return "Lá cờ đào đầu tiên phất lên giữa núi rừng An Khê năm 1771, hiệu triệu hào kiệt bốn phương."
+        case .binhDinhSeal:        return "Ấn tín khắc rồng khi nghĩa quân làm chủ Thành Quy Nhơn, mở ra kỷ nguyên mới ở Đàng Trong."
+        case .rachGamWarDrum:      return "Hồi trống trận vang rền sông Tiền năm 1785, làm quân Xiêm kinh hồn bạt vía."
+        case .quangTrungEdict:     return "Bản chiếu đăng quang Hoàng đế Quang Trung trước cuộc hành quân thần tốc mùa xuân Kỷ Dậu 1789."
+        case .daiVietSeaChart:     return "Bản hải đồ cổ ghi dấu chiến công giữ vững cửa biển Thị Nại và chủ quyền Biển Đông Đại Việt."
+        case .kimQuyBladeSeal:     return "Linh ấn Thần Kim Quy trao tại Đàn Nam Giao, nối tiếp huyết mạch thần kiếm giữ nước từ thời Lê Lợi đến Quang Trung."
+        case .tanVienMountainJade: return "Bích ngọc kết tinh uy linh Tản Viên Sơn Thánh và Phù Đổng Thiên Vương sau trận thanh tẩy Ngũ Hành Sơn."
+        case .hongBangDragonSeal:  return "Tín vật tối thượng của Long Mạch Hồng Bàng sau khi đánh tan Hắc Long Ma Đế, chứng giám kỷ nguyên Chân Long bất diệt."
         }
     }
 
     var bonusHP: Int {
         switch self {
-        case .crimsonBanner: return 18; case .quangTrungEdict: return 45; case .daiVietSeaChart: return 55; default: return 0
+        case .crimsonBanner: return 18
+        case .quangTrungEdict: return 45
+        case .daiVietSeaChart: return 55
+        case .kimQuyBladeSeal: return 60
+        case .tanVienMountainJade: return 80
+        case .hongBangDragonSeal: return 110
+        default: return 0
         }
     }
     var bonusATK: Int {
         switch self {
-        case .crimsonBanner: return 4; case .binhDinhSeal: return 4; case .rachGamWarDrum: return 6; case .quangTrungEdict: return 10; default: return 0
+        case .crimsonBanner: return 4
+        case .binhDinhSeal: return 4
+        case .rachGamWarDrum: return 6
+        case .quangTrungEdict: return 10
+        case .kimQuyBladeSeal: return 14
+        case .tanVienMountainJade: return 16
+        case .hongBangDragonSeal: return 24
+        default: return 0
         }
     }
     var bonusCrit: Int {
         switch self {
-        case .binhDinhSeal: return 5; case .daiVietSeaChart: return 8; default: return 0
+        case .binhDinhSeal: return 5
+        case .daiVietSeaChart: return 8
+        case .kimQuyBladeSeal: return 6
+        case .hongBangDragonSeal: return 10
+        default: return 0
         }
     }
     var bonusExp: Int { self == .daiVietSeaChart ? 15 : 0 }
-    var bonusStartFury: Int { self == .rachGamWarDrum ? 15 : 0 }
+    var bonusStartFury: Int {
+        switch self {
+        case .rachGamWarDrum: return 15
+        case .hongBangDragonSeal: return 20
+        default: return 0
+        }
+    }
+    var bonusDamageReduction: Double { self == .tanVienMountainJade ? 0.08 : 0.0 }
 }
 
 extension CompanionGeneral {
@@ -769,6 +811,9 @@ extension GameProgress {
     }
     var relicStartingFuryBonus: Int {
         HistoricalRelic.allCases.reduce(0) { $0 + (isRelicUnlocked($1) ? $1.bonusStartFury : 0) }
+    }
+    var relicDamageReduction: Double {
+        HistoricalRelic.allCases.reduce(0.0) { $0 + (isRelicUnlocked($1) ? $1.bonusDamageReduction : 0.0) }
     }
 
     // MARK: Tình Nghĩa Tướng Đồng Hành (Cấp 1..5 ★)

@@ -23,7 +23,7 @@ final class GameViewController: UIViewController {
         scnView.frame = view.bounds
         scnView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         scnView.isUserInteractionEnabled = false
-        scnView.antialiasingMode = .multisampling2X
+        scnView.antialiasingMode = .multisampling4X
         scnView.preferredFramesPerSecond = 60
         scnView.isPlaying = true
         view.addSubview(scnView)
@@ -66,8 +66,43 @@ final class GameViewController: UIViewController {
         let args = ProcessInfo.processInfo.arguments
         if let idx = args.firstIndex(of: "-mode"), idx + 1 < args.count {
             switch args[idx + 1] {
-            case "village": world.enterMode(.village)
-            case "battle0": world.enterMode(.battle(levelIndex: 0))
+            case "village":
+                world.enterMode(.village)
+            case "village_clean":
+                GameProgress.shared.isMounted = false
+                world.enterMode(.village)
+                world.closeDialogue()
+                world.heroRig?.applyMount(nil)
+                world.syncHUDImmediately()
+            case "village_horse":
+                world.enterMode(.village)
+                world.closeDialogue()
+                GameProgress.shared.unlockMount(.brownHorse)
+                GameProgress.shared.equippedMount = .brownHorse
+                GameProgress.shared.isMounted = true
+                world.heroRig?.applyMount(.brownHorse)
+                world.syncHUDImmediately()
+            case "settings":
+                world.enterMode(.village)
+                world.closeDialogue()
+                hud.showSettings()
+            case "battle0":
+                GameProgress.shared.isMounted = false
+                world.enterMode(.battle(levelIndex: 0))
+                world.heroRig?.applyMount(nil)
+                world.syncHUDImmediately()
+            case "battle_vfx":
+                GameProgress.shared.isMounted = false
+                world.enterMode(.battle(levelIndex: 0))
+                world.heroRig?.applyMount(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { [weak self] in
+                    self?.world.demoBattleVFXShowcase()
+                }
+            case "battle_boss":
+                GameProgress.shared.isMounted = false
+                world.enterMode(.battle(levelIndex: 17))
+                world.heroRig?.applyMount(nil)
+                world.focusCameraOnBossShowcase()
             case "battle1": world.enterMode(.battle(levelIndex: 1))
             case "battle2": world.enterMode(.battle(levelIndex: 2))
             default: break

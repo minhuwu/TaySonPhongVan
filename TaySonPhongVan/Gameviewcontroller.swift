@@ -86,6 +86,28 @@ final class GameViewController: UIViewController {
                 world.enterMode(.village)
                 world.closeDialogue()
                 hud.showSettings()
+            case "inventory":
+                world.enterMode(.village)
+                world.closeDialogue()
+                let prog = GameProgress.shared
+                if prog.bagGearItems.isEmpty {
+                    _ = prog.collectDroppedGear(DroppedGearItem.generate(tier: 3, forcedMinRarity: .epic, guildLuckBonus: 15))
+                    _ = prog.collectDroppedGear(DroppedGearItem.generate(tier: 5, forcedMinRarity: .legendary, guildLuckBonus: 25))
+                }
+                world.openAnimatedInventory()
+            case "questmap":
+                world.enterMode(.village)
+                world.closeDialogue()
+                world.openQuestMap(tab: .village)
+            case "ending_codex":
+                world.enterMode(.village)
+                world.closeDialogue()
+                world.openEndingCodex()
+            case "freeroam_valley":
+                GameProgress.shared.isMounted = false
+                world.enterMode(.freeRoam(zone: .goldenValley))
+                world.heroRig?.applyMount(nil)
+                world.syncHUDImmediately()
             case "battle0":
                 GameProgress.shared.isMounted = false
                 world.enterMode(.battle(levelIndex: 0))

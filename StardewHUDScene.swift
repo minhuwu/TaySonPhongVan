@@ -73,6 +73,7 @@ final class StardewHUDScene: SKScene {
     var onInvEnhanceSlot: ((GearSlot) -> Void)?
     var onInvUseConsumable: ((String) -> Void)?
     var onInvOpenMounts: (() -> Void)?
+    var onInvOpenSpirits: (() -> Void)?
     var onInvOpenGrind: (() -> Void)?
     var onInvOpenGuild: (() -> Void)?
     var onCloseInventory: (() -> Void)?
@@ -274,6 +275,10 @@ final class StardewHUDScene: SKScene {
         inventoryOverlay.onOpenMounts = { [weak self] in
             AudioManager.shared.setMusicDucked(false)
             self?.onInvOpenMounts?()
+        }
+        inventoryOverlay.onOpenSpirits = { [weak self] in
+            AudioManager.shared.setMusicDucked(false)
+            self?.onInvOpenSpirits?()
         }
         inventoryOverlay.onOpenGrind = { [weak self] in
             AudioManager.shared.setMusicDucked(false)

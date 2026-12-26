@@ -538,6 +538,7 @@ extension World3DController {
                 color: UIColor(red: 0.48, green: 0.36, blue: 0.28, alpha: 1),
                 mistColor: UIColor(red: 0.34, green: 0.24, blue: 0.20, alpha: 1)
             ))
+            worldRoot.addChildNode(WorldProps3D.makeAmbientAtmosphereNode(season: .autumn, isBattle: false))
             worldRoot.addChildNode(WorldProps3D.makeSkyClouds())
 
             // Tháp canh cổ, đuốc lửa & đá tảng quanh hẻm núi
@@ -619,6 +620,7 @@ extension World3DController {
                 color: UIColor(red: 0.24, green: 0.48, blue: 0.56, alpha: 1),
                 mistColor: UIColor(red: 0.18, green: 0.34, blue: 0.44, alpha: 1)
             ))
+            worldRoot.addChildNode(WorldProps3D.makeAmbientAtmosphereNode(season: .summer, isBattle: false))
             worldRoot.addChildNode(WorldProps3D.makeSkyClouds())
 
             // 5 Bụi Thảo Dược Ven Sông
@@ -643,23 +645,22 @@ extension World3DController {
             setupWeatherParticles(for: .sunny)
 
         case .goldenValley:
-            // Thung Lũng Lúa Vàng (Nắng thu rực rỡ, lều doanh trại, bụi hoa vàng & quái tinh nhuệ cấp cao!)
-            scene.background.contents = ProceduralTextures3D.skyGradient(
+            // Thung Lũng Lúa Vàng (Đồng bộ PBR IBL + Fog chân trời + Rim light lạnh tách khối đúng chuẩn AGENTS.md!)
+            applyBiomeAtmosphere(
                 key: "golden_valley",
                 top: UIColor(red: 0.42, green: 0.52, blue: 0.74, alpha: 1),
                 mid: UIColor(red: 0.86, green: 0.68, blue: 0.42, alpha: 1),
-                horizon: UIColor(red: 1.00, green: 0.88, blue: 0.58, alpha: 1)
+                horizon: UIColor(red: 0.94, green: 0.80, blue: 0.56, alpha: 1),
+                ground: UIColor(red: 0.36, green: 0.30, blue: 0.18, alpha: 1),
+                fogStart: 20, fogEnd: 48,
+                sunColor: UIColor(red: 1.0, green: 0.90, blue: 0.64, alpha: 1),
+                sunIntensity: 1120,
+                rimColor: UIColor(red: 0.62, green: 0.78, blue: 0.96, alpha: 1)
             )
-            scene.fogStartDistance = 20
-            scene.fogEndDistance = 48
-            scene.fogColor = UIColor(red: 0.94, green: 0.80, blue: 0.56, alpha: 1)
-            sunLightNode.light?.color = UIColor(red: 1.0, green: 0.90, blue: 0.62, alpha: 1)
-            sunLightNode.light?.intensity = 1180
-            ambientLightNode.light?.color = UIColor(red: 1.0, green: 0.88, blue: 0.68, alpha: 1)
-            ambientLightNode.light?.intensity = 560
 
             let ground = TerrainShader3D.makeTerrainNode(kind: .battleValley, width: 74, length: 52, season: .autumn)
             worldRoot.addChildNode(ground)
+            worldRoot.addChildNode(WorldProps3D.makeAmbientAtmosphereNode(season: .autumn, isBattle: false))
 
             // Đồi hoa vàng & lều trại tuần tiễu + lũy tre mùa thu
             for (tx, tz) in [(-8.6, -5.0), (8.2, -5.2), (-7.8, 5.2), (8.8, 5.0)] as [(Float, Float)] {

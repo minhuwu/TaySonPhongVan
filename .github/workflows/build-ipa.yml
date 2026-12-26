@@ -86,3 +86,128 @@ jobs:
           name: TaySonPhongVan-IPA
           path: TaySonPhongVan.ipa
           retention-days: 30
+
+  simulator-screenshots:
+    name: Build iOS Simulator & Capture Test Screenshots
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select newest available Xcode
+        run: |
+          NEWEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          if [ -n "$NEWEST_XCODE" ]; then
+            sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Prepare Xcode project for Simulator CI
+        id: prep
+        run: |
+          if xcodebuild -project TaySonPhongVan.xcodeproj -list >/dev/null 2>&1; then
+            echo "project_path=TaySonPhongVan.xcodeproj" >> "$GITHUB_OUTPUT"
+            if xcodebuild -project TaySonPhongVan.xcodeproj -list | grep -q "Schemes:"; then
+              echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"
+            else
+              echo "build_selector=-target TaySonPhongVan" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            brew install xcodegen
+            xcodegen generate --spec ci-project.yml
+            echo "project_path=BuildCI.xcodeproj" >> "$GITHUB_OUTPUT"
+            echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pick & Boot iOS Simulator
+        id: sim
+        run: |
+          SIM_UDID=$(python3 - << 'EOF'
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      name = d["name"]
+                      score = 0
+                      if "16 Pro" in name: score = 100
+                      elif "16" in name: score = 90
+                      elif "15 Pro" in name: score = 80
+                      elif "15" in name: score = 70
+                      else: score = 50
+                      candidates.append((score, runtime, name, d["udid"]))
+          candidates.sort(reverse=True)
+          if not candidates:
+              sys.exit(1)
+          print(candidates[0][3])
+          EOF
+          )
+          echo "Selected Simulator UDID: $SIM_UDID"
+          echo "udid=$SIM_UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl status_bar "$SIM_UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+
+      - name: Build iOS Simulator .app
+        run: |
+          PROJECT_PATH="${{ steps.prep.outputs.project_path }}"
+          BUILD_SELECTOR="${{ steps.prep.outputs.build_selector }}"
+          SIM_UDID="${{ steps.sim.outputs.udid }}"
+          xcodebuild \
+            -project "$PROJECT_PATH" \
+            $BUILD_SELECTOR \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath build/SimDerivedData \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Capture Visual Test Screenshots
+        run: |
+          SIM_UDID="${{ steps.sim.outputs.udid }}"
+          APP_PATH=$(find build/SimDerivedData -name "TaySonPhongVan.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Simulator TaySonPhongVan.app not found!"
+            exit 1
+          fi
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          mkdir -p screenshots
+
+          capture_mode() {
+            MODE="$1"
+            WAIT_SEC="$2"
+            echo "Capturing -mode $MODE (waiting ${WAIT_SEC}s)..."
+            xcrun simctl terminate "$SIM_UDID" app.TaySonPhongVan >/dev/null 2>&1 || true
+            sleep 1
+            xcrun simctl launch "$SIM_UDID" app.TaySonPhongVan -mode "$MODE"
+            sleep "$WAIT_SEC"
+            xcrun simctl io "$SIM_UDID" screenshot "screenshots/test_${MODE}.png"
+          }
+
+          capture_mode "village_clean" 6
+          capture_mode "inventory" 5
+          capture_mode "questmap" 5
+          capture_mode "settings" 5
+          capture_mode "freeroam_valley" 6
+          capture_mode "battle_boss" 6
+
+          ls -lh screenshots/
+          COUNT=$(ls -1 screenshots/*.png 2>/dev/null | wc -l | tr -d ' ')
+          if [ "$COUNT" -lt 6 ]; then
+            echo "ERROR: Expected 6 screenshots, got $COUNT"
+            exit 1
+          fi
+
+      - name: Upload Test Screenshots Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TaySonPhongVan-Screenshots
+          path: screenshots/*.png
+          retention-days: 14

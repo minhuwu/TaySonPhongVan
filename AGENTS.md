@@ -31,8 +31,12 @@ description: Chuẩn Lead 3D Technical Artist & Swift/SceneKit Engineer (macOS/i
   3. **Cách test trên Xcode**
 
 ## 6. Quy Trình Tự Test & Chụp Ảnh Màn Hình Báo Cáo Duyệt
-- **Sau mỗi lần hoàn thành chỉnh sửa** (đồ họa, UI, 3D, map, chiêu thức, hệ thống gameplay), **tự động thực hiện đủ chu trình kiểm chứng** trước khi báo xong cho người dùng:
-  1. **Biên dịch sạch:** build cả bản **iOS Simulator** và bản **iOS Release** bằng Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), đảm bảo **0 lỗi & 0 cảnh báo Swift**.
-  2. **Chạy test thực tế & chụp ảnh màn hình trên iOS Simulator:** cài và mở app qua `xcrun simctl` (dùng các launch argument như `-mode village_clean`, `-mode village_horse`, `-mode battle0`, `-mode settings`… tương ứng đúng khu vực vừa sửa) rồi chụp screenshot PNG lưu vào thư mục artifact.
-  3. **Tự kiểm tra trực quan:** mở và soi kỹ từng ảnh chụp trước khi gửi; nếu phát hiện lỗi hiển thị/lệch chữ/đè UI/hình khối thô, tự sửa và chụp lại ngay.
-  4. **Trình bày báo cáo ảnh duyệt:** nhúng ảnh vào artifact báo cáo trực quan (hoặc cập nhật báo cáo) kèm 3 mục tóm tắt ngắn (**Chỗ sửa**, **Rủi ro hiệu năng**, **Cách test trên Xcode**) để người dùng duyệt nhanh.
+- **Cổng hoàn thành bắt buộc:** Sau mỗi lần hoàn thành chỉnh sửa (đồ họa, UI, 3D, map, chiêu thức, hệ thống gameplay), **KHÔNG báo xong** cho người dùng cho đến khi hoàn tất đủ chu trình kiểm chứng hình ảnh (đọc skill `visual-test-report` để lấy lệnh chuẩn):
+  1. **Biên dịch sạch:**
+     - **Trên macOS (có Xcode):** build cả bản **iOS Simulator** và **iOS Release** (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`), đảm bảo **0 lỗi & 0 cảnh báo Swift**.
+     - **Trên Windows / máy không có Xcode:** biên dịch qua GitHub Actions `macos-latest` (`build-ipa.yml`), đảm bảo **0 lỗi & 0 cảnh báo Swift**.
+  2. **Chạy test thực tế & chụp ảnh màn hình PNG:**
+     - **Trên macOS:** cài & mở app trên iOS Simulator qua `xcrun simctl` với đúng `-mode` (`village_clean`, `village_horse`, `settings`, `battle0`, `battle_vfx`, `battle_boss`, `-dialogue <id>`...) rồi chụp PNG lưu vào thư mục artifact.
+     - **Trên Windows:** chạy/tải bộ ảnh PNG chụp iOS Simulator từ GitHub Actions macOS artifact (nếu workflow chưa có bước chụp hoặc bị lỗi, báo rõ ràng chỗ chặn thay vì tự coi như đã test hình ảnh).
+  3. **Tự kiểm tra trực quan:** dùng `read_file` mở và soi kỹ từng ảnh PNG trước khi gửi; nếu phát hiện lỗi hiển thị, lệch chữ, đè UI hoặc hình khối thô, tự sửa và chụp lại ngay.
+  4. **Trình bày báo cáo ảnh duyệt:** copy PNG vào `<appDataDir>\brain\<conversation-id>` và nhúng vào artifact báo cáo trực quan kèm 3 mục tóm tắt (**Chỗ sửa**, **Rủi ro hiệu năng**, **Cách test trên Xcode**) để người dùng duyệt nhanh.

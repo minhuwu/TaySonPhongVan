@@ -30,6 +30,7 @@ final class InventoryOverlay: SKNode {
     var onEnhanceSlot: ((GearSlot) -> Void)?
     var onUseConsumable: ((String) -> Void)?
     var onOpenMounts: (() -> Void)?
+    var onOpenSpirits: (() -> Void)?
     var onOpenGrind: (() -> Void)?
     var onOpenGuild: (() -> Void)?
 
@@ -96,19 +97,21 @@ final class InventoryOverlay: SKNode {
         innerBorder.lineWidth = 1.2
         panel.addChild(innerBorder)
 
-        // --- Header: Tiêu đề + Lối tắt Thú Cưỡi/Cày Ải/Bang + Đóng ---
+        // --- Header: Tiêu đề + 4 Lối tắt RPG/Huyền Sử + Đóng ---
         let headerY = panelH / 2 - 22
-        let titleLbl = StardewHUDScene.makeOutlinedLabel("🎒 HÀNH TRANG & TRANG BỊ (Lv.\(prog.heroLevel))",
-                                                         fontSize: 13.5, fill: StardewHUDScene.goldAccent)
+        let titleLbl = StardewHUDScene.makeOutlinedLabel("🎒 HÀNH TRANG (Lv.\(prog.heroLevel))",
+                                                         fontSize: 13.0, fill: StardewHUDScene.goldAccent)
         titleLbl.horizontalAlignmentMode = .left
         titleLbl.verticalAlignmentMode = .center
         titleLbl.position = CGPoint(x: -panelW / 2 + 16, y: headerY)
+        fitWidth(titleLbl, maxW: 215)
         panel.addChild(titleLbl)
 
-        // 3 nút lối tắt RPG nhỏ gọn trên thanh trên cùng
-        addHeaderPill(to: panel, id: "go_mounts", title: "🐴 Thú Cưỡi", center: CGPoint(x: 82, y: headerY), width: 84, panelCenter: panel.position)
-        addHeaderPill(to: panel, id: "go_grind", title: "🔥 Cày Ải", center: CGPoint(x: 172, y: headerY), width: 78, panelCenter: panel.position)
-        addHeaderPill(to: panel, id: "go_guild", title: "🏯 Bang Hội", center: CGPoint(x: 262, y: headerY), width: 86, panelCenter: panel.position)
+        // 4 nút lối tắt gọn gàng trên thanh trên cùng (không chồng tiêu đề / nút Đóng)
+        addHeaderPill(to: panel, id: "go_mounts",  title: "🐴 Thú Cưỡi", center: CGPoint(x: 16,  y: headerY), width: 78, panelCenter: panel.position)
+        addHeaderPill(to: panel, id: "go_spirits", title: "🐉 Tứ Linh",  center: CGPoint(x: 100, y: headerY), width: 76, panelCenter: panel.position)
+        addHeaderPill(to: panel, id: "go_grind",   title: "🔥 Cày Ải",   center: CGPoint(x: 182, y: headerY), width: 74, panelCenter: panel.position)
+        addHeaderPill(to: panel, id: "go_guild",   title: "🏯 Bang Hội", center: CGPoint(x: 266, y: headerY), width: 80, panelCenter: panel.position)
 
         let closeLocal = CGPoint(x: panelW / 2 - 22, y: headerY)
         let closeBtn = SKShapeNode(circleOfRadius: 13)
@@ -219,10 +222,11 @@ final class InventoryOverlay: SKNode {
         statsBg.position = CGPoint(x: 0, y: -82)
         leftBox.addChild(statsBg)
 
+        let spiritName = prog.equippedSpirit.map { "\($0.icon) \($0.shortName)" } ?? "Chưa khai mở"
         let lines: [(String, UIColor)] = [
             ("⚔ \(prog.swordDisplayName) • \(prog.equippedArmor.displayName)", StardewHUDScene.goldAccent),
-            ("❤ HP: \(prog.maxPlayerHealth)   •   ⚔ Công+: +\(prog.swordDamageBonus)", .white),
-            ("⚡ Bạo Kích: \(prog.totalCritChancePercent)%   •   ✨ EXP+: +\(prog.totalExpBonusPercent)%", UIColor(red: 0.56, green: 0.92, blue: 1.0, alpha: 1)),
+            ("❤ HP: \(prog.maxPlayerHealth)   •   ⚔ Công+: +\(prog.swordDamageBonus)   •   ⚡ Bạo: \(prog.totalCritChancePercent)%", .white),
+            ("🐉 Long Khí: \(prog.dragonQi)/100   •   Tứ Linh: \(spiritName)", UIColor(red: 0.56, green: 0.92, blue: 1.0, alpha: 1)),
             ("💰 Bạc: \(prog.silver)   •   💎 Tinh Thiết: \(prog.essenceCount)   •   🏺 Cổ Vật: \(prog.unlockedRelicsCount)/\(HistoricalRelic.allCases.count)", UIColor(red: 0.96, green: 0.88, blue: 0.62, alpha: 1))
         ]
         for (i, (txt, col)) in lines.enumerated() {
@@ -627,6 +631,8 @@ final class InventoryOverlay: SKNode {
             dismiss(); onClose?()
         } else if id == "go_mounts" {
             dismiss(); onOpenMounts?()
+        } else if id == "go_spirits" {
+            dismiss(); onOpenSpirits?()
         } else if id == "go_grind" {
             dismiss(); onOpenGrind?()
         } else if id == "go_guild" {

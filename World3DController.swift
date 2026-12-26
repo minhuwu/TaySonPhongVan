@@ -416,6 +416,9 @@ final class World3DController {
 
     func applyRuntimeSettings() {
         let cfg = GameSettings.shared
+        let artModeChanged = (USDZAssetLoader.preferSculptedUSDZOverHD2D != cfg.use3DUSDZCharacters)
+        USDZAssetLoader.preferSculptedUSDZOverHD2D = cfg.use3DUSDZCharacters
+
         if let cam = cameraNode.camera {
             cam.wantsHDR = cfg.highGraphics
             cam.bloomIntensity = cfg.highGraphics ? 0.26 : 0.0
@@ -444,6 +447,17 @@ final class World3DController {
         }
         AudioManager.shared.refreshMusicVolume()
         hud?.applyControlSizePreference()
+        if artModeChanged && mode != .menu {
+            let savedX = heroX, savedZ = heroZ
+            let savedHP = heroHP, savedFury = heroFury
+            pendingSpawnOverride = (x: savedX, z: savedZ)
+            enterMode(mode)
+            heroHP = min(GameProgress.shared.maxPlayerHealth, max(1, savedHP))
+            heroFury = savedFury
+            isDialogueBlocking = true
+            hud?.showSettings()
+            syncHUDImmediately()
+        }
         syncOverheadWorldTags()
     }
 
@@ -604,6 +618,10 @@ final class World3DController {
             self?.hud?.hideInventory()
             self?.mountMenuPage = 0
             self?.openMountShopDialogue()
+        }
+        hud.onInvOpenSpirits = { [weak self] in
+            self?.hud?.hideInventory()
+            self?.openSacredSpiritsDialogue()
         }
         hud.onInvOpenGrind = { [weak self] in
             self?.hud?.hideInventory()

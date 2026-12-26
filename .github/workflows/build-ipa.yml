@@ -42,7 +42,14 @@ jobs:
             fi
           else
             echo "Runner Xcode does not natively read project.xcproj; generating BuildCI.xcodeproj via XcodeGen..."
-            brew install xcodegen
+            if ! command -v xcodegen >/dev/null 2>&1; then
+              curl -fsSL -L https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip \
+                && unzip -q -o /tmp/xcodegen.zip -d /tmp/xcodegen_bin \
+                && sudo cp -R /tmp/xcodegen_bin/xcodegen/bin/xcodegen /usr/local/bin/xcodegen \
+                && sudo mkdir -p /usr/local/share \
+                && sudo cp -R /tmp/xcodegen_bin/xcodegen/share/xcodegen /usr/local/share/xcodegen \
+                || brew install xcodegen
+            fi
             xcodegen generate --spec ci-project.yml
             echo "project_path=BuildCI.xcodeproj" >> "$GITHUB_OUTPUT"
             echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"

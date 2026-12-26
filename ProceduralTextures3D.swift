@@ -1417,30 +1417,35 @@ enum ProceduralTextures3D {
 
     /// Quảng trường lát đá cổ có mạch vữa rêu xanh và viền mờ hòa tự nhiên vào nền cỏ/đất!
     static func featheredStonePlazaImage(circular: Bool) -> UIImage {
-        cached(circular ? "feathered_plaza_circ_v1" : "feathered_plaza_rect_v1", size: CGSize(width: 256, height: 256)) { g, sz in
-            g.clear(CGRect(origin: .zero, size: sz))
-            let cobble = stoneCobble()
+        let key = circular ? "feathered_plaza_circ_v1" : "feathered_plaza_rect_v1"
+        return cached(key, size: CGSize(width: 256, height: 256)) { (g: CGContext, sz: CGSize) in
             let rect = CGRect(origin: .zero, size: sz)
+            g.clear(rect)
+            let cobble = stoneCobble()
 
             // Tạo mặt nạ bo mềm tự nhiên có viền rêu
             g.saveGState()
             let insetRect = rect.insetBy(dx: 10, dy: 10)
-            let clipPath = circular
+            let clipPath: UIBezierPath = circular
                 ? UIBezierPath(ovalIn: insetRect)
                 : UIBezierPath(roundedRect: insetRect, cornerRadius: 34)
             clipPath.addClip()
             cobble.draw(in: rect)
 
             // Rắc rêu xanh ẩm dọc theo rìa ngoài phiến đá
+            let rx: CGFloat = circular ? 106.0 : 110.0
+            let ry: CGFloat = circular ? 106.0 : 108.0
+            let mossColor = UIColor(red: 0.27, green: 0.40, blue: 0.20, alpha: 0.48)
+            mossColor.setFill()
             for i in 0..<42 {
-                let ang = CGFloat(i) / 42.0 * .pi * 2.0
-                let rx = circular ? 106.0 : 110.0
-                let ry = circular ? 106.0 : 108.0
-                let mx = sz.width * 0.5 + cos(ang) * rx + CGFloat((hash(i, 3, 409) % 14) - 7)
-                let my = sz.height * 0.5 + sin(ang) * ry + CGFloat((hash(i, 7, 409) % 14) - 7)
-                let r = CGFloat(10 + hash(i, 11, 409) % 14)
-                UIColor(red: 0.27, green: 0.40, blue: 0.20, alpha: 0.48).setFill()
-                g.fillEllipse(in: CGRect(x: mx - r, y: my - r * 0.8, width: r * 2, height: r * 1.6))
+                let ang: CGFloat = (CGFloat(i) / 42.0) * CGFloat.pi * 2.0
+                let jitterX: CGFloat = CGFloat((hash(i, 3, 409) % 14) - 7)
+                let jitterY: CGFloat = CGFloat((hash(i, 7, 409) % 14) - 7)
+                let mx: CGFloat = sz.width * 0.5 + cos(ang) * rx + jitterX
+                let my: CGFloat = sz.height * 0.5 + sin(ang) * ry + jitterY
+                let r: CGFloat = CGFloat(10 + (hash(i, 11, 409) % 14))
+                let mossRect = CGRect(x: mx - r, y: my - r * 0.8, width: r * 2.0, height: r * 1.6)
+                g.fillEllipse(in: mossRect)
             }
             g.restoreGState()
 

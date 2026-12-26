@@ -5,9 +5,13 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ipa:
-    name: Build TaySonPhongVan.ipa
+    name: Build TaySonPhongVan.ipa & Capture Simulator Screenshots
     runs-on: macos-latest
 
     steps:
@@ -65,15 +69,13 @@ jobs:
 
       - name: Package TaySonPhongVan.ipa
         run: |
-          APP_PATH=$(find build -name "TaySonPhongVan.app" -type d | head -n 1)
+          APP_PATH=$(find build/DerivedData -name "TaySonPhongVan.app" -type d | head -n 1)
           if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
-            echo "ERROR: Built TaySonPhongVan.app not found under build/"
+            echo "ERROR: Built TaySonPhongVan.app not found under build/DerivedData"
             find build -maxdepth 4 || true
             exit 1
           fi
           echo "Found built app at: $APP_PATH"
-          echo "Verifying Info.plist inside built .app:"
-          plutil -p "$APP_PATH/Info.plist" | head -n 30 || true
           rm -rf build/Payload TaySonPhongVan.ipa
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/
@@ -86,39 +88,6 @@ jobs:
           name: TaySonPhongVan-IPA
           path: TaySonPhongVan.ipa
           retention-days: 30
-
-  simulator-screenshots:
-    name: Build iOS Simulator & Capture Test Screenshots
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Select newest available Xcode
-        run: |
-          NEWEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
-          if [ -n "$NEWEST_XCODE" ]; then
-            sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
-          fi
-          xcodebuild -version
-
-      - name: Prepare Xcode project for Simulator CI
-        id: prep
-        run: |
-          if xcodebuild -project TaySonPhongVan.xcodeproj -list >/dev/null 2>&1; then
-            echo "project_path=TaySonPhongVan.xcodeproj" >> "$GITHUB_OUTPUT"
-            if xcodebuild -project TaySonPhongVan.xcodeproj -list | grep -q "Schemes:"; then
-              echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"
-            else
-              echo "build_selector=-target TaySonPhongVan" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            brew install xcodegen
-            xcodegen generate --spec ci-project.yml
-            echo "project_path=BuildCI.xcodeproj" >> "$GITHUB_OUTPUT"
-            echo "build_selector=-scheme TaySonPhongVan" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Pick & Boot iOS Simulator
         id: sim
@@ -197,7 +166,6 @@ jobs:
             sleep "$WAIT_SEC"
             OUT="screenshots/test_${MODE}.png"
             xcrun simctl io "$SIM_UDID" screenshot "$OUT"
-            # Xoay ảnh chụp dọc từ headless Simulator về đúng chiều ngang Landscape chuẩn mắt người xem
             sips -r 270 "$OUT" >/dev/null
           }
 
